@@ -4,6 +4,8 @@ import { vacationService, uploadService, benefitsService } from '../services/api
 import { useAuth } from '../context/AuthContext';
 import { VacationRequest, VacationStatus, DepartmentBenefits, UserBenefitsBalance } from '../types';
 import { Plus, Calendar, AlertCircle, Upload, FileText } from 'lucide-react';
+import { useModal } from '../hooks/useModal';
+import { Modal } from '../components/Modal';
 
 export const VacationsPage: React.FC = () => {
     const { user } = useAuth();
@@ -14,6 +16,8 @@ export const VacationsPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [uploading, setUploading] = useState(false);
+    const { modalState, showAlert, closeModal } = useModal();
+
 
     // Form state
     const today = new Date().toISOString().split('T')[0];
@@ -58,13 +62,27 @@ export const VacationsPage: React.FC = () => {
         try {
             const result = await uploadService.uploadJustification(file);
             setFormData({ ...formData, justificationUrl: result.url });
-            alert('Justificante subido correctamente');
+            showAlert('Justificante subido correctamente', 'success');
         } catch (error) {
             console.error('Upload error:', error);
-            alert('Error al subir el justificante');
+            showAlert('Error al subir el justificante', 'error');
         } finally {
             setUploading(false);
         }
+    };
+
+    // Calculate business days (excluding weekends)
+    const calculateBusinessDays = (start: Date, end: Date): number => {
+        let count = 0;
+        const current = new Date(start);
+        while (current <= end) {
+            const dayOfWeek = current.getDay();
+            if (dayOfWeek !== 0 && dayOfWeek !== 6) { // Exclude Sunday (0) and Saturday (6)
+                count++;
+            }
+            current.setDate(current.getDate() + 1);
+        }
+        return count;
     };
 
     const handleCreate = async (e: React.FormEvent) => {
@@ -72,22 +90,31 @@ export const VacationsPage: React.FC = () => {
 
         // Validate justification for non-vacation types
         if ((formData.type === 'SICK_LEAVE' || formData.type === 'PERSONAL') && !formData.justificationUrl) {
-            alert('El justificante es obligatorio para bajas médicas y ausencias justificadas');
+            showAlert('El justificante es obligatorio para bajas médicas y ausencias justificadas', 'warning');
             return;
         }
 
         setSubmitting(true);
         try {
-            // Calculate days diff roughly
+            // Calculate business days (excluding weekends)
             const start = new Date(formData.startDate);
             const end = new Date(formData.endDate);
-            const diffTime = Math.abs(end.getTime() - start.getTime());
-            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            const businessDays = calculateBusinessDays(start, end);
+
+            // Validate for VACATION type: check if exceeds available days
+            if (formData.type === 'VACATION' && businessDays > remainingDays) {
+                showAlert(
+                    `No tienes suficientes días disponibles.\n\nDías laborables solicitados: ${businessDays}\nDías disponibles: ${remainingDays}`,
+                    'error'
+                );
+                setSubmitting(false);
+                return;
+            }
 
             await vacationService.create({
                 startDate: formData.startDate,
                 endDate: formData.endDate,
-                days: diffDays,
+                days: businessDays,
                 type: formData.type as any,
                 status: VacationStatus.PENDING,
                 justificationUrl: formData.justificationUrl || undefined
@@ -96,10 +123,10 @@ export const VacationsPage: React.FC = () => {
             await fetchVacations(); // Refresh list
             setShowRequestForm(false);
             setFormData({ startDate: today, endDate: today, type: 'VACATION', justificationUrl: '' }); // Reset form
-            alert('Solicitud enviada correctamente');
+            showAlert('Solicitud enviada correctamente', 'success');
         } catch (error) {
             console.error("Error creating vacation:", error);
-            alert("Error al crear la solicitud");
+            showAlert("Error al crear la solicitud", 'error');
         } finally {
             setSubmitting(false);
         }
@@ -353,6 +380,16 @@ export const VacationsPage: React.FC = () => {
                     <p className="text-amber-700 text-sm mt-1">Recuerda solicitar tus vacaciones con al menos 15 días de antelación. Los días no disfrutados antes del 31 de Enero del año siguiente expirarán.</p>
                 </div>
             </div>
+
+            {/* Custom Modal */}
+            <Modal
+                isOpen={modalState.isOpen}
+                onClose={closeModal}
+                title={modalState.title}
+                message={modalState.message}
+                type={modalState.type}
+                onConfirm={modalState.onConfirm}
+            />
         </div>
     );
 };
