@@ -7,7 +7,7 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - DATABASE_URL=postgresql://postgres:CHANGE_ME@db:5432/velilla_db
+      - DATABASE_URL=postgresql://postgres:CHANGE_ME@db:5432/xyonempleados_db
       - JWT_SECRET=CHANGE_ME
     volumes:
       - uploads:/app/uploads
@@ -20,7 +20,7 @@ services:
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: CHANGE_ME
-      POSTGRES_DB: velilla_db
+      POSTGRES_DB: xyonempleados_db
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
