@@ -205,6 +205,8 @@ const decryptSMTPPassword = (encryptedPassword) => {
 };
 
 module.exports = {
+    getEncryptionKey,
+    keyCandidates,
     encrypt,
     decrypt,
     decryptWithInfo,

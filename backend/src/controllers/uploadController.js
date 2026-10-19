@@ -4,6 +4,7 @@ const path = require('path');
 const fs = require('fs');
 
 const prisma = require('../lib/prisma');
+const { encryptFileInPlace } = require('../services/fileVault');
 
 // Ensure uploads directories exist
 const uploadsBase = path.join(__dirname, '../../uploads');
@@ -126,6 +127,17 @@ exports.handleUpload = (req, res) => {
         fs.renameSync(req.file.path, finalPath);
         req.file.filename = req.file.filename + ext;
         req.file.path = finalPath;
+
+        // Nominas y justificantes: cifrados en reposo nada mas validarse (services/fileVault.js)
+        if (!isPublicType(req.file.fieldname)) {
+            try {
+                encryptFileInPlace(finalPath);
+            } catch (encErr) {
+                console.error('Upload encryption error:', encErr.message);
+                try { fs.unlinkSync(finalPath); } catch (e) { /* ignore */ }
+                return res.status(500).json({ error: 'No se pudo guardar el archivo de forma segura' });
+            }
+        }
 
         let fileUrl;
         if (isPublicType(req.file.fieldname)) {

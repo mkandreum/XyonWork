@@ -1,5 +1,7 @@
 const path = require('path');
 const fs = require('fs');
+const { readPrivateFile, contentTypeFor } = require('../services/fileVault');
+const { hasValidUnlock } = require('../services/payrollUnlock');
 
 // Ensure uploads directories exist (using absolute path relative to this controller file)
 const uploadsBase = path.join(__dirname, '../../uploads');
@@ -24,6 +26,21 @@ function findFilePath(type, filename) {
     if (fs.existsSync(legacyPath)) return legacyPath;
 
     return null;
+}
+
+// Envia el fichero descifrado (los privados estan cifrados en reposo; ver services/fileVault.js)
+function sendPrivateFile(res, filePath) {
+    let content;
+    try {
+        content = readPrivateFile(filePath);
+    } catch (e) {
+        console.error(`File decrypt error (${path.basename(filePath)}):`, e.message);
+        return res.status(500).json({ error: 'No se pudo leer el archivo' });
+    }
+    res.setHeader('Content-Type', contentTypeFor(filePath));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.send(content);
 }
 
 exports.getFile = async (req, res) => {
@@ -55,10 +72,16 @@ exports.getFile = async (req, res) => {
             return res.status(404).json({ error: 'File not found' });
         }
 
+        // Nominas: ademas de la sesion, hace falta haber confirmado la contrasena hace < 5 min
+        // (POST /api/payrolls/unlock). Aplica a todos los roles, tambien ADMIN.
+        if (type === 'payrolls' && !hasValidUnlock(req)) {
+            return res.status(403).json({ error: 'Introduce tu contraseña para abrir la nómina', code: 'PAYROLL_LOCKED' });
+        }
+
         // AUTHORIZATION LOGIC
         // 1. Admin can access everything
         if (user.role === 'ADMIN') {
-            return res.sendFile(filePath);
+            return sendPrivateFile(res, filePath);
         }
 
         const prisma = require('../lib/prisma');
@@ -111,9 +134,7 @@ exports.getFile = async (req, res) => {
         }
 
         if (hasAccess) {
-            res.setHeader('X-Content-Type-Options', 'nosniff');
-            res.setHeader('Cache-Control', 'private, no-store');
-            return res.sendFile(filePath);
+            return sendPrivateFile(res, filePath);
         } else {
             console.warn(`⛔ Access denied for user ${userId} to file ${filename}`);
             return res.status(403).json({ error: 'Access denied to this file' });

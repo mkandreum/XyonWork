@@ -182,6 +182,7 @@ const AppRoutes = () => {
 
 import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
+import { PayrollUnlockDialog } from './components/PayrollUnlockDialog';
 
 function App() {
     return (
@@ -189,6 +190,7 @@ function App() {
             <ThemeProvider>
                 <Router>
                     <AppRoutes />
+                    <PayrollUnlockDialog />
                     <Toaster
                         position="top-center"
                         containerStyle={{ zIndex: 80 }}

@@ -3,6 +3,7 @@
  * Handles both new (/api/files/) and legacy (/uploads/) URL formats.
  */
 import { getAbsoluteUrl } from './urlUtils';
+import { clearPayrollUnlock, ensurePayrollUnlock, isPayrollFileUrl } from './payrollUnlock';
 
 /**
  * Convert legacy upload URLs to the new API file route format.
@@ -52,11 +53,28 @@ export const openProtectedFile = async (fileUrl: string): Promise<void> => {
     }
 
     try {
-        const response = await fetch(absoluteUrl, {
-            headers: {
-                Authorization: `Bearer ${token}`
+        const isPayroll = isPayrollFileUrl(normalizedUrl);
+        const request = async () => {
+            const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+            if (isPayroll) {
+                // Payroll files need the account password (cancelled → null)
+                const unlock = await ensurePayrollUnlock();
+                if (!unlock) return null;
+                headers['X-Payroll-Unlock'] = unlock;
             }
-        });
+            return fetch(absoluteUrl, { headers });
+        };
+
+        let response = await request();
+        if (!response) return; // user cancelled the password prompt
+        const locked = isPayroll && response.status === 403 &&
+            (await response.clone().json().catch(() => null))?.code === 'PAYROLL_LOCKED';
+        if (locked) {
+            // Unlock expired on the server: ask again once
+            clearPayrollUnlock();
+            response = await request();
+            if (!response) return;
+        }
 
         if (!response.ok) {
             throw new Error(`File request failed: ${response.status}`);

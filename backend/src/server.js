@@ -426,5 +426,22 @@ Promise.all([
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
+
+    // Cifra en reposo nominas/justificantes antiguos que sigan en claro (idempotente).
+    // Los ficheros en claro se siguen sirviendo mientras tanto, asi que no bloquea el arranque.
+    setImmediate(() => {
+        try {
+            const { sweepPrivateFiles } = require('./services/fileVault');
+            const s = sweepPrivateFiles();
+            if (s.encrypted || s.rekeyed || s.failed) {
+                console.log(`🔐 [files] cifrados ${s.encrypted}, recifrados ${s.rekeyed}, errores ${s.failed}`);
+            }
+        } catch (e) {
+            console.error('🔐 [files] sweep failed:', e.message);
+        }
+    });
+    if (!process.env.ENCRYPTION_KEY) {
+        console.warn('[SECURITY] ENCRYPTION_KEY not set: private files are encrypted with a key derived from JWT_SECRET. Set ENCRYPTION_KEY and keep it in the backup secrets.');
+    }
 });
 
