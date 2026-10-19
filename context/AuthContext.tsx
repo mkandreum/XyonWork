@@ -1,12 +1,16 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { User } from '../types';
-import { authService } from '../services/api';
+import { authService, hasLiveSession, LoginResult } from '../services/api';
 import { ensurePushSubscription, clearPushSubscription } from '../services/pushClient';
 
 interface AuthContextType {
   user: User | null;
   isAuthenticated: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  /** Returns the MFA challenge when the account has two-step verification. */
+  login: (email: string, password: string) => Promise<LoginResult>;
+  completeMfa: (mfaToken: string, code: string) => Promise<void>;
+  /** Replaces the stored user (profile changes, MFA enabled…). */
+  updateUser: (user: User) => void;
   logout: () => void;
   isLoading: boolean;
 }
@@ -18,29 +22,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
+    // Session = HttpOnly cookie (expiry kept in localStorage) or a legacy token until it expires
     const storedUser = authService.getCurrentUser();
-
-    if (storedUser && token) {
-      // Validate token is not expired before trusting stored user
-      try {
-        const parts = token.split('.');
-        if (parts.length === 3) {
-          const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-          if (payload.exp && (payload.exp * 1000) > Date.now()) {
-            setUser(storedUser);
-          } else {
-            // Token expired - clear stored data
-            console.warn('Stored token is expired, clearing session');
-            authService.logout();
-          }
-        } else {
-          authService.logout();
-        }
-      } catch {
-        // Invalid token format - clear
-        authService.logout();
-      }
+    if (storedUser && hasLiveSession()) {
+      setUser(storedUser);
+    } else if (storedUser) {
+      console.warn('Stored session is expired, clearing it');
+      authService.logout();
     }
     setIsLoading(false);
   }, []);
@@ -48,15 +36,25 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const login = async (email: string, password: string) => {
     setIsLoading(true);
     try {
-      const data = await authService.login(email, password);
-      // Ensure date strings are handled if needed, for now exact match
-      setUser(data.user);
+      const result = await authService.login(email, password);
+      if ('user' in result) setUser(result.user);
+      return result;
     } catch (error) {
       console.error("Login failed", error);
       throw error;
     } finally {
       setIsLoading(false);
     }
+  };
+
+  const completeMfa = async (mfaToken: string, code: string) => {
+    const { user: u } = await authService.verifyMfa(mfaToken, code);
+    setUser(u);
+  };
+
+  const updateUser = (u: User) => {
+    localStorage.setItem('user', JSON.stringify(u));
+    setUser(u);
   };
 
   const logout = () => {
@@ -74,7 +72,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, completeMfa, updateUser, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

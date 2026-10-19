@@ -39,10 +39,27 @@ const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
     return <UnifiedLayout>{children}</UnifiedLayout>;
 };
 
+const MfaRequiredPage = () => (
+    <div className="max-w-2xl mx-auto space-y-6">
+        <div>
+            <h1 className="page-title">Protege tu cuenta</h1>
+            <p className="text-slate-500 dark:text-slate-400">
+                Las cuentas de administración tienen acceso a nóminas y datos de toda la plantilla.
+                Activa la verificación en dos pasos para continuar.
+            </p>
+        </div>
+        <div className="card p-6">
+            <MfaSettings />
+        </div>
+    </div>
+);
+
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
     const { user, isAuthenticated } = useAuth();
     if (!isAuthenticated) return <Navigate to="/login" replace />;
     if (user?.role !== 'ADMIN') return <Navigate to="/" replace />;
+    // Administrators must turn on two-step verification before using the admin area
+    if (user?.mfaSetupRequired) return <UnifiedLayout><MfaRequiredPage /></UnifiedLayout>;
     return (
         <UnifiedLayout>
             <Suspense fallback={<div className="flex items-center justify-center h-screen"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div></div>}>
@@ -183,6 +200,7 @@ const AppRoutes = () => {
 import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
 import { PayrollUnlockDialog } from './components/PayrollUnlockDialog';
+import { MfaSettings } from './components/MfaSettings';
 
 function App() {
     return (

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Lock, Mail, Info, AlertCircle } from 'lucide-react';
+import { Lock, Mail, Info, AlertCircle, ShieldCheck } from 'lucide-react';
 import { AuthShell, AuthField, PillButton } from '../components/AuthShell';
 
 const REMEMBER_KEY = 'rememberedEmail';
@@ -12,7 +12,10 @@ const safeSet = (k: string, v: string | null) => {
 };
 
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, completeMfa } = useAuth();
+  // Second step: authenticator code (accounts with two-step verification)
+  const [mfaToken, setMfaToken] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -40,7 +43,12 @@ export const LoginPage: React.FC = () => {
     setErrorMsg(null);
     try {
       safeSet(REMEMBER_KEY, rememberMe ? email : null);
-      await login(email, password);
+      const result = await login(email, password);
+      if ('mfaRequired' in result) {
+        setMfaToken(result.mfaToken);
+        setPassword('');
+        setIsLoading(false);
+      }
     } catch (error: any) {
       const code = error?.response?.data?.code;
       const status = error?.response?.status;
@@ -51,6 +59,29 @@ export const LoginPage: React.FC = () => {
       );
       setIsShaking(true);
       setTimeout(() => setIsShaking(false), 500);
+      setIsLoading(false);
+    }
+  };
+
+  const handleMfa = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!mfaToken) return;
+    setIsLoading(true);
+    setErrorMsg(null);
+    try {
+      await completeMfa(mfaToken, mfaCode.trim());
+    } catch (error: any) {
+      const code = error?.response?.data?.code;
+      const status = error?.response?.status;
+      if (code === 'MFA_EXPIRED') {
+        setMfaToken(null);
+        setMfaCode('');
+        setNotice('La verificación ha caducado. Vuelve a iniciar sesión.');
+      } else {
+        setErrorMsg(status === 429 ? 'Demasiados intentos. Espera unos minutos e inténtalo de nuevo.' : 'Código incorrecto.');
+        setIsShaking(true);
+        setTimeout(() => setIsShaking(false), 500);
+      }
       setIsLoading(false);
     }
   };
@@ -77,6 +108,41 @@ export const LoginPage: React.FC = () => {
         </div>
       )}
 
+      {mfaToken ? (
+        <form className="space-y-5" onSubmit={handleMfa}>
+          <div className="flex items-start gap-3 rounded-[1.375rem] bg-lime-soft p-4 text-ink">
+            <ShieldCheck className="h-6 w-6 flex-shrink-0" aria-hidden="true" />
+            <p className="text-sm font-semibold">Introduce el código de 6 dígitos de tu app autenticadora. Si has perdido el móvil, usa un código de recuperación.</p>
+          </div>
+          <AuthField
+            id="mfa-code"
+            name="mfa-code"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            autoFocus
+            required
+            label="Código de verificación"
+            icon={<Lock size={20} />}
+            value={mfaCode}
+            error={!!errorMsg}
+            className={isShaking ? 'animate-shake' : ''}
+            onChange={(e) => { setMfaCode(e.target.value); setErrorMsg(null); }}
+            placeholder="123 456"
+          />
+          {errorMsg && (
+            <p role="alert" className="flex items-center gap-2 rounded-full bg-coral/15 px-4 py-2.5 text-sm font-bold text-coral-ink dark:text-coral">
+              <AlertCircle size={16} aria-hidden="true" />{errorMsg}
+            </p>
+          )}
+          <PillButton type="submit" loading={isLoading} loadingText="Verificando…">
+            Verificar
+          </PillButton>
+          <button type="button" className="w-full text-sm font-bold text-blue-600 dark:text-blue-400" onClick={() => { setMfaToken(null); setMfaCode(''); setErrorMsg(null); }}>
+            Volver
+          </button>
+        </form>
+      ) : (
       <form className="space-y-5" onSubmit={handleSubmit} noValidate={false}>
         <AuthField
           id="email"
@@ -135,6 +201,7 @@ export const LoginPage: React.FC = () => {
           Iniciar sesión
         </PillButton>
       </form>
+      )}
     </AuthShell>
   );
 };

@@ -65,26 +65,27 @@
       setTimeout(checkServerVersion, 3000);
       setInterval(checkServerVersion, 2 * 60 * 1000);
 
-      // 4. Session / token expiry guard
+      // 4. Session expiry guard: cookie session (sessionExp) or a legacy token
       try {
+        var expired = false;
         var token = localStorage.getItem('token');
+        var sessionExp = Number(localStorage.getItem('sessionExp') || 0);
         if (token) {
           var parts = token.split('.');
-          if (parts.length === 3) {
-            var payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
-            if (payload.exp && (payload.exp * 1000) < Date.now()) {
-              localStorage.removeItem('token');
-              localStorage.removeItem('user');
-              if (window.location.pathname !== '/login' &&
-                window.location.pathname !== '/register' &&
-                window.location.pathname !== '/forgot-password' &&
-                window.location.pathname !== '/reset-password') {
-                window.location.replace('/login?expired=1');
-              }
-            }
-          } else {
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
+          var payload = parts.length === 3 ? JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) : null;
+          expired = !payload || !payload.exp || (payload.exp * 1000) < Date.now();
+        } else if (localStorage.getItem('user')) {
+          expired = !sessionExp || sessionExp < Date.now();
+        }
+        if (expired) {
+          localStorage.removeItem('token');
+          localStorage.removeItem('user');
+          localStorage.removeItem('sessionExp');
+          if (window.location.pathname !== '/login' &&
+            window.location.pathname !== '/register' &&
+            window.location.pathname !== '/forgot-password' &&
+            window.location.pathname !== '/reset-password') {
+            window.location.replace('/login?expired=1');
           }
         }
       } catch (e) {

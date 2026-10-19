@@ -12,8 +12,35 @@ const api = axios.create({
     baseURL: API_URL,
     headers: {
         'Content-Type': 'application/json',
+        // Web session = HttpOnly cookie set by the server (never readable from JS).
+        'X-Client': 'web',
+        // CSRF guard: required by the server for cookie-authenticated writes
+        'X-Requested-With': 'XMLHttpRequest',
     },
 });
+
+// ── Session bookkeeping (the token itself lives in an HttpOnly cookie) ──
+const SESSION_EXP_KEY = 'sessionExp';
+
+/** Remembers when the cookie session expires, to log out proactively. */
+export const setSessionExpiry = (expiresAt?: string) => {
+    if (expiresAt) localStorage.setItem(SESSION_EXP_KEY, String(new Date(expiresAt).getTime()));
+};
+
+/** True while there is a live session: cookie session (sessionExp) or a legacy localStorage token. */
+export const hasLiveSession = (): boolean => {
+    const exp = Number(localStorage.getItem(SESSION_EXP_KEY) || 0);
+    if (exp && exp > Date.now() + 60000) return true;
+    const legacy = localStorage.getItem('token');
+    return !!legacy && !isTokenExpired(legacy);
+};
+
+const clearLocalSession = () => {
+    clearPayrollUnlock();
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    localStorage.removeItem(SESSION_EXP_KEY);
+};
 
 // Helper: decode JWT payload without library
 function decodeTokenPayload(token: string): any | null {
@@ -44,10 +71,9 @@ export async function forceLogout(reason: 'expired' | 'disabled' = 'expired') {
     if (isLoggingOut) return;
     isLoggingOut = true;
 
-    // 1. Clear session data
-    clearPayrollUnlock();
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    // 1. Clear session data (and the cookie, best effort)
+    clearLocalSession();
+    fetch('/api/auth/logout', { method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).catch(() => { /* ignore */ });
 
     // 2. Clear Caches and Service Workers to force a total refresh
     try {
@@ -82,15 +108,18 @@ export async function forceLogout(reason: 'expired' | 'disabled' = 'expired') {
 
 // Add auth token to requests (with proactive expiration check)
 api.interceptors.request.use((config) => {
+    // Sessions started before the cookie migration still carry a token until it expires
     const token = localStorage.getItem('token');
     if (token) {
-        // Check if token is expired before sending the request
         if (isTokenExpired(token)) {
-            // Token expired - force logout
             forceLogout();
             return Promise.reject(new axios.Cancel('Token expired'));
         }
         config.headers.Authorization = `Bearer ${token}`;
+    } else if (localStorage.getItem('user') && !hasLiveSession()) {
+        // Cookie session expired: log out before sending a request that would fail
+        forceLogout();
+        return Promise.reject(new axios.Cancel('Session expired'));
     }
     return config;
 });
@@ -108,6 +137,7 @@ api.interceptors.response.use(
 
         // Don't auto-logout on auth endpoints (login/register failures are expected)
         const isAuthRoute = requestUrl.includes('/auth/login') ||
+            requestUrl.includes('/auth/mfa/') ||
             requestUrl.includes('/auth/register') ||
             requestUrl.includes('/auth/forgot-password') ||
             requestUrl.includes('/auth/reset-password');
@@ -125,21 +155,31 @@ api.interceptors.response.use(
     }
 );
 
+/** Login result: either a session or the second step (authenticator code). */
+export type LoginResult = { user: User } | { mfaRequired: true; mfaToken: string };
+
+const acceptSession = (data: { user: User; expiresAt?: string }) => {
+    localStorage.removeItem('token'); // the cookie replaces any legacy token
+    localStorage.setItem('user', JSON.stringify(data.user));
+    setSessionExpiry(data.expiresAt);
+    return { user: data.user };
+};
+
 export const authService = {
-    login: async (email: string, password: string) => {
+    login: async (email: string, password: string): Promise<LoginResult> => {
         const response = await api.post('/auth/login', { email, password });
-        if (response.data.token) {
-            localStorage.setItem('token', response.data.token);
-            localStorage.setItem('user', JSON.stringify(response.data.user));
-        }
-        return response.data;
+        if (response.data.mfaRequired) return { mfaRequired: true, mfaToken: response.data.mfaToken };
+        return acceptSession(response.data);
     },
+    verifyMfa: async (mfaToken: string, code: string) => {
+        const response = await api.post('/auth/mfa/verify', { mfaToken, code });
+        return acceptSession(response.data);
+    },
+    /** Stores a renewed session (password change, MFA on/off) returned by the server. */
+    acceptSession,
     register: async (data: any) => {
         const response = await api.post('/auth/register', data);
-        if (response.data.token) {
-            localStorage.setItem('token', response.data.token);
-            localStorage.setItem('user', JSON.stringify(response.data.user));
-        }
+        if (response.data?.user) acceptSession(response.data);
         return response.data;
     },
     forgotPassword: async (email: string) => {
@@ -151,9 +191,23 @@ export const authService = {
         return response.data;
     },
     logout: () => {
-        clearPayrollUnlock();
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+        clearLocalSession();
+        api.post('/auth/logout').catch(() => { /* cookie expires anyway */ });
+    },
+    logoutAll: async () => {
+        await api.post('/auth/logout-all');
+        clearLocalSession();
+    },
+    mfaStatus: async () => (await api.get<{ enabled: boolean; required: boolean; recoveryCodesLeft: number }>('/auth/mfa/status')).data,
+    mfaSetup: async () => (await api.post<{ secret: string; otpauthUri: string }>('/auth/mfa/setup')).data,
+    mfaEnable: async (code: string) => {
+        const data = (await api.post('/auth/mfa/enable', { code })).data;
+        acceptSession(data);
+        return data as { user: User; recoveryCodes: string[] };
+    },
+    mfaDisable: async (password: string, code: string) => {
+        const data = (await api.post('/auth/mfa/disable', { password, code })).data;
+        return acceptSession(data);
     },
     getCurrentUser: () => {
         const userStr = localStorage.getItem('user');
@@ -172,6 +226,8 @@ export const userService = {
     },
     changePassword: async (currentPassword: string, newPassword: string) => {
         const response = await api.post('/users/change-password', { currentPassword, newPassword });
+        // Changing the password closes other sessions and returns a new one for this browser
+        if (response.data?.user) authService.acceptSession(response.data);
         return response.data;
     }
 };
@@ -385,6 +441,8 @@ export const adminService = {
         const response = await api.delete(`/admin/users/${id}`);
         return response.data;
     },
+    revokeSessions: async (id: string) => (await api.post(`/admin/users/${id}/revoke-sessions`)).data,
+    resetMfa: async (id: string) => (await api.post(`/admin/users/${id}/mfa/reset`)).data,
     importUsers: async (users: any[]) => {
         const response = await api.post('/admin/users/bulk', users);
         return response.data;

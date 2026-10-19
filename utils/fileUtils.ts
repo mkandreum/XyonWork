@@ -45,17 +45,13 @@ export const openProtectedFile = async (fileUrl: string): Promise<void> => {
     // Normalize legacy URLs to use the authenticated API route
     const normalizedUrl = normalizeFileUrl(fileUrl);
     const absoluteUrl = getAbsoluteUrl(normalizedUrl);
+    // Legacy sessions send their token; cookie sessions are sent by the browser (same origin)
     const token = localStorage.getItem('token');
-
-    if (!token) {
-        window.open(absoluteUrl, '_blank', 'noopener,noreferrer');
-        return;
-    }
 
     try {
         const isPayroll = isPayrollFileUrl(normalizedUrl);
         const request = async () => {
-            const headers: Record<string, string> = { Authorization: `Bearer ${token}` };
+            const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
             if (isPayroll) {
                 // Payroll files need the account password (cancelled → null)
                 const unlock = await ensurePayrollUnlock();

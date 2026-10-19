@@ -63,6 +63,8 @@ router.get('/version', (req, res) => {
 // Public Routes (NO AUTH REQUIRED)
 router.post('/auth/register', authLimiter, validate(registerSchema), authController.register);
 router.post('/auth/login', authLimiter, validate(loginSchema), authController.login);
+router.post('/auth/mfa/verify', authLimiter, authController.verifyMfaLogin);
+router.post('/auth/logout', authController.logout);
 router.post('/auth/forgot-password', passwordResetLimiter, passwordResetEmailLimiter, authController.forgotPassword);
 router.post('/auth/reset-password', passwordResetLimiter, authController.resetPassword);
 
@@ -179,6 +181,8 @@ router.delete('/admin/users/:id', isAdmin, adminController.deleteUser);
 router.post('/admin/users/bulk', isAdmin, adminController.importUsers);
 router.post('/admin/users/import', isAdmin, adminController.importUsersSafe);
 router.patch('/admin/users/:id/active', isAdmin, adminController.setUserActive);
+router.post('/admin/users/:id/revoke-sessions', isAdmin, adminController.revokeSessions);
+router.post('/admin/users/:id/mfa/reset', isAdmin, adminController.resetMfa);
 router.put('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.get('/admin/vacations', isAdmin, adminController.getAllVacations);
 router.put('/admin/vacations/:id/status', isAdmin, adminController.updateVacationStatus);
@@ -214,6 +218,11 @@ router.delete('/admin/payrolls/:id', isAdmin, adminController.deletePayroll);
 
 // User
 router.get('/users/profile', authController.getProfile);
+router.get('/auth/mfa/status', authController.mfaStatus);
+router.post('/auth/mfa/setup', authController.mfaSetup);
+router.post('/auth/mfa/enable', authLimiter, authController.mfaEnable);
+router.post('/auth/mfa/disable', authLimiter, authController.mfaDisable);
+router.post('/auth/logout-all', authController.logoutAll);
 router.put('/users/profile', validate(updateProfileSchema), authController.updateProfile);
 router.post('/users/change-password', validate(changePasswordSchema), authController.changePassword);
 

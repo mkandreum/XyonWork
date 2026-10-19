@@ -5,6 +5,7 @@ const { createNotification } = require('./notificationController');
 const { updateUserBalanceLogic } = require('./benefitsController');
 const { sendTemplateEmail, sendPasswordResetEmail } = require('../services/emailService');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+const { publicUser } = require('../services/session');
 const Joi = require('joi');
 const { encryptSMTPPassword } = require('../utils/encryptionUtils');
 
@@ -51,6 +52,7 @@ exports.getUsers = async (req, res) => {
                 position: true,
                 active: true,
                 deletedAt: true,
+                mfaEnabled: true,
                 createdAt: true,
                 // Exclude sensitive data specifically, though select does this by inclusion
             },
@@ -97,7 +99,7 @@ exports.createUser = async (req, res) => {
 
         await ensureDepartmentSetting(user.department);
 
-        const { password: _, ...userNoPass } = user;
+        const userNoPass = publicUser(user);
         res.status(201).json(userNoPass);
     } catch (error) {
         console.error("Create user error:", error);
@@ -132,6 +134,7 @@ exports.updateUser = async (req, res) => {
             }
             updateData.active = active;
             if (active) updateData.deletedAt = null;
+            else updateData.tokenVersion = { increment: 1 };
         }
         if (avatarUrl) updateData.avatarUrl = avatarUrl;
         if (joinDate) {
@@ -145,7 +148,7 @@ exports.updateUser = async (req, res) => {
 
         await ensureDepartmentSetting(user.department);
 
-        const { password: _, ...userNoPass } = user;
+        const userNoPass = publicUser(user);
         res.json(userNoPass);
     } catch (error) {
         console.error("Update user error:", error);
@@ -210,7 +213,8 @@ exports.deleteUser = async (req, res) => {
                     address: null,
                     emergencyContact: null,
                     avatarUrl: null,
-                    shiftReminderEmail: false
+                    shiftReminderEmail: false,
+                    tokenVersion: { increment: 1 }
                 }
             }),
             prisma.pushSubscription.deleteMany({ where: { userId: id } }),
@@ -257,7 +261,7 @@ exports.setUserActive = async (req, res) => {
         const user = await prisma.user.update({
             where: { id },
             // Reactivar a alguien dado de baja anula la baja (tendra que fijar contrasena con "olvide mi contrasena")
-            data: active ? { active, deletedAt: null } : { active },
+            data: active ? { active, deletedAt: null } : { active, tokenVersion: { increment: 1 } },
             select: { id: true, name: true, email: true, role: true, department: true, position: true, active: true, deletedAt: true, createdAt: true }
         });
         await logAudit(req.user.userId, AUDIT_ACTIONS.USER_UPDATED, 'USER', id, { change: active ? 'REACTIVATED' : 'DEACTIVATED' }, req);
@@ -804,3 +808,40 @@ exports.deleteOfficeLocation = async (req, res) => {
         res.status(500).json({ error: 'Failed to delete office location' });
     }
 };
+
+/** POST /api/admin/users/:id/revoke-sessions — cierra la sesión del usuario en todos sus dispositivos. */
+exports.revokeSessions = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const user = await prisma.user.update({ where: { id }, data: { tokenVersion: { increment: 1 } }, select: { name: true } });
+        await logAudit(req.user.userId, AUDIT_ACTIONS.SESSIONS_REVOKED, 'USER', id, { by: 'admin' }, req);
+        res.json({ message: `Sesiones de ${user.name} cerradas` });
+    } catch (error) {
+        if (error.code === 'P2025') return res.status(404).json({ error: 'Usuario no encontrado' });
+        console.error('Revoke sessions error:', error);
+        res.status(500).json({ error: 'No se pudieron cerrar las sesiones' });
+    }
+};
+
+/**
+ * POST /api/admin/users/:id/mfa/reset — para quien ha perdido el móvil y los códigos de recuperación.
+ * Desactiva su MFA y cierra sus sesiones; un ADMIN tendrá que configurarlo de nuevo al entrar.
+ */
+exports.resetMfa = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (id === req.user.userId) return res.status(400).json({ error: 'No puedes restablecer tu propia verificación en dos pasos' });
+        const user = await prisma.user.update({
+            where: { id },
+            data: { mfaEnabled: false, mfaSecret: null, mfaPendingSecret: null, mfaRecoveryCodes: null, mfaLastStep: null, tokenVersion: { increment: 1 } },
+            select: { name: true },
+        });
+        await logAudit(req.user.userId, AUDIT_ACTIONS.MFA_RESET, 'USER', id, {}, req);
+        res.json({ message: `Verificación en dos pasos de ${user.name} restablecida` });
+    } catch (error) {
+        if (error.code === 'P2025') return res.status(404).json({ error: 'Usuario no encontrado' });
+        console.error('Reset MFA error:', error);
+        res.status(500).json({ error: 'No se pudo restablecer' });
+    }
+};
+

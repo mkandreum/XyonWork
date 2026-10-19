@@ -75,6 +75,9 @@ export interface User {
   shiftReminderEmail?: boolean; // Email reminder 30 min before shift
   active?: boolean; // false = usuario desactivado (no puede iniciar sesion)
   deletedAt?: string | null; // baja: se conservan fichajes/nominas por obligacion legal
+  mfaEnabled?: boolean;
+  /** ADMIN without two-step verification: must enable it before using the admin area. */
+  mfaSetupRequired?: boolean;
   joinDate: string;
 }
 

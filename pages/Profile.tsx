@@ -5,6 +5,8 @@ import { userService, uploadService } from '../services/api';
 import { useModal } from '../hooks/useModal';
 import { Modal } from '../components/Modal';
 import { Avatar } from '../components/Avatar';
+import { MfaSettings } from '../components/MfaSettings';
+import { authService } from '../services/api';
 
 export const ProfilePage: React.FC = () => {
     const { user, login } = useAuth() as any;
@@ -13,7 +15,7 @@ export const ProfilePage: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [passwordData, setPasswordData] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
-    const { modalState, showAlert, closeModal } = useModal();
+    const { modalState, showAlert, showConfirm, closeModal } = useModal();
 
     const [formData, setFormData] = useState({
         phone: user?.phone || '',
@@ -214,6 +216,29 @@ export const ProfilePage: React.FC = () => {
                             >
                                 Cambiar contraseña
                             </button>
+                        </div>
+                    </div>
+
+                    <div className="card p-6 animate-slide-up delay-300 space-y-6">
+                        <h3 className="font-semibold text-slate-900 dark:text-white">Seguridad</h3>
+                        <MfaSettings />
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <p className="font-medium text-slate-800 dark:text-slate-200">Sesiones abiertas</p>
+                                <p className="text-sm text-slate-500 dark:text-slate-400">Cierra la sesión en todos tus dispositivos (móvil, otros navegadores).</p>
+                            </div>
+                            <button type="button" className="btn-secondary" onClick={() => showConfirm(
+                                'Se cerrará la sesión en todos tus dispositivos, también en este.',
+                                async () => {
+                                    try {
+                                        await authService.logoutAll();
+                                        window.location.replace('/login');
+                                    } catch {
+                                        showAlert('No se pudieron cerrar las sesiones', 'error');
+                                    }
+                                },
+                                'Cerrar todas las sesiones'
+                            )}>Cerrar todas las sesiones</button>
                         </div>
                     </div>
 

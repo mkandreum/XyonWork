@@ -476,6 +476,37 @@ export const AdminUsers: React.FC = () => {
                                 />
                             </div>
 
+                            {editingUser?.id && (
+                                <div className="rounded-card border border-slate-200 dark:border-slate-700 p-4 space-y-3">
+                                    <p className="text-sm font-bold text-ink dark:text-white">
+                                        Seguridad · verificación en dos pasos {editingUser.mfaEnabled ? 'activada' : 'desactivada'}
+                                    </p>
+                                    <div className="flex flex-wrap gap-2">
+                                        <button type="button" className="btn-secondary" onClick={async () => {
+                                            try {
+                                                const r = await adminService.revokeSessions(editingUser.id!);
+                                                toast.success(r.message || 'Sesiones cerradas');
+                                            } catch (e: any) {
+                                                toast.error(e?.response?.data?.error || 'No se pudieron cerrar las sesiones');
+                                            }
+                                        }}>Cerrar sus sesiones</button>
+                                        {editingUser.mfaEnabled && (
+                                            <button type="button" className="btn-secondary" onClick={async () => {
+                                                if (!window.confirm('¿Restablecer su verificación en dos pasos? Úsalo solo si ha perdido el móvil y los códigos de recuperación.')) return;
+                                                try {
+                                                    const r = await adminService.resetMfa(editingUser.id!);
+                                                    toast.success(r.message || 'Restablecida');
+                                                    setEditingUser({ ...editingUser, mfaEnabled: false });
+                                                    fetchData();
+                                                } catch (e: any) {
+                                                    toast.error(e?.response?.data?.error || 'No se pudo restablecer');
+                                                }
+                                            }}>Restablecer 2FA</button>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+
                             <div className="flex justify-end gap-3 mt-6">
                                 <button
                                     type="button"

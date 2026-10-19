@@ -5,6 +5,10 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { describeClient } = require('../utils/requestInfo');
 const { PASSWORD_MIN, PASSWORD_MAX } = require('../middleware/validation');
+const { sendSession, signMfaChallenge, verifyMfaChallenge, publicUser, clearSessionCookie, mfaRequiredForAdmin } = require('../services/session');
+const totp = require('../services/totp');
+const { encrypt, decrypt } = require('../utils/encryptionUtils');
+const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET) {
@@ -33,9 +37,10 @@ exports.getProfile = async (req, res) => {
                 joinDate: true,
                 active: true,
                 createdAt: true,
+                mfaEnabled: true,
             }
         });
-        res.json(user);
+        res.json(user && { ...user, mfaSetupRequired: user.role === 'ADMIN' && !user.mfaEnabled && mfaRequiredForAdmin() });
     } catch (error) {
         console.error("Get profile error:", error);
         res.status(500).json({ error: 'Failed to fetch profile' });
@@ -60,8 +65,7 @@ exports.updateProfile = async (req, res) => {
             }
         });
 
-        const { password: _, resetToken: _rt, resetTokenExpiry: _re, ...userWithoutPassword } = user;
-        res.json(userWithoutPassword);
+        res.json(publicUser(user));
     } catch (error) {
         console.error("Update profile error:", error);
         res.status(500).json({ error: 'Failed to update profile' });
@@ -82,16 +86,19 @@ exports.changePassword = async (req, res) => {
 
         const isValid = await bcrypt.compare(currentPassword, user.password);
         if (!isValid) {
-            return res.status(401).json({ error: 'Current password is incorrect' });
+            // 403 (no 401): un 401 cierra la sesión en los clientes
+            return res.status(403).json({ error: 'La contraseña actual no es correcta', code: 'WRONG_PASSWORD' });
         }
 
         const hashedPassword = await bcrypt.hash(newPassword, 12);
-        await prisma.user.update({
+        // Nueva contraseña = se cierran las demás sesiones; este dispositivo recibe una sesión nueva
+        const updated = await prisma.user.update({
             where: { id: req.user.userId },
-            data: { password: hashedPassword }
+            data: { password: hashedPassword, tokenVersion: { increment: 1 } }
         });
+        await logAudit(req.user.userId, AUDIT_ACTIONS.PASSWORD_CHANGED, 'USER', req.user.userId, {}, req);
 
-        res.json({ message: 'Password changed successfully' });
+        return sendSession(req, res, updated);
     } catch (error) {
         console.error("Change password error:", error);
         res.status(500).json({ error: 'Failed to change password' });
@@ -176,8 +183,6 @@ exports.register = async (req, res) => {
             return newUser;
         });
 
-        const { password: _, resetToken: _rt, resetTokenExpiry: _re, ...userWithoutPassword } = user;
-
         // Send welcome email (outside transaction)
         try {
             const { sendWelcomeEmail } = require('../services/emailService');
@@ -186,9 +191,7 @@ exports.register = async (req, res) => {
             console.error('Email service not ready or failed', e);
         }
 
-        const token = jwt.sign({ userId: user.id, role: user.role, department: user.department }, JWT_SECRET, { expiresIn: '1d', algorithm: 'HS256' });
-
-        res.status(201).json({ token, user: userWithoutPassword });
+        return sendSession(req, res, user, 201);
     } catch (error) {
         console.error("Register error:", error);
         res.status(500).json({ error: 'Registration failed' });
@@ -202,10 +205,8 @@ exports.login = async (req, res) => {
 
         // Comparar siempre contra un hash para no filtrar la existencia del usuario por timing
         const isValid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
-        if (!user) {
-            return res.status(401).json({ error: 'Invalid credentials' });
-        }
-        if (!isValid) {
+        if (!user || !isValid) {
+            await logAudit(user ? user.id : null, AUDIT_ACTIONS.LOGIN_FAILED, 'USER', user ? user.id : null, { email: maskEmail(email) }, req);
             return res.status(401).json({ error: 'Invalid credentials' });
         }
         // Solo se revela tras acreditar la contrasena (no permite enumerar cuentas)
@@ -213,11 +214,13 @@ exports.login = async (req, res) => {
             return res.status(403).json({ error: 'Account disabled', code: 'ACCOUNT_DISABLED' });
         }
 
-        const token = jwt.sign({ userId: user.id, role: user.role, department: user.department }, JWT_SECRET, { expiresIn: '1d', algorithm: 'HS256' });
+        // Verificación en dos pasos: todavía no hay sesión, solo un token de 5 min para el código
+        if (user.mfaEnabled) {
+            return res.json({ mfaRequired: true, mfaToken: signMfaChallenge(user) });
+        }
 
-        const { password: _, resetToken: _rt, resetTokenExpiry: _re, ...userWithoutPassword } = user;
-
-        res.json({ token, user: userWithoutPassword });
+        await logAudit(user.id, AUDIT_ACTIONS.LOGIN_SUCCESS, 'USER', user.id, {}, req);
+        return sendSession(req, res, user);
     } catch (error) {
         console.error("Login error:", error);
         res.status(500).json({ error: 'Login failed' });
@@ -319,9 +322,11 @@ exports.resetPassword = async (req, res) => {
             data: {
                 password: hashedPassword,
                 resetToken: null,
-                resetTokenExpiry: null
+                resetTokenExpiry: null,
+                tokenVersion: { increment: 1 } // cierra las sesiones abiertas con la contraseña anterior
             }
         });
+        await logAudit(user.id, AUDIT_ACTIONS.PASSWORD_RESET, 'USER', user.id, {}, req);
 
         const client = describeClient(req);
         console.log(
@@ -337,4 +342,162 @@ exports.resetPassword = async (req, res) => {
     }
 };
 
+// ── Verificación en dos pasos (TOTP) y sesiones ──────────────────────────────
+
+const RECOVERY_CODES = 10;
+const hashRecovery = (code) => crypto.createHash('sha256').update(String(code).replace(/[^a-z0-9]/gi, '').toLowerCase()).digest('hex');
+const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => {
+    const hex = crypto.randomBytes(5).toString('hex'); // 40 bits por código
+    return `${hex.slice(0, 5)}-${hex.slice(5)}`;
+});
+
+const issuerName = async () => {
+    const s = await prisma.globalSettings.findUnique({ where: { key: 'companyName' } });
+    return (s && s.value) || 'XyonEmpleados';
+};
+
+/**
+ * Comprueba un código TOTP o de recuperación; consume el de recuperación y guarda el paso TOTP
+ * (anti-replay). Devuelve 'totp' | 'recovery' | null.
+ */
+const checkSecondFactor = async (user, code) => {
+    if (!user.mfaEnabled || !user.mfaSecret) return null;
+    const step = totp.verify(decrypt(user.mfaSecret), code, user.mfaLastStep);
+    if (step !== null) {
+        await prisma.user.update({ where: { id: user.id }, data: { mfaLastStep: step } });
+        return 'totp';
+    }
+    const hashes = JSON.parse(user.mfaRecoveryCodes || '[]');
+    const h = hashRecovery(code);
+    const idx = hashes.indexOf(h);
+    if (String(code || '').replace(/\s/g, '').length >= 10 && idx !== -1) {
+        hashes.splice(idx, 1);
+        await prisma.user.update({ where: { id: user.id }, data: { mfaRecoveryCodes: JSON.stringify(hashes) } });
+        return 'recovery';
+    }
+    return null;
+};
+
+/** POST /api/auth/mfa/verify { mfaToken, code } — segundo paso del login. */
+exports.verifyMfaLogin = async (req, res) => {
+    try {
+        const { mfaToken, code } = req.body || {};
+        const challenge = verifyMfaChallenge(mfaToken);
+        if (!challenge) return res.status(401).json({ error: 'La verificación ha caducado. Vuelve a iniciar sesión.', code: 'MFA_EXPIRED' });
+        const user = await prisma.user.findUnique({ where: { id: String(challenge.sub) } });
+        if (!user || user.active === false || (user.tokenVersion || 0) !== (challenge.tv || 0)) {
+            return res.status(401).json({ error: 'La verificación ha caducado. Vuelve a iniciar sesión.', code: 'MFA_EXPIRED' });
+        }
+        const method = await checkSecondFactor(user, code);
+        if (!method) {
+            await logAudit(user.id, AUDIT_ACTIONS.LOGIN_FAILED, 'USER', user.id, { step: 'mfa' }, req);
+            return res.status(400).json({ error: 'Código incorrecto', code: 'MFA_INVALID' });
+        }
+        await logAudit(user.id, AUDIT_ACTIONS.LOGIN_SUCCESS, 'USER', user.id, { mfa: method }, req);
+        const fresh = await prisma.user.findUnique({ where: { id: user.id } });
+        return sendSession(req, res, fresh);
+    } catch (error) {
+        console.error('MFA verify error:', error);
+        res.status(500).json({ error: 'Error al verificar el código' });
+    }
+};
+
+/** GET /api/auth/mfa/status */
+exports.mfaStatus = async (req, res) => {
+    const u = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { mfaEnabled: true, mfaRecoveryCodes: true, role: true } });
+    res.json({
+        enabled: !!u.mfaEnabled,
+        required: u.role === 'ADMIN' && mfaRequiredForAdmin(),
+        recoveryCodesLeft: u.mfaEnabled ? JSON.parse(u.mfaRecoveryCodes || '[]').length : 0,
+    });
+};
+
+/** POST /api/auth/mfa/setup — nuevo secreto (pendiente hasta confirmarlo con un código). */
+exports.mfaSetup = async (req, res) => {
+    try {
+        const user = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { email: true, mfaEnabled: true } });
+        if (user.mfaEnabled) return res.status(400).json({ error: 'La verificación en dos pasos ya está activada' });
+        const secret = totp.generateSecret();
+        await prisma.user.update({ where: { id: req.user.userId }, data: { mfaPendingSecret: encrypt(secret) } });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json({ secret, otpauthUri: totp.otpauthUri(await issuerName(), user.email, secret) });
+    } catch (error) {
+        console.error('MFA setup error:', error);
+        res.status(500).json({ error: 'No se pudo iniciar la configuración' });
+    }
+};
+
+/** POST /api/auth/mfa/enable { code } — confirma el secreto y devuelve los códigos de recuperación (una sola vez). */
+exports.mfaEnable = async (req, res) => {
+    try {
+        const user = await prisma.user.findUnique({ where: { id: req.user.userId } });
+        if (user.mfaEnabled) return res.status(400).json({ error: 'La verificación en dos pasos ya está activada' });
+        if (!user.mfaPendingSecret) return res.status(400).json({ error: 'Inicia la configuración primero' });
+        const secret = decrypt(user.mfaPendingSecret);
+        const step = totp.verify(secret, req.body && req.body.code);
+        if (step === null) return res.status(400).json({ error: 'Código incorrecto. Comprueba la hora del móvil y vuelve a intentarlo.', code: 'MFA_INVALID' });
+        const codes = newRecoveryCodes();
+        // Activar MFA cierra las demás sesiones; este dispositivo recibe una nueva
+        const updated = await prisma.user.update({
+            where: { id: user.id },
+            data: {
+                mfaEnabled: true, mfaSecret: encrypt(secret), mfaPendingSecret: null, mfaLastStep: step,
+                mfaRecoveryCodes: JSON.stringify(codes.map(hashRecovery)), tokenVersion: { increment: 1 },
+            },
+        });
+        await logAudit(user.id, AUDIT_ACTIONS.MFA_ENABLED, 'USER', user.id, {}, req);
+        res.setHeader('Cache-Control', 'no-store');
+        // sendSession responde con la sesión nueva; los códigos van en la misma respuesta
+        const originalJson = res.json.bind(res);
+        res.json = (body) => originalJson({ ...body, recoveryCodes: codes });
+        return sendSession(req, res, updated);
+    } catch (error) {
+        console.error('MFA enable error:', error);
+        res.status(500).json({ error: 'No se pudo activar la verificación en dos pasos' });
+    }
+};
+
+/** POST /api/auth/mfa/disable { password, code } — no permitido a ADMIN si es obligatorio. */
+exports.mfaDisable = async (req, res) => {
+    try {
+        const user = await prisma.user.findUnique({ where: { id: req.user.userId } });
+        if (!user.mfaEnabled) return res.status(400).json({ error: 'La verificación en dos pasos no está activada' });
+        if (user.role === 'ADMIN' && mfaRequiredForAdmin()) {
+            return res.status(403).json({ error: 'Los administradores deben mantener la verificación en dos pasos', code: 'MFA_REQUIRED' });
+        }
+        const { password, code } = req.body || {};
+        if (typeof password !== 'string' || !(await bcrypt.compare(password, user.password))) {
+            return res.status(403).json({ error: 'Contraseña incorrecta', code: 'WRONG_PASSWORD' });
+        }
+        if (!(await checkSecondFactor(user, code))) return res.status(400).json({ error: 'Código incorrecto', code: 'MFA_INVALID' });
+        const updated = await prisma.user.update({
+            where: { id: user.id },
+            data: { mfaEnabled: false, mfaSecret: null, mfaPendingSecret: null, mfaRecoveryCodes: null, mfaLastStep: null, tokenVersion: { increment: 1 } },
+        });
+        await logAudit(user.id, AUDIT_ACTIONS.MFA_DISABLED, 'USER', user.id, {}, req);
+        return sendSession(req, res, updated);
+    } catch (error) {
+        console.error('MFA disable error:', error);
+        res.status(500).json({ error: 'No se pudo desactivar' });
+    }
+};
+
+/** POST /api/auth/logout — borra la cookie de la web (el token de Android caduca o se revoca). */
+exports.logout = (req, res) => {
+    clearSessionCookie(res);
+    res.json({ message: 'Sesión cerrada' });
+};
+
+/** POST /api/auth/logout-all — cierra la sesión en todos los dispositivos. */
+exports.logoutAll = async (req, res) => {
+    try {
+        await prisma.user.update({ where: { id: req.user.userId }, data: { tokenVersion: { increment: 1 } } });
+        await logAudit(req.user.userId, AUDIT_ACTIONS.SESSIONS_REVOKED, 'USER', req.user.userId, { by: 'self' }, req);
+        clearSessionCookie(res);
+        res.json({ message: 'Sesión cerrada en todos los dispositivos' });
+    } catch (error) {
+        console.error('Logout all error:', error);
+        res.status(500).json({ error: 'No se pudieron cerrar las sesiones' });
+    }
+};
 
