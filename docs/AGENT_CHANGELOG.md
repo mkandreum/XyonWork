@@ -3,6 +3,32 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 — Backups, nóminas protegidas, informes y correos
+
+Todo fusionado en `main` (local, sin push). Decisiones ADR-020 a ADR-022 en `docs/compliance/16-decision-log.md`.
+
+### Cambios
+| Área | Cambio |
+|------|--------|
+| Nóminas | `POST /api/payrolls/unlock` + cabecera `X-Payroll-Unlock` (5 min) para `GET /api/files/payrolls/*`, todos los roles. Diálogo en web (`PayrollUnlockDialog`) y Android 7.1. |
+| Ficheros | `services/fileVault.js`: AES-256-GCM en reposo para nóminas y justificantes; barrido al arrancar (cifra antiguos, recifra claves viejas, ignora `.gitkeep`). |
+| Backups | Servicio `backup` (`backup/`): pg_dump + uploads con restic, offsite S3, retención 7/4/12, healthcheck, `restore`. |
+| Informes | `GET /api/fichajes/report` con `from/to` y `format=json`; diálogo de informes (admin y responsable); PDF temático (`utils/attendanceRangeReport.ts`); horas en `REPORT_TIMEZONE`. |
+| Correos | Marca de la empresa en cabecera/pie/asunto/remitente; zonas de marca en plantillas guardadas; logs sin variables y con email enmascarado. |
+
+### Verificación
+- `npx tsc --noEmit` y `npm run build`: correctos.
+- Nóminas: 18 comprobaciones E2E contra el servidor real + PostgreSQL 15 temporal (bloqueo, contraseña
+  errónea sin cerrar sesión, token por usuario, admin también, cifrado en disco, auditoría).
+- Rotación de clave de ficheros probada (clave derivada de JWT → `ENCRYPTION_KEY`).
+- Backups: restic 0.17.3 real con `pg_dump` simulado: copia, incremental, offsite, cifrado,
+  fallo de dump, restore con confirmación y copia previa (encontrado y corregido: `latest`
+  elegía la copia pre-restore).
+- Informes: CSV mensual idéntico byte a byte al anterior; PDF revisado visualmente.
+- Correos: los 7 renderizados y revisados; personalización conservada.
+- Android: `compileDebugKotlin` + `testDebugUnitTest` correctos.
+- **No probado:** Docker real (servicio `backup`, bloque `db`), app Android en dispositivo.
+
 ## 2026-10-19 — Cumplimiento: fases 0 y 1
 
 Rama `compliance/fase-0-1`. Contexto y decisiones en `docs/compliance/` (ADR-014 a ADR-019).

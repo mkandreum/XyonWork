@@ -22,7 +22,10 @@ Correcciones al plan tras contrastarlo con el código:
 |---|---|---|
 | 0 | Documentación en el repo y correcciones | Hecho (rama `compliance/fase-0-1`) |
 | 1 | Arreglos rápidos: fuentes, avatares, `AuditLog`, baja, `pg_hba`, cabeceras, contraseñas | Hecho (rama `compliance/fase-0-1`) |
-| 2 | Backups (contenedor, cifrado, offsite, restore probado) | Pendiente |
+| 2 | Backups (contenedor, cifrado, offsite, restore probado) | Hecho en código (2026-10-20); falta simulacro en Docker real y configurar offsite |
+| 2b | Nóminas con contraseña y ficheros cifrados (ADR-020, ADR-021) | Hecho (web, backend y Android 7.1) |
+| 2c | Informes PDF/CSV por empleado o departamento y fechas libres | Hecho |
+| 2d | Correos con la marca de la empresa y logs sin datos personales | Hecho |
 | 3 | Android multiempresa + `/api/public/instance` | Pendiente |
 | 4 | Identidad: MFA, sesiones, cookie `HttpOnly` | Pendiente |
 | 5 | Registro de jornada (incremental) | Pendiente |

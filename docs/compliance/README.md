@@ -122,3 +122,4 @@ no se asume cumplimiento.
 | 2026-10-19 | 0.1 | Creación del paquete inicial y auditoría de alto nivel |
 | 2026-10-19 | 0.2 | Guía legal explicada, handbook para IA, plan técnico, decision log y prompt |
 | 2026-10-19 | 0.3 | Paquete movido al repo; plan revisado contra el código (ADR-014 a ADR-019); fase 1 implementada; hallazgos SEC-051 a SEC-054 |
+| 2026-10-20 | 0.4 | Backups (restic), nóminas con contraseña y cifradas, informes PDF/CSV, correos con marca; ADR-020 a ADR-022; SEC-055 a SEC-058 |
