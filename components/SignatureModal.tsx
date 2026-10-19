@@ -4,9 +4,11 @@ interface SignatureModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: (signatureDataUrl: string) => void;
+  /** Disables the confirm button while the PDF is being generated. */
+  loading?: boolean;
 }
 
-const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConfirm }) => {
+const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConfirm, loading = false }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   let drawing = false;
 
@@ -15,6 +17,9 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConf
     const ctx = canvasRef.current?.getContext('2d');
     if (ctx) {
       const { x, y } = getPointerPosition(e);
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.beginPath();
       ctx.moveTo(x, y);
     }
@@ -35,7 +40,13 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConf
   };
 
   const getPointerPosition = (e: any) => {
-    const rect = canvasRef.current?.getBoundingClientRect();
+    const canvas = canvasRef.current;
+    const rect = canvas?.getBoundingClientRect();
+    // The canvas is 400x150 internally but is scaled to the modal width on
+    // mobile/dark layouts. Convert CSS pixels to canvas pixels so the stroke
+    // lands under the finger.
+    const scaleX = canvas && rect?.width ? canvas.width / rect.width : 1;
+    const scaleY = canvas && rect?.height ? canvas.height / rect.height : 1;
     let x = 0, y = 0;
     if (e.touches && e.touches[0]) {
       x = e.touches[0].clientX - (rect?.left || 0);
@@ -44,7 +55,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConf
       x = e.clientX - (rect?.left || 0);
       y = e.clientY - (rect?.top || 0);
     }
-    return { x, y };
+    return { x: x * scaleX, y: y * scaleY };
   };
 
   const handleClear = () => {
@@ -55,6 +66,7 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConf
   };
 
   const handleConfirm = () => {
+    if (loading) return;
     if (canvasRef.current) {
       onConfirm(canvasRef.current.toDataURL('image/png'));
     }
@@ -83,8 +95,10 @@ const SignatureModal: React.FC<SignatureModalProps> = ({ isOpen, onClose, onConf
           onTouchEnd={stopDrawing}
         />
         <div className="flex justify-between gap-3">
-          <button className="btn-secondary" onClick={handleClear}>Limpiar</button>
-          <button className="btn-primary" onClick={handleConfirm}>Descargar</button>
+          <button className="btn-secondary" onClick={handleClear} disabled={loading}>Limpiar</button>
+          <button className="btn-primary" onClick={handleConfirm} disabled={loading}>
+            {loading ? 'Generando…' : 'Descargar'}
+          </button>
         </div>
       </div>
     </div>

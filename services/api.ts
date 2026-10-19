@@ -487,12 +487,20 @@ export const fichajeService = {
         const response = await api.get<FichajeDayStats[]>(`/fichajes/month/${userId}`);
         return response.data;
     },
-    getAttendanceReport: async (month: number, year: number) => {
+    /**
+     * Monthly attendance report as CSV. Without filters it returns the logged-in
+     * employee's report; admins/managers can scope it to a department or user.
+     */
+    getAttendanceReport: async (
+        month: number,
+        year: number,
+        filters?: { userId?: string; department?: string },
+    ) => {
         const response = await api.get('/fichajes/report', {
-            params: { month, year },
+            params: { month, year, ...filters },
             responseType: 'blob'
         });
-        return response.data;
+        return response.data as Blob;
     },
     getDepartmentWeek: async (department: string) => {
         const response = await api.get(`/fichajes/department/${department}/week`);
