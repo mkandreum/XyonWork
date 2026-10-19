@@ -49,6 +49,20 @@ npm install
 npm run dev
 ```
 
+## 🔐 Seguridad y copias de seguridad
+
+| Variable | Para qué |
+|---|---|
+| `ENCRYPTION_KEY` | **Obligatoria en producción** (`openssl rand -base64 32`). Cifra nóminas, justificantes y la contraseña SMTP. Si se pierde, esos datos no se pueden recuperar: guárdala fuera del servidor |
+| `BACKUP_PASSWORD` | Clave de las copias automáticas (servicio `backup`). Sin ella no se hacen copias |
+| `BACKUP_OFFSITE_REPOSITORY`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY` | Copia fuera del servidor (S3 compatible) |
+| `BACKUP_HEALTHCHECK_URL` | Aviso si una copia falla (healthchecks.io / Uptime Kuma) |
+| `REPORT_TIMEZONE` | Zona horaria de los informes (por defecto `Europe/Madrid`) |
+
+- Las nóminas piden la contraseña de la cuenta para abrirse y se guardan cifradas.
+- Restaurar, paquete de secretos y resto del cumplimiento: [`docs/compliance/`](docs/compliance/README.md)
+  (empieza por `06-backup-dr.md` y `14-ai-handbook.md`).
+
 ## 🗄️ Base de datos: migración automática (Coolify)
 
 No hace falta acceso directo a la base de datos. En cada arranque del contenedor, `backend/prisma/runMigrations.js`:

@@ -290,8 +290,41 @@ CSRF; el backend sigue aceptando `Authorization: Bearer` para la app Android.
 
 ---
 
+## ADR-020 — Nóminas: contraseña de la cuenta para abrirlas
+
+**Fecha:** 2026-10-20 · **Estado:** aceptada e implementada
+
+**Decisión:** `POST /api/payrolls/unlock` comprueba la contraseña y emite un token de 5 minutos
+(firmado con una clave derivada de `JWT_SECRET`, distinta de la de sesión, ligado al usuario).
+`GET /api/files/payrolls/*` exige ese token en `X-Payroll-Unlock` para **todos los roles**.
+Contraseña incorrecta = 403 `WRONG_PASSWORD` (no cierra sesión), limitado por `authLimiter` y
+auditado. El token vive solo en memoria (web y Android).
+
+**Consecuencias:** robar la sesión no basta para descargar nóminas. Las apps Android < 7.1 no
+pueden abrirlas (SEC-057).
+
+---
+
+## ADR-021 — Cifrado en reposo de ficheros privados
+
+**Fecha:** 2026-10-20 · **Estado:** aceptada e implementada
+
+**Decisión:** nóminas y justificantes se guardan con AES-256-GCM (`XYF1` + IV + tag), con clave
+HKDF de `ENCRYPTION_KEY`. Los antiguos se cifran al arrancar; los cifrados con una clave anterior
+se recifran. **Perder `ENCRYPTION_KEY` = perder los ficheros**: va en el paquete de secretos.
+
+---
+
+## ADR-022 — Zona horaria de los informes
+
+**Fecha:** 2026-10-20 · **Estado:** aceptada e implementada
+
+**Decisión:** los informes formatean las horas en `REPORT_TIMEZONE` (por defecto
+`Europe/Madrid`). La agrupación por día sigue en UTC hasta la fase 5 (SEC-056).
+
+---
+
 ## Nota sobre identificadores
 
 `14-ai-handbook.md` usaba `D-001`…`D-014`, que no coinciden con estos `ADR`. A partir de
 ahora el identificador canónico es `ADR-xxx`.
-

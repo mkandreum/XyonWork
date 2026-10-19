@@ -13,13 +13,13 @@ configuración del host, revisión legal formal.
 | Severidad | Nº |
 |---|---|
 | P0 / Crítica | 19 |
-| P1 / Alta | 31 |
-| P2 / Media | 13 |
-| P3 / Baja | 9 |
-| **Total** | **72** |
+| P1 / Alta | 33 |
+| P2 / Media | 14 |
+| P3 / Baja | 10 |
+| **Total** | **76** |
 
 > Revisión 2026-10-19 (v0.3): +4 hallazgos encontrados al implementar la fase 1
-> (SEC-051 a SEC-054). Ver también *Lectura de prioridades*.
+> (SEC-051 a SEC-054). v0.4 (2026-10-20): SEC-055 a SEC-058. Ver también *Lectura de prioridades*.
 
 ## P0 — Bloqueantes para comercializar
 
@@ -34,7 +34,7 @@ configuración del host, revisión legal formal.
 | LEG-007 | No hay proceso de brechas | Sin runbook ni registro | Incumplimiento 72 h; mala respuesta | Aprobar `07-incident-response.md` | `No cumple` |
 | LEG-008 | No hay DPA/SCC con proveedores | Hosting/SMTP/backups sin contrato | Transferencias y encargados sin regular | Ver `08-vendors-subprocessors.md` | `No cumple` |
 | LEG-009 | Google Fonts y ui-avatars.com envían datos a terceros | `index.html:11-13`; `authController.js:139` | Transferencia internacional; fuga de nombre/IP | Self-host/generación local — Fuentes con `@fontsource` (`index.tsx`); avatares por iniciales; CSP sin terceros; `003_user_deleted_at.sql` limpia URLs antiguas | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
-| LEG-010 | Datos de salud sin restricción específica | `VacationRequest.justificationUrl`; UI `SICK_LEAVE`/`MEDICAL_LEAVE` | Acceso excesivo; riesgo art. 9 | Minimizar, restringir, DPIA, retención | `No cumple` |
+| LEG-010 | Datos de salud sin restricción específica | `VacationRequest.justificationUrl`; UI `SICK_LEAVE`/`MEDICAL_LEAVE` | Acceso excesivo; riesgo art. 9 | Minimizar, restringir, DPIA, retención — Justificantes cifrados en reposo; faltan minimización, retención y DPIA | `Parcial` |
 | LEG-011 | Geolocalización sin base/proporcionalidad documentada | `schema.prisma:220-222`; `fichajeController.js:123-125` | Vigilancia desproporcionada | Hacer opcional, justificar, DPIA | `No cumple` |
 | LEG-012 | No hay aviso legal/LSSI ni datos de sociedad | Sin web legal | Incumplimiento LSSI | Publicar aviso legal | `No cumple` |
 | LEG-013 | No hay contrato de servicio/SLA/salida | Sin documentos | Riesgo comercial y de responsabilidad | Redactar términos, SLA y plan de salida | `No cumple` |
@@ -55,12 +55,12 @@ configuración del host, revisión legal formal.
 | SEC-009 | CSP con `unsafe-inline` | `server.js` CSP | XSS mitigado parcialmente | Nonces/hashes | `Parcial` |
 | SEC-010 | Rate limiting en memoria | `express-rate-limit` | Se reinicia y no escala | Redis/central | `Parcial` |
 | SEC-011 | Sin antivirus en subidas | `uploadController` | Malware en documentos | ClamAV/escaneo asíncrono | `No cumple` |
-| SEC-012 | Sin cifrado en reposo verificado | Host/volumen | Acceso al disco | Cifrado de volumen/BD | `No evaluado` |
+| SEC-012 | Sin cifrado en reposo verificado | Host/volumen | Acceso al disco | Cifrado de volumen/BD — Nóminas y justificantes cifrados con AES-256-GCM (`services/fileVault.js`, 2026-10-20); BD y volumen del host sin verificar | `Parcial` |
 | SEC-013 | Hack `pg_hba trust` en compose | `docker-compose.yaml` db | Ventana de confianza | Eliminar el hack — Corregido: ver SEC-051 | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
 | SEC-014 | Sin escaneo de dependencias/imágenes en CI | Sin `.github` | Vulnerabilidades no detectadas | CI con `npm audit`, Trivy, Dependabot | `No cumple` |
 | SEC-015 | Sin SAST/DAST/pentest | Sin evidencia | Fallos no detectados | SAST + pentest anual | `No cumple` |
 | SEC-016 | Sin MFA/SSO para soporte | Sin control | Acceso interno excesivo | MFA + least privilege | `No cumple` |
-| SEC-017 | Sin auditoría de lecturas/descargas de justificantes | `fileController.js` | Acceso no trazado | Auditar accesos a documentos | `Parcial` |
+| SEC-017 | Sin auditoría de lecturas/descargas de justificantes | `fileController.js` | Acceso no trazado | Auditar accesos a documentos — Desbloqueo de nóminas auditado (PAYROLL_UNLOCK/_FAILED); faltan lecturas de justificantes | `Parcial` |
 | SEC-018 | Logs sin retención/centralización | Morgan | Sin forense | SIEM/log management | `No cumple` |
 | SEC-019 | Sin DLP/control de extracción | Export/descargas | Fuga de nóminas | DLP, marcas, límites | `No cumple` |
 | SEC-020 | Secretos en variables sin gestor/rotación | `.env` | Fuga/rotación manual | Gestor de secretos | `Parcial` |
@@ -75,6 +75,8 @@ configuración del host, revisión legal formal.
 | SEC-029 | Sin plan de continuidad/DR | Sin documento | Caída prolongada | BCP/DR | `No cumple` |
 | SEC-030 | Sin monitorización de backups | Sin alertas | Backup roto silencioso | Healthchecks — `BACKUP_HEALTHCHECK_URL` | `Parcial` (configurable) |
 | SEC-052 | Toda la auditoría (con IPs y dispositivos) se devolvía en `GET /api/admin/settings`, y `getAuditLogs` nunca funcionó | `adminController.getSettings` hacía `findMany()` sin filtro; `getAuditLogs` ordenaba por `createdAt`, columna que `GlobalSettings` no tiene, y devolvía `[]` | Exposición masiva de datos personales en cada carga de Ajustes; auditoría ilegible | Auditoría en `AuditLog`; `getSettings` excluye `audit_*` | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
+| SEC-055 | Las horas de los informes CSV salían en la zona del servidor (UTC), 1-2 h desplazadas | `fichajeController` usaba `toLocaleTimeString` sin zona | Registro de jornada con horas incorrectas ante la Inspección | `REPORT_TIMEZONE` (Europe/Madrid por defecto) en informes | `Resuelto` (2026-10-20) |
+| SEC-056 | Los fichajes se agrupan por día con la fecha UTC (`toISOString`) | `utils/fichajeUtils.js` `groupFichajesByDay` | Un fichaje entre 00:00 y 02:00 (hora española) cuenta en el día anterior | Agrupar por fecha en `REPORT_TIMEZONE` (fase 5, ADR-016) | `Pendiente` |
 | LEG-014 | Sin auditoría de accesos de administradores | Parcial | Abuso no detectable | Auditoría completa | `Parcial` |
 | LEG-015 | Sin información/consulta a representantes | Sin proceso | Incumplimiento laboral | Plantilla y registro | `No cumple` |
 | LEG-016 | Sin evaluación de convenio/teletrabajo | Sin documento | Registro incorrecto | Revisar por cliente | `Pendiente` |
@@ -86,7 +88,7 @@ configuración del host, revisión legal formal.
 | ID | Hallazgo | Evidencia | Riesgo | Recomendación | Estado |
 |---|---|---|---|---|---|
 | SEC-031 | `Clear-Site-Data: cache` en cada SPA | `server.js` | Rendimiento | Revisar | `No cumple` |
-| SEC-032 | Logs `morgan` con datos de request | `server.js` | PII en logs | Redacción/retención | `Parcial` |
+| SEC-032 | Logs `morgan` con datos de request | `server.js` | PII en logs | Redacción/retención — Emails ya no vuelcan variables y enmascaran destinatarios; morgan sigue sin retención | `Parcial` |
 | SEC-033 | Política de contraseñas inconsistente | Login 8 / registro 12 | Debilidad | Unificar y documentar — Login exige 8 a propósito para no bloquear cuentas antiguas; registro, cambio, alta y reset ya exigían 12 + complejidad. Unificado en `strongPassword` con mensajes en español y máximo 128 | `Falso positivo` / unificado |
 | SEC-034 | Sin historial de contraseñas | Auth | Reutilización | Historial | `No cumple` |
 | SEC-035 | Datos opcionales excesivos | `User.address`, `phone`, `emergencyContact` | Minimización | Revisar necesidad | `Parcial` |
@@ -98,6 +100,7 @@ configuración del host, revisión legal formal.
 | SEC-041 | Sin límites de export | Admin ZIP futuro | Exfiltración | Límites, cifrado, auditoría | `Pendiente` |
 | SEC-042 | Sin cifrado de backups de migración | `uploads/backups` | Acceso local | Cifrar/retención | `No cumple` |
 | SEC-053 | `GET /api/public/logo` (sin autenticar) devuelve la lista de departamentos | `backend/src/routes.js:70` (probablemente la usa el formulario de registro) | Revela la estructura interna de cada cliente; el plan Android lo usaba para verificar servidores | Endpoint mínimo `GET /api/public/instance` (nombre, logo, versión) y quitar `departments` de lo público si el registro no lo necesita | `Pendiente` (fase 3) |
+| SEC-057 | Versiones de la app Android anteriores a la 7.1 no pueden abrir nóminas tras desplegar el backend nuevo | El servidor exige `X-Payroll-Unlock` | Los empleados ven "Introduce tu contraseña" sin diálogo | Publicar la app 7.1 antes o a la vez que el backend | `Pendiente` (despliegue) |
 
 ## P3 — Bajo / higiene
 
@@ -112,6 +115,7 @@ configuración del host, revisión legal formal.
 | SEC-049 | Sin métricas de seguridad | Docs | Definir KPIs |
 | SEC-050 | Sin prueba de restore documentada | Docs | Ejecutar y registrar |
 | SEC-054 | Al dar de baja a un usuario su imagen de avatar subida sigue en `uploads/public` | `adminController.deleteUser` pone `avatarUrl=null` pero no borra el fichero | Borrar el fichero en la baja o en la purga de retención |
+| SEC-058 | multer escribe la subida en claro unos milisegundos antes de cifrarla; el borrado no es seguro | `uploadController.handleUpload` | Recuperable con acceso forense al disco | Cifrado de volumen del host o subida en memoria |
 
 ## Lectura de prioridades (revisión 2026-10-19)
 

@@ -71,7 +71,8 @@ dinámica y onboarding de empresa.
 > Los `D-xxx` son un resumen y **no coinciden** con los `ADR-xxx` de `16-decision-log.md`,
 > que es la referencia canónica. Decisiones nuevas (2026-10-19, v0.3): ADR-014 baja = bloqueo;
 > ADR-015 endpoint `/api/public/instance`; ADR-016 jornada incremental; ADR-017 ZIP tras MFA;
-> ADR-018 backup con contenedor pg_dump + restic; ADR-019 cookie `HttpOnly` + Bearer en Android.
+> ADR-018 backup con contenedor pg_dump + restic; ADR-019 cookie `HttpOnly` + Bearer en Android;
+> ADR-020 contraseña para nóminas; ADR-021 ficheros cifrados; ADR-022 zona horaria de informes.
 
 ## 4. Diseño Android multiempresa (aprobado, no implementado)
 
@@ -193,6 +194,9 @@ dinámica y onboarding de empresa.
 - Fase 1 (2026-10-19): fuentes y avatares sin terceros, `AuditLog` append-only, baja de
   usuario sin borrado, arranque de PostgreSQL sin `trust` por red, `Permissions-Policy`,
   política de contraseñas unificada.
+- 2026-10-20: backups cifrados con restic (servicio `backup`), nóminas con contraseña y
+  ficheros privados cifrados (ADR-020/021), informes PDF/CSV por rango (ADR-022), correos con
+  la marca de la empresa.
 - Producto web/backend/Android funcional.
 - Roles, fichajes, nóminas, vacaciones, documentos, notificaciones.
 - Controles de seguridad descritos en `04-security-baseline.md`.
