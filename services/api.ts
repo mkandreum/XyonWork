@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
+import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
 // In development, Vite proxy can handle /api.
@@ -43,6 +44,7 @@ export async function forceLogout(reason: 'expired' | 'disabled' = 'expired') {
     isLoggingOut = true;
 
     // 1. Clear session data
+    clearPayrollUnlock();
     localStorage.removeItem('token');
     localStorage.removeItem('user');
 
@@ -148,6 +150,7 @@ export const authService = {
         return response.data;
     },
     logout: () => {
+        clearPayrollUnlock();
         localStorage.removeItem('token');
         localStorage.removeItem('user');
     },
@@ -183,6 +186,11 @@ export const payrollService = {
     },
     getDownloadInfo: async (id: string) => {
         const response = await api.get<{ pdfUrl: string; filename: string }>(`/payrolls/${id}/download`);
+        return response.data;
+    },
+    /** Confirms the account password; returns a short-lived token for payroll files. */
+    unlock: async (password: string) => {
+        const response = await api.post<{ unlockToken: string; expiresIn: number }>('/payrolls/unlock', { password });
         return response.data;
     }
 };

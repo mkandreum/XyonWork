@@ -1,7 +1,9 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const { isOwnedPrivateFileUrl } = require('../utils/safeUrl');
-const { auditPayrollDownload } = require('../services/auditService');
+const bcrypt = require('bcryptjs');
+const { auditPayrollDownload, logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+const { issueUnlockToken, UNLOCK_SECONDS } = require('../services/payrollUnlock');
 
 exports.getAllPayrolls = async (req, res) => {
     try {
@@ -89,5 +91,36 @@ exports.downloadPayroll = async (req, res) => {
     } catch (error) {
         console.error('Download payroll error:', error);
         res.status(500).json({ error: 'Error al descargar nómina' });
+    }
+};
+
+/**
+ * POST /api/payrolls/unlock { password }
+ * Pide la contrasena de la cuenta antes de abrir nominas. Devuelve un token de 5 minutos
+ * (cabecera X-Payroll-Unlock en GET /api/files/payrolls/*). Limitado por authLimiter en routes.js.
+ */
+exports.unlockPayrolls = async (req, res) => {
+    try {
+        const { password } = req.body || {};
+        if (typeof password !== 'string' || !password || password.length > 128) {
+            return res.status(400).json({ error: 'Introduce tu contraseña' });
+        }
+
+        const user = await prisma.user.findUnique({
+            where: { id: req.user.userId },
+            select: { id: true, password: true, active: true }
+        });
+        const ok = !!user && user.active !== false && await bcrypt.compare(password, user.password);
+        if (!ok) {
+            await logAudit(req.user.userId, AUDIT_ACTIONS.PAYROLL_UNLOCK_FAILED, 'USER', req.user.userId, {}, req);
+            // 403 (no 401): un 401 cierra la sesion en la web y en Android
+            return res.status(403).json({ error: 'Contraseña incorrecta', code: 'WRONG_PASSWORD' });
+        }
+
+        await logAudit(req.user.userId, AUDIT_ACTIONS.PAYROLL_UNLOCK, 'USER', req.user.userId, {}, req);
+        res.json({ unlockToken: issueUnlockToken(user.id), expiresIn: UNLOCK_SECONDS });
+    } catch (error) {
+        console.error('Unlock payrolls error:', error);
+        res.status(500).json({ error: 'Error al verificar la contraseña' });
     }
 };

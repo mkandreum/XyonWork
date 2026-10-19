@@ -194,6 +194,7 @@ router.post('/users/change-password', validate(changePasswordSchema), authContro
 router.get('/payrolls', payrollController.getAllPayrolls);
 router.put('/payrolls/:id/signed', payrollController.uploadSignedPayroll);
 router.get('/payrolls/:id/download', payrollController.downloadPayroll);
+router.post('/payrolls/unlock', authLimiter, payrollController.unlockPayrolls);
 
 // Vacations
 router.get('/vacations', vacationController.getAllVacations);
