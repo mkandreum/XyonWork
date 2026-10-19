@@ -490,140 +490,196 @@ function csvCell(value) {
 /**
  * Construye las lineas CSV del reporte mensual de un usuario (compartido por reporte individual y de departamento)
  */
-async function buildUserReportLines(user, reportMonth, reportYear) {
+// Hora local de los informes. El contenedor corre en UTC: sin esto las horas del CSV/PDF salian
+// 1-2 h desplazadas respecto a la hora real en Espana. Configurable por instancia (p. ej. Atlantic/Canary).
+const REPORT_TIMEZONE = process.env.REPORT_TIMEZONE || 'Europe/Madrid';
+const reportClock = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: REPORT_TIMEZONE });
+
+const REPORT_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const REPORT_ABSENCE_TYPES = {
+    'VACATION': 'Vacaciones',
+    'PERSONAL': 'Permiso personal',
+    'SICK_LEAVE': 'Horas médicas',
+    'MEDICAL_LEAVE': 'Baja médica',
+    'OVERTIME': 'Compensación horas',
+    'OTHER': 'Otro permiso'
+};
+
+/**
+ * Datos del informe de asistencia de un usuario entre dos fechas (inclusive), un dia por fila.
+ * Fuente unica para el CSV y para el PDF (format=json), asi ambos muestran lo mismo.
+ * @param {Date} start - inicio del primer dia (00:00)
+ * @param {Date} end - fin del ultimo dia (23:59:59.999)
+ */
+async function buildUserReport(user, start, end) {
     const targetUserId = user.id;
     const shifts = await prisma.departmentShift.findMany({ where: { department: user.department } });
 
-    const startOfMonth = new Date(reportYear, reportMonth - 1, 1);
-    const endOfMonth = new Date(reportYear, reportMonth, 0, 23, 59, 59, 999);
-
     const fichajes = await prisma.fichaje.findMany({
-        where: { userId: targetUserId, timestamp: { gte: startOfMonth, lte: endOfMonth } },
+        where: { userId: targetUserId, timestamp: { gte: start, lte: end } },
         orderBy: { timestamp: 'asc' }
     });
     const vacations = await prisma.vacationRequest.findMany({
         where: {
             userId: targetUserId,
-            OR: [{ startDate: { lte: endOfMonth }, endDate: { gte: startOfMonth } }]
+            OR: [{ startDate: { lte: end }, endDate: { gte: start } }]
         }
     });
 
     const overrideMap = await loadOverrideMap(user.department, targetUserId,
-        startOfMonth.toISOString().slice(0, 10), endOfMonth.toISOString().slice(0, 10));
+        start.toISOString().slice(0, 10), end.toISOString().slice(0, 10));
     const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
     const fichajeMap = {};
     grouped.forEach(day => { fichajeMap[day.date] = day; });
 
-    const dayNames = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
-    const monthNames = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const days = [];
+    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, totalHours: 0 };
+    const now = new Date();
 
-        const lines = [];
+    for (let date = new Date(start); date <= end; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
+        const dateKey = date.toISOString().split('T')[0];
+        const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+        const isFuture = date > now;
 
-        // Header info
-        lines.push(`Reporte de Asistencia - ${monthNames[reportMonth - 1]} ${reportYear}`);
-        lines.push(`Empleado;${csvCell(user.name)}`);
-        lines.push(`Departamento;${csvCell(user.department)}`);
-        lines.push(`Puesto;${csvCell(user.position || '-')}`);
-        lines.push('');
-        lines.push('Fecha;Día;Primera Entrada;Última Salida;Horas Trabajadas;Estado;Observaciones');
+        // Check vacation/absence
+        const vacation = vacations.find(v => {
+            const vStart = new Date(v.startDate);
+            const vEnd = new Date(v.endDate);
+            vStart.setHours(0, 0, 0, 0);
+            vEnd.setHours(23, 59, 59, 999);
+            return date >= vStart && date <= vEnd;
+        });
 
-        const daysInMonth = new Date(reportYear, reportMonth, 0).getDate();
-        let totalHours = 0;
-        let daysWorked = 0;
-        let daysAbsent = 0;
-        let daysVacation = 0;
-        let daysLate = 0;
+        const stats = fichajeMap[dateKey];
+        const day = { date: dateKey, dayName: REPORT_DAY_NAMES[date.getDay()], firstEntry: null, lastExit: null, hours: null, status: '', kind: 'none', observations: '' };
 
-        for (let d = 1; d <= daysInMonth; d++) {
-            const date = new Date(reportYear, reportMonth - 1, d);
-            const dateKey = date.toISOString().split('T')[0];
-            const dayName = dayNames[date.getDay()];
-            const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-            const isFuture = date > new Date();
+        if (isWeekend && !vacation && !stats) {
+            day.status = 'Fin de semana';
+            day.kind = 'weekend';
+        } else if (isFuture) {
+            day.status = '-';
+            day.kind = 'future';
+        } else if (vacation) {
+            day.status = REPORT_ABSENCE_TYPES[vacation.type] || vacation.type;
+            day.kind = 'absence';
+            day.observations = vacation.status === 'APPROVED' ? 'Aprobado' : vacation.status === 'REJECTED' ? 'Rechazado' : 'Pendiente';
+            if (vacation.type === 'VACATION') summary.daysVacation++;
+        } else if (stats) {
+            const sortedFichajes = stats.fichajes.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+            const entradas = sortedFichajes.filter(f => f.tipo === 'ENTRADA');
+            const salidas = sortedFichajes.filter(f => f.tipo === 'SALIDA');
 
-            // Check vacation/absence
-            const vacation = vacations.find(v => {
-                const start = new Date(v.startDate);
-                const end = new Date(v.endDate);
-                start.setHours(0, 0, 0, 0);
-                end.setHours(23, 59, 59, 999);
-                return date >= start && date <= end;
-            });
-
-            const stats = fichajeMap[dateKey];
-
-            let firstEntry = '-';
-            let lastExit = '-';
-            let hoursStr = '-';
-            let status = '';
-            let observations = '';
-
-            if (isWeekend && !vacation && !stats) {
-                status = 'Fin de semana';
-            } else if (isFuture) {
-                status = '-';
-            } else if (vacation) {
-                const typeMap = {
-                    'VACATION': 'Vacaciones',
-                    'PERSONAL': 'Permiso personal',
-                    'SICK_LEAVE': 'Horas médicas',
-                    'MEDICAL_LEAVE': 'Baja médica',
-                    'OVERTIME': 'Compensación horas',
-                    'OTHER': 'Otro permiso'
-                };
-                status = typeMap[vacation.type] || vacation.type;
-                observations = vacation.status === 'APPROVED' ? 'Aprobado' : vacation.status === 'REJECTED' ? 'Rechazado' : 'Pendiente';
-                if (vacation.type === 'VACATION') daysVacation++;
-            } else if (stats) {
-                const sortedFichajes = stats.fichajes.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
-                const entradas = sortedFichajes.filter(f => f.tipo === 'ENTRADA');
-                const salidas = sortedFichajes.filter(f => f.tipo === 'SALIDA');
-
-                if (entradas.length > 0) {
-                    firstEntry = new Date(entradas[0].timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-                }
-                if (salidas.length > 0) {
-                    lastExit = new Date(salidas[salidas.length - 1].timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
-                }
-
-                hoursStr = stats.horasTrabajadas.toFixed(2);
-                totalHours += stats.horasTrabajadas;
-                daysWorked++;
-
-                if (stats.isComplete && !stats.isLate && !stats.isEarlyDeparture) {
-                    status = 'Correcto';
-                } else {
-                    const issues = [];
-                    if (stats.isLate) { issues.push('Llegada tarde'); daysLate++; }
-                    if (stats.isEarlyDeparture) issues.push('Salida anticipada');
-                    if (!stats.isComplete) issues.push('Incompleto');
-                    status = 'Incidencia';
-                    observations = issues.join(', ');
-                }
-            } else if (!isWeekend) {
-                status = 'No fichado';
-                observations = 'Ausencia sin justificar';
-                daysAbsent++;
+            if (entradas.length > 0) {
+                day.firstEntry = reportClock(entradas[0].timestamp);
+            }
+            if (salidas.length > 0) {
+                day.lastExit = reportClock(salidas[salidas.length - 1].timestamp);
             }
 
-            lines.push(`${dateKey};${dayName};${firstEntry};${lastExit};${hoursStr};${csvCell(status)};${csvCell(observations)}`);
-        }
+            day.hours = Number(stats.horasTrabajadas.toFixed(2));
+            summary.totalHours += stats.horasTrabajadas;
+            summary.daysWorked++;
 
-        // Summary
-        lines.push('');
-        lines.push('RESUMEN');
-        lines.push(`Días trabajados;${daysWorked}`);
-        lines.push(`Días vacaciones;${daysVacation}`);
-        lines.push(`Días ausente;${daysAbsent}`);
-        lines.push(`Llegadas tarde;${daysLate}`);
-        lines.push(`Total horas;${totalHours.toFixed(2)}`);
+            if (stats.isComplete && !stats.isLate && !stats.isEarlyDeparture) {
+                day.status = 'Correcto';
+                day.kind = 'ok';
+            } else {
+                const issues = [];
+                if (stats.isLate) { issues.push('Llegada tarde'); summary.daysLate++; }
+                if (stats.isEarlyDeparture) issues.push('Salida anticipada');
+                if (!stats.isComplete) issues.push('Incompleto');
+                day.status = 'Incidencia';
+                day.kind = 'incident';
+                day.observations = issues.join(', ');
+                summary.daysIncident++;
+            }
+        } else if (!isWeekend) {
+            day.status = 'No fichado';
+            day.kind = 'missing';
+            day.observations = 'Ausencia sin justificar';
+            summary.daysAbsent++;
+        }
+        days.push(day);
+    }
+    summary.totalHours = Number(summary.totalHours.toFixed(2));
+
+    return {
+        user: { id: user.id, name: user.name, email: user.email, department: user.department, position: user.position || null },
+        days,
+        summary
+    };
+}
+
+/** Lineas CSV (separador ";", celdas de texto neutralizadas con csvCell) de un informe. */
+function reportToCsvLines(report, periodLabel) {
+    const { user, days, summary } = report;
+    const lines = [];
+    lines.push(`Reporte de Asistencia - ${csvCell(periodLabel)}`);
+    lines.push(`Empleado;${csvCell(user.name)}`);
+    lines.push(`Departamento;${csvCell(user.department)}`);
+    lines.push(`Puesto;${csvCell(user.position || '-')}`);
+    lines.push('');
+    lines.push('Fecha;Día;Primera Entrada;Última Salida;Horas Trabajadas;Estado;Observaciones');
+    for (const d of days) {
+        lines.push(`${d.date};${d.dayName};${d.firstEntry || '-'};${d.lastExit || '-'};${d.hours == null ? '-' : d.hours.toFixed(2)};${csvCell(d.status)};${csvCell(d.observations)}`);
+    }
+    lines.push('');
+    lines.push('RESUMEN');
+    lines.push(`Días trabajados;${summary.daysWorked}`);
+    lines.push(`Días vacaciones;${summary.daysVacation}`);
+    lines.push(`Días ausente;${summary.daysAbsent}`);
+    lines.push(`Llegadas tarde;${summary.daysLate}`);
+    lines.push(`Total horas;${summary.totalHours.toFixed(2)}`);
     return lines;
+}
+
+const REPORT_MONTH_NAMES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const REPORT_MAX_DAYS = 366;
+
+/**
+ * Periodo del informe: from/to (YYYY-MM-DD, inclusive, max. 366 dias) o month/year (compatibilidad).
+ * @returns {{ start: Date, end: Date, label: string, fileKey: string } | { error: string }}
+ */
+function parseReportPeriod(query) {
+    const { from, to, month, year } = query;
+    if (from || to) {
+        const re = /^\d{4}-\d{2}-\d{2}$/;
+        if (!re.test(String(from || '')) || !re.test(String(to || ''))) return { error: 'from/to deben ser fechas YYYY-MM-DD' };
+        const [fy, fm, fd] = String(from).split('-').map(Number);
+        const [ty, tm, td] = String(to).split('-').map(Number);
+        const start = new Date(fy, fm - 1, fd, 0, 0, 0, 0);
+        const end = new Date(ty, tm - 1, td, 23, 59, 59, 999);
+        // new Date normaliza fechas imposibles (2026-02-31): comprobar que no ha cambiado
+        if (start.getMonth() !== fm - 1 || start.getDate() !== fd || end.getMonth() !== tm - 1 || end.getDate() !== td) {
+            return { error: 'Fecha no valida' };
+        }
+        if (fy < 2000 || ty > 2100 || start > end) return { error: 'Rango de fechas no valido' };
+        const days = Math.round((new Date(ty, tm - 1, td) - new Date(fy, fm - 1, fd)) / 86400000) + 1;
+        if (days > REPORT_MAX_DAYS) return { error: `El rango maximo es de ${REPORT_MAX_DAYS} dias` };
+        const fmt = (y, m, d) => `${String(d).padStart(2, '0')}/${String(m).padStart(2, '0')}/${y}`;
+        return { start, end, label: `${fmt(fy, fm, fd)} - ${fmt(ty, tm, td)}`, fileKey: `${from}_${to}` };
+    }
+    const reportMonth = month ? parseInt(month) : new Date().getMonth() + 1;
+    const reportYear = year ? parseInt(year) : new Date().getFullYear();
+    if (!(reportMonth >= 1 && reportMonth <= 12) || !(reportYear >= 2000 && reportYear <= 2100)) {
+        return { error: 'month/year invalidos' };
+    }
+    return {
+        start: new Date(reportYear, reportMonth - 1, 1),
+        end: new Date(reportYear, reportMonth, 0, 23, 59, 59, 999),
+        label: `${REPORT_MONTH_NAMES[reportMonth - 1]} ${reportYear}`,
+        fileKey: `${reportYear}-${String(reportMonth).padStart(2, '0')}`
+    };
 }
 
 /**
  * GET /api/fichajes/report
- * Genera un CSV de reporte mensual de asistencia
- * Query params: month (1-12), year (YYYY), userId (opcional), department (opcional, reporte de todo el departamento)
+ * Informe de asistencia por empleado o por departamento.
+ * Query params:
+ *  - from, to (YYYY-MM-DD, inclusive, max. 366 dias) o month (1-12) + year (compatibilidad)
+ *  - userId (opcional) o department (opcional, todo el departamento)
+ *  - format: csv (por defecto) | json (datos para el PDF que genera la web)
+ * Permisos:
  *  - ADMIN: cualquier usuario o departamento.
  *  - MANAGER: solo usuarios/departamento propios (403 si se pide otro departamento/usuario ajeno).
  *  - EMPLOYEE: siempre el propio (userId/department se ignoran).
@@ -632,17 +688,16 @@ exports.getAttendanceReport = async (req, res) => {
     try {
         const requestUserId = req.user.userId;
         const userRole = req.user.role;
-        const { month, year, userId, department } = req.query;
+        const { userId, department } = req.query;
+        const format = req.query.format === 'json' ? 'json' : 'csv';
 
-        const reportMonth = month ? parseInt(month) : new Date().getMonth() + 1;
-        const reportYear = year ? parseInt(year) : new Date().getFullYear();
-        if (!(reportMonth >= 1 && reportMonth <= 12) || !(reportYear >= 2000 && reportYear <= 2100)) {
-            return res.status(400).json({ error: 'month/year invalidos' });
-        }
+        const period = parseReportPeriod(req.query);
+        if (period.error) return res.status(400).json({ error: period.error });
 
         const select = { id: true, name: true, email: true, department: true, position: true };
         let targets = [];
         let fileLabel;
+        let scope;
 
         if (department && (userRole === 'ADMIN' || userRole === 'MANAGER')) {
             if (userRole === 'MANAGER' && department !== req.user.department) {
@@ -651,6 +706,7 @@ exports.getAttendanceReport = async (req, res) => {
             targets = await prisma.user.findMany({ where: { department: String(department) }, select, orderBy: { name: 'asc' } });
             if (targets.length === 0) return res.status(404).json({ error: 'Departamento sin usuarios' });
             fileLabel = 'dept-' + String(department);
+            scope = { type: 'department', department: String(department) };
         } else {
             let targetUserId = requestUserId;
             if (userId && userId !== requestUserId) {
@@ -668,21 +724,34 @@ exports.getAttendanceReport = async (req, res) => {
             if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
             targets = [user];
             fileLabel = user.name;
+            scope = { type: 'user', userId: user.id };
+        }
+
+        const reports = [];
+        for (const target of targets) reports.push(await buildUserReport(target, period.start, period.end));
+        const safeLabel = String(fileLabel).replace(/[^A-Za-z0-9_-]+/g, '_');
+        const fileBase = `reporte-asistencia-${safeLabel}-${period.fileKey}`;
+
+        res.setHeader('Cache-Control', 'private, no-store');
+        if (format === 'json') {
+            return res.json({
+                period: { from: localDateKey(period.start), to: localDateKey(period.end), label: period.label },
+                scope,
+                generatedAt: new Date().toISOString(),
+                fileBase,
+                reports
+            });
         }
 
         const lines = [];
-        for (let i = 0; i < targets.length; i++) {
+        reports.forEach((report, i) => {
             if (i > 0) { lines.push(''); lines.push(''); }
-            lines.push(...await buildUserReportLines(targets[i], reportMonth, reportYear));
-        }
-
+            lines.push(...reportToCsvLines(report, period.label));
+        });
         const BOM = '\uFEFF'; // Excel UTF-8
-        const csv = BOM + lines.join('\r\n');
-        const safeLabel = String(fileLabel).replace(/[^A-Za-z0-9_-]+/g, '_');
-
         res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-        res.setHeader('Content-Disposition', `attachment; filename="reporte-asistencia-${safeLabel}-${reportYear}-${String(reportMonth).padStart(2, '0')}.csv"`);
-        res.send(csv);
+        res.setHeader('Content-Disposition', `attachment; filename="${fileBase}.csv"`);
+        res.send(BOM + lines.join('\r\n'));
     } catch (error) {
         console.error('Error generating attendance report:', error);
         res.status(500).json({ error: 'Error al generar reporte de asistencia' });

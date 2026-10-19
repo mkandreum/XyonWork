@@ -1,10 +1,11 @@
 import { BlobIcon } from '../../components/Shapes';
 import { Building2 } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
 import { fichajeService, adminService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
 
 export const AdminFichajes: React.FC = () => {
     const { user } = useAuth() as any;
@@ -13,7 +14,7 @@ export const AdminFichajes: React.FC = () => {
     const [fichajes, setFichajes] = useState<any[]>([]);
 
     const [loading, setLoading] = useState(false);
-    const [exporting, setExporting] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
     const [departments, setDepartments] = useState<string[]>([]);
 
     useEffect(() => {
@@ -104,35 +105,10 @@ export const AdminFichajes: React.FC = () => {
 
 
 
-    /** Downloads the department's monthly attendance CSV (current month). */
-    const handleExport = async () => {
-        if (!selectedDepartment) {
-            toast.error('Selecciona un departamento para exportar');
-            return;
-        }
-        setExporting(true);
-        try {
-            const now = new Date();
-            const month = now.getMonth() + 1;
-            const year = now.getFullYear();
-            const blob = await fichajeService.getAttendanceReport(month, year, { department: selectedDepartment });
-            const url = URL.createObjectURL(blob);
-            const link = document.createElement('a');
-            link.href = url;
-            link.download = `reporte-asistencia-${selectedDepartment}-${year}-${String(month).padStart(2, '0')}.csv`;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-            // Give slow browsers time to start the download before releasing the blob.
-            setTimeout(() => URL.revokeObjectURL(url), 60_000);
-            toast.success('Informe descargado');
-        } catch (error) {
-            console.error('Error exporting attendance report:', error);
-            toast.error('No se pudo generar el informe');
-        } finally {
-            setExporting(false);
-        }
-    };
+    const loadReportUsers = useCallback(async (department: string) => {
+        const all = await adminService.getUsers();
+        return (all as any[]).filter(u => u.department === department).map(u => ({ id: u.id, name: u.name }));
+    }, []);
 
     return (
         <div className="space-y-6">
@@ -143,13 +119,13 @@ export const AdminFichajes: React.FC = () => {
                     <p className="text-slate-500 dark:text-slate-400">Administra horarios y visualiza fichajes por departamento</p>
                 </div>
                 <button
-                    onClick={handleExport}
-                    disabled={exporting || !selectedDepartment}
+                    onClick={() => setReportOpen(true)}
+                    disabled={!departments.length}
                     className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                    title={selectedDepartment ? 'Descargar informe mensual en CSV' : 'Selecciona un departamento'}
+                    title="Informe en PDF o CSV por departamento o empleado"
                 >
-                    {exporting ? <Clock className="animate-spin" size={18} /> : <Download size={18} />}
-                    <span>{exporting ? 'Generando…' : 'Exportar'}</span>
+                    <Download size={18} />
+                    <span>Informes</span>
                 </button>
             </div>
 
@@ -384,6 +360,13 @@ export const AdminFichajes: React.FC = () => {
                     </div >
                 </>
             )}
+            <AttendanceReportDialog
+                isOpen={reportOpen}
+                onClose={() => setReportOpen(false)}
+                departments={departments}
+                initialDepartment={selectedDepartment || undefined}
+                loadUsers={loadReportUsers}
+            />
         </div >
     );
 };
