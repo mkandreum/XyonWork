@@ -1,36 +1,19 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { authService } from '../services/api';
-import { User, Mail, Briefcase, Lock, Ticket, AlertCircle } from 'lucide-react';
-import { useSettings } from '../hooks/useSettings';
+import { User, Mail, Lock, Ticket, AlertCircle } from 'lucide-react';
 import { AuthShell, AuthField, PillButton } from '../components/AuthShell';
 
 export const RegisterPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    const { settings } = useSettings();
 
     const [formData, setFormData] = useState({
         name: '',
         email: '',
         password: '',
-        position: '',
-        department: '',
         invitationCode: ''
     });
-
-    const departmentOptions = useMemo(
-        () => (Array.isArray(settings.departments) && settings.departments.length > 0
-            ? settings.departments
-            : ['IT', 'HR', 'Sales', 'Marketing', 'General']),
-        [settings.departments]
-    );
-
-    useEffect(() => {
-        if (!departmentOptions.includes(formData.department)) {
-            setFormData(prev => ({ ...prev, department: departmentOptions[0] || 'General' }));
-        }
-    }, [departmentOptions, formData.department]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -88,23 +71,11 @@ export const RegisterPage: React.FC = () => {
                     </p>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                        <label htmlFor="department" className="label">Departamento</label>
-                        <select id="department" name="department" value={formData.department} onChange={handleChange} required
-                            className="field !min-h-[3.25rem] !rounded-[1.375rem] text-base">
-                            {departmentOptions.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
-                        </select>
-                    </div>
-                    <AuthField id="position" name="position" type="text" autoComplete="organization-title" required label="Cargo"
-                        icon={<Briefcase size={20} />} value={formData.position} onChange={handleChange} placeholder="Ej. Developer" />
-                </div>
-
                 <div>
                     <AuthField id="invitationCode" name="invitationCode" type="text" autoComplete="off" required
                         label="Código de invitación" icon={<Ticket size={20} />} value={formData.invitationCode} onChange={handleChange}
                         placeholder="CÓDIGO" className="uppercase tracking-[0.2em] font-mono" aria-describedby="invite-hint" />
-                    <p id="invite-hint" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Solicítalo a tu administrador.</p>
+                    <p id="invite-hint" className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Solicítalo a tu administrador. Tu departamento y puesto los asignará RRHH al completar tu alta.</p>
                 </div>
 
                 {error && (

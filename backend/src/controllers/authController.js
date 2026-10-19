@@ -19,6 +19,21 @@ if (!JWT_SECRET) {
 
 const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 12);
 
+/** Departamento provisional de las altas por invitación hasta que RRHH las asigne. */
+const UNASSIGNED_DEPARTMENT = 'Sin asignar';
+
+const notifyAdminsOfPendingUser = async (user) => {
+    const admins = await prisma.user.findMany({ where: { role: 'ADMIN', active: true }, select: { id: true } });
+    if (!admins.length) return;
+    await prisma.notification.createMany({
+        data: admins.map(a => ({
+            userId: a.id,
+            title: 'Nueva alta pendiente de asignar',
+            message: `${user.name} se ha registrado. Asígnale departamento, puesto y rol en Usuarios.`,
+        })),
+    });
+};
+
 exports.getProfile = async (req, res) => {
     try {
         const user = await prisma.user.findUnique({
@@ -38,6 +53,7 @@ exports.getProfile = async (req, res) => {
                 active: true,
                 createdAt: true,
                 mfaEnabled: true,
+                pendingAssignment: true,
             }
         });
         res.json(user && { ...user, mfaSetupRequired: user.role === 'ADMIN' && !user.mfaEnabled && mfaRequiredForAdmin() });
@@ -107,7 +123,8 @@ exports.changePassword = async (req, res) => {
 
 exports.register = async (req, res) => {
     try {
-        const { name, email, password, department, position, invitationCode } = req.body;
+        // El departamento y el puesto no los elige el empleado: los asigna RRHH tras el alta
+        const { name, email, password, invitationCode } = req.body;
 
         // Verify Invitation Code
         if (!invitationCode) {
@@ -163,9 +180,10 @@ exports.register = async (req, res) => {
                     name,
                     email,
                     password: hashedPassword,
-                    department: department || 'General',
-                    position: position || 'Employee',
+                    department: UNASSIGNED_DEPARTMENT,
+                    position: '',
                     role: 'EMPLOYEE',
+                    pendingAssignment: true,
                     avatarUrl
                 }
             });
@@ -182,6 +200,9 @@ exports.register = async (req, res) => {
 
             return newUser;
         });
+
+        // Aviso a administración para asignar departamento, puesto y rol
+        notifyAdminsOfPendingUser(user).catch(e => console.error('Pending-user notification failed:', e.message));
 
         // Send welcome email (outside transaction)
         try {

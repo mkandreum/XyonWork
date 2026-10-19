@@ -8,6 +8,7 @@ import toast from 'react-hot-toast';
 import { haptic } from '../../utils/haptics';
 import { LoadingState } from '../../components/PageState';
 import { Avatar } from '../../components/Avatar';
+import { AssignUserDialog } from '../../components/AssignUserDialog';
 
 export const AdminUsers: React.FC = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -24,6 +25,8 @@ export const AdminUsers: React.FC = () => {
     const [userToDelete, setUserToDelete] = useState<string | null>(null);
     const [departments, setDepartments] = useState<string[]>([]);
     const [newDeptName, setNewDeptName] = useState('');
+    const [assigning, setAssigning] = useState<User | null>(null);
+    const [onlyPending, setOnlyPending] = useState(() => searchParams.get('pending') === '1');
 
     // Form state
     const [formData, setFormData] = useState({
@@ -77,6 +80,7 @@ export const AdminUsers: React.FC = () => {
         const matchesSearch = user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
             user.email.toLowerCase().includes(searchTerm.toLowerCase());
         const matchesDept = !selectedDepartment || user.department === selectedDepartment;
+        if (onlyPending && !user.pendingAssignment) return false;
         return matchesSearch && matchesDept;
     });
 
@@ -221,6 +225,17 @@ export const AdminUsers: React.FC = () => {
             </div>
 
             {/* Search */}
+            {users.some(u => u.pendingAssignment) && (
+                <div role="status" className="card p-4 flex flex-col sm:flex-row sm:items-center gap-3 bg-sun-soft dark:bg-amber-900/20 animate-slide-up">
+                    <p className="flex-1 font-bold text-ink dark:text-white">
+                        {users.filter(u => u.pendingAssignment).length} {users.filter(u => u.pendingAssignment).length === 1 ? 'alta pendiente' : 'altas pendientes'} de asignar departamento, puesto y rol.
+                    </p>
+                    <button type="button" className="btn-secondary" onClick={() => setOnlyPending(v => !v)}>
+                        {onlyPending ? 'Ver todos' : 'Ver pendientes'}
+                    </button>
+                </div>
+            )}
+
             <div className="relative animate-slide-up delay-75">
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-500" size={20} />
                 <input
@@ -282,7 +297,7 @@ export const AdminUsers: React.FC = () => {
                                                 <Avatar name={user.name} url={user.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : null} size={40} />
                                             </div>
                                             <div className="ml-4">
-                                                <div className="text-sm font-medium text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}</div>
+                                                <div className="text-sm font-medium text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}{user.pendingAssignment && <button type="button" onClick={() => setAssigning(user)} className="ml-2 px-2 text-xs bg-sun text-ink rounded-full font-extrabold">Asignar dpto.</button>}</div>
                                                 <div className="text-sm text-slate-500 dark:text-slate-400">{user.email}</div>
                                             </div>
                                         </div>
@@ -320,7 +335,7 @@ export const AdminUsers: React.FC = () => {
                             <div className="flex items-center gap-3">
                                 <Avatar name={user.name} url={user.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : null} size={40} />
                                 <div>
-                                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-2xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}</div>
+                                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-2xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}{user.pendingAssignment && <button type="button" onClick={() => setAssigning(user)} className="ml-2 px-2 text-2xs bg-sun text-ink rounded-full font-extrabold">Asignar dpto.</button>}</div>
                                     <div className="text-xs text-slate-500 dark:text-slate-400">{user.email}</div>
                                 </div>
                             </div>
@@ -596,6 +611,8 @@ export const AdminUsers: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <AssignUserDialog user={assigning} departments={departments} onClose={() => setAssigning(null)} onDone={() => { setAssigning(null); fetchData(); }} />
 
             {/* Delete Confirmation Modal */}
             <ConfirmModal

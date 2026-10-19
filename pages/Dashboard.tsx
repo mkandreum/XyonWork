@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
+import { userService } from '../services/api';
 import { useNavigate } from 'react-router-dom';
 import { DashboardLayout, DashboardWidgetType } from '../types';
 import { Calendar, Clock, FileText, Download, ChevronRight, Plane, AlertTriangle, Hourglass, Wallet } from 'lucide-react';
@@ -63,7 +64,13 @@ const AlertBanner: React.FC<AlertBannerProps> = ({ tone, icon: Icon, title, acti
 };
 
 export const Dashboard: React.FC = () => {
-  const { user } = useAuth() as any;
+  const { user, updateUser } = useAuth() as any;
+  // Self sign-up waiting for HR: refresh once so the notice disappears after the assignment
+  useEffect(() => {
+    if (!user?.pendingAssignment) return;
+    userService.getProfile().then(p => { if (p && !p.pendingAssignment) updateUser({ ...user, ...p }); }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.pendingAssignment]);
   const navigate = useNavigate();
   const {
     layout, pendingVacations, events, pendingAdjustments, benefits, deptBenefits,
@@ -102,6 +109,12 @@ export const Dashboard: React.FC = () => {
           Hola, {firstName}<span className="text-blue-600 dark:text-blue-400">.</span>
         </h1>
       </header>
+
+      {user?.pendingAssignment && (
+        <div role="status" className="rounded-card border-thick border-ink bg-sun p-4 text-ink font-semibold">
+          Tu alta está casi lista: RRHH te asignará departamento y puesto. Mientras tanto ya puedes usar el portal.
+        </div>
+      )}
 
       {pendingAdjustments.length > 0 && (
         <AlertBanner

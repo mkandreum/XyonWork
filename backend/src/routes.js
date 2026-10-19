@@ -85,27 +85,11 @@ router.get('/public/logo', async (req, res) => {
             where: { key: 'companyName' }
         });
 
-        const departmentsSetting = await prisma.globalSettings.findUnique({
-            where: { key: 'DEPARTMENTS' }
-        });
-
-        let departments = ['General'];
-        if (departmentsSetting?.value) {
-            try {
-                const parsed = JSON.parse(departmentsSetting.value);
-                if (Array.isArray(parsed) && parsed.length > 0) {
-                    departments = parsed;
-                }
-            } catch (parseError) {
-                console.error('Error parsing departments setting:', parseError);
-            }
-        }
-
         res.json({
             logoUrl: logoSetting?.value || '/default-logo.png',
             adminLogoUrl: adminLogoSetting?.value || '/default-logo.png',
-            companyName: companySetting?.value || 'XyonEmpleados',
-            departments
+            companyName: companySetting?.value || 'XyonEmpleados'
+            // Sin departamentos: el registro ya no los pide y no deben ser públicos (SEC-053)
         });
     } catch (error) {
         console.error('Error fetching public settings:', error);
@@ -182,6 +166,7 @@ router.post('/admin/users/bulk', isAdmin, adminController.importUsers);
 router.post('/admin/users/import', isAdmin, adminController.importUsersSafe);
 router.patch('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.post('/admin/users/:id/revoke-sessions', isAdmin, adminController.revokeSessions);
+router.post('/admin/users/:id/assign', isAdmin, adminController.assignUser);
 router.post('/admin/users/:id/mfa/reset', isAdmin, adminController.resetMfa);
 router.put('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.get('/admin/vacations', isAdmin, adminController.getAllVacations);

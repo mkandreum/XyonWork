@@ -76,6 +76,8 @@ export interface User {
   active?: boolean; // false = usuario desactivado (no puede iniciar sesion)
   deletedAt?: string | null; // baja: se conservan fichajes/nominas por obligacion legal
   mfaEnabled?: boolean;
+  /** Self sign-up waiting for HR to assign department, job title and role. */
+  pendingAssignment?: boolean;
   /** ADMIN without two-step verification: must enable it before using the admin area. */
   mfaSetupRequired?: boolean;
   joinDate: string;
@@ -183,6 +185,7 @@ export interface GlobalSettings {
 export interface AdminStats {
   totalUsers: number;
   activeUsers: number; // Users active in last 30 days or similar
+  pendingAssignments?: number;
   pendingVacations: number;
   totalPayrollAmount: number; // For current month
 }
