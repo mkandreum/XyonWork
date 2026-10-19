@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { fichajeService } from '../services/api';
-import { Fichaje, FichajeTipo, TurnoInfo } from '../types';
+import { Fichaje, FichajeTipo, TurnoInfo, WorkMode } from '../types';
 import { haptic } from '../utils/haptics';
 
 /**
@@ -48,11 +48,11 @@ export const useFichaje = () => {
         })();
     }, [loadTodayFichajes]);
 
-    const toggleFichaje = useCallback(async () => {
+    const toggleFichaje = useCallback(async (workMode: WorkMode = 'OFFICE') => {
         setSubmitting(true);
         try {
             const tipo = hasActiveEntry ? FichajeTipo.SALIDA : FichajeTipo.ENTRADA;
-            const result = await fichajeService.create(tipo);
+            const result = await fichajeService.create(tipo, workMode);
 
             setHasActiveEntry(result.status.hasActiveEntry);
             if (result.turno) setCurrentTurno(result.turno);
@@ -65,7 +65,7 @@ export const useFichaje = () => {
                 const turnoStr = result.turno
                     ? ` — ${result.turno.label} (${result.turno.expectedEntry} - ${result.turno.expectedExit})`
                     : '';
-                toast.success(`✓ Entrada registrada${turnoStr}`, { duration: 5000 });
+                toast.success(`✓ Entrada registrada${workMode === 'REMOTE' ? ' en teletrabajo' : ''}${turnoStr}`, { duration: 5000 });
             } else {
                 toast.success('✓ Salida registrada correctamente');
             }

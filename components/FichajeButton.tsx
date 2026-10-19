@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { LogIn, LogOut, Loader2, Clock, ChevronDown, AlertCircle, Pencil } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import { Fichaje, TurnoInfo } from '../types';
+import { Fichaje, TurnoInfo, WorkMode } from '../types';
 import { AdjustFichajeModal } from './AdjustFichajeModal';
 import { useFichaje } from '../hooks/useFichaje';
+import { WorkModeSwitch } from './WorkModeSwitch';
 import { COLORS, sparklePath, useDrift } from './Shapes';
 
 const formatTime = (timestamp: string) =>
@@ -82,7 +83,7 @@ const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust: (f: Fichaje)
                     return (
                         <li key={fichaje.id || index} className="flex items-center gap-3 px-4 py-3 group">
                             <span className={`w-3 h-3 rounded-full shrink-0 ${isEntrada ? 'bg-lime ring-2 ring-ink' : 'bg-coral ring-2 ring-ink'}`} aria-hidden="true" />
-                            <span className="flex-1 min-w-0 text-sm font-bold">{isEntrada ? 'Entrada' : 'Salida'}</span>
+                            <span className="flex-1 min-w-0 text-sm font-bold">{isEntrada ? 'Entrada' : 'Salida'}{isEntrada && fichaje.workMode === 'REMOTE' && <span className="ml-2 chip bg-lilac text-ink">Casa</span>}</span>
                             <span className="text-sm font-black tabular-nums">{formatTime(fichaje.timestamp)}</span>
                             <button
                                 onClick={() => onAdjust(fichaje)}
@@ -109,6 +110,14 @@ const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust: (f: Fichaje)
  */
 export const FichajeButton: React.FC = () => {
     const { checking, submitting, hasActiveEntry, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday } = useFichaje();
+    // Office / home: remembered per device; while clocked in it shows the mode of the open entry
+    const [workMode, setWorkMode] = useState<WorkMode>(() => {
+        try { return localStorage.getItem('workMode') === 'REMOTE' ? 'REMOTE' : 'OFFICE'; } catch { return 'OFFICE'; }
+    });
+    const chooseWorkMode = (m: WorkMode) => {
+        setWorkMode(m);
+        try { localStorage.setItem('workMode', m); } catch { /* storage unavailable */ }
+    };
     const [showHistory, setShowHistory] = useState(false);
     const [adjustingFichaje, setAdjustingFichaje] = useState<Fichaje | null>(null);
     const [pressed, setPressed] = useState(false);
@@ -135,6 +144,7 @@ export const FichajeButton: React.FC = () => {
     }, [hasActiveEntry]);
 
     const lastEntry = [...todayFichajes].reverse().find((f: Fichaje) => f.tipo === 'ENTRADA');
+    const shownMode: WorkMode = hasActiveEntry && lastEntry?.workMode ? lastEntry.workMode : workMode;
     const since = hasActiveEntry && lastEntry ? new Date(lastEntry.timestamp).getTime() : null;
     const elapsed = since ? Math.max(0, Math.floor((now - since) / 1000)) : 0;
     const elapsedStr = since ? `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor((elapsed % 3600) / 60))}:${pad(elapsed % 60)}` : '--:--:--';
@@ -171,7 +181,7 @@ export const FichajeButton: React.FC = () => {
                 )}
 
                 <button
-                    onClick={() => { setPressed(false); void toggleFichaje(); }}
+                    onClick={() => { setPressed(false); void toggleFichaje(workMode); }}
                     onPointerDown={() => setPressed(true)}
                     onPointerUp={() => setPressed(false)}
                     onPointerLeave={() => setPressed(false)}
@@ -194,14 +204,18 @@ export const FichajeButton: React.FC = () => {
                 {hasActiveEntry ? (
                     <>
                         <p className="font-display font-black text-[2.75rem] leading-none tracking-tighter tabular-nums">{elapsedStr}</p>
-                        <p className="mt-1.5 text-white/80 font-medium">Jornada en curso</p>
+                        <p className="mt-1.5 text-white/80 font-medium">Jornada en curso{shownMode === 'REMOTE' ? ' · teletrabajo' : ''}</p>
                     </>
                 ) : (
                     <>
                         <p className="font-display font-black text-[1.75rem] leading-none tracking-tighter">Fuera de jornada</p>
-                        <p className="mt-1.5 text-white/80 font-medium">Pulsa para fichar tu entrada</p>
+                        <p className="mt-1.5 text-white/80 font-medium">Elige dónde trabajas y pulsa para fichar</p>
                     </>
                 )}
+            </div>
+
+            <div className="mt-4" title={hasActiveEntry ? 'La modalidad se elige al fichar la entrada' : undefined}>
+                <WorkModeSwitch value={shownMode} onChange={chooseWorkMode} disabled={hasActiveEntry || busy} />
             </div>
 
             <div className="w-full max-w-sm mt-5 flex flex-col gap-3">
