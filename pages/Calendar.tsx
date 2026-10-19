@@ -77,7 +77,7 @@ export const CalendarPage: React.FC = () => {
       const lastDay = new Date(reference.getFullYear(), reference.getMonth() + 1, 0);
 
       const [monthStats, vacs, myAdjustments] = await Promise.all([
-        fichajeService.getMonth(user.id),
+        fichajeService.getMonth(user.id, reference.getFullYear(), reference.getMonth() + 1),
         vacationService.getAll(),
         fichajeAdjustmentService.getMyRequests()
       ]);

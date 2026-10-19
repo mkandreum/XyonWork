@@ -61,8 +61,8 @@ See `docs/AGENT_CHANGELOG.md`. Latest session:
 
 - Optional: real FCM push for the Android app once Firebase credentials exist
   (`google-services.json` + service-account JSON + backend env var).
-- Optional: make Admin → Fichajes “Mes actual” actually load a month (currently the view
-  selector does not change the weekly endpoint).
+- Admin → Fichajes “Mes actual” now loads the monthly department endpoint; the Calendar
+  sends `year/month` when navigating.
 
 ## Skills
 

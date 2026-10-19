@@ -483,8 +483,10 @@ export const fichajeService = {
         const response = await api.get<FichajeDayStats[]>(`/fichajes/week/${userId}`);
         return response.data;
     },
-    getMonth: async (userId: string) => {
-        const response = await api.get<FichajeDayStats[]>(`/fichajes/month/${userId}`);
+    getMonth: async (userId: string, year?: number, month?: number) => {
+        const response = await api.get<FichajeDayStats[]>(`/fichajes/month/${userId}`, {
+            params: { year, month },
+        });
         return response.data;
     },
     /**
@@ -504,6 +506,12 @@ export const fichajeService = {
     },
     getDepartmentWeek: async (department: string) => {
         const response = await api.get(`/fichajes/department/${department}/week`);
+        return response.data;
+    },
+    getDepartmentMonth: async (department: string, year: number, month: number) => {
+        const response = await api.get(`/fichajes/department/${department}/month`, {
+            params: { year, month },
+        });
         return response.data;
     },
 };
