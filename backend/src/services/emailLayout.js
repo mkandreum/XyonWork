@@ -108,26 +108,67 @@ const renderButton = (label, href) => `
     </tr>
   </table>`;
 
+// Zonas de marca delimitadas: applyBranding() las rellena al enviar con la empresa actual,
+// así las plantillas guardadas en BD no se quedan con el nombre/logo del día en que se crearon.
+const HEADER_OPEN = '<!--xyon:header-->';
+const HEADER_CLOSE = '<!--/xyon:header-->';
+const BRAND_OPEN = '<!--xyon:brand-->';
+const BRAND_CLOSE = '<!--/xyon:brand-->';
+
 /**
- * Cabecera ink con logo (si existe) + wordmark Xyon y nombre de empresa.
+ * Contenido de la cabecera: logo (si existe) + nombre de la empresa, como la barra superior de la app.
  */
-const renderHeader = (branding) => {
+const renderHeaderInner = (branding) => {
   const company = escapeHtml(branding.companyName || 'Xyon');
   const logo = branding.logoUrl
-    ? `<img src="${branding.logoUrl}" width="34" height="34" alt="${company}" style="width:34px;height:34px;border-radius:10px;display:inline-block;vertical-align:middle;background:${COLORS.white};border:0;">`
+    ? `<img src="${escapeHtml(branding.logoUrl)}" width="34" height="34" alt="" style="width:34px;height:34px;border-radius:10px;display:inline-block;vertical-align:middle;background:${COLORS.white};border:0;">`
     : '';
   return `
-    <td style="background:${COLORS.ink};border-radius:28px 28px 0 0;padding:20px 28px;">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
         <tr>
-          <td align="left" style="vertical-align:middle;white-space:nowrap;">
+          <td align="left" style="vertical-align:middle;">
             ${logo}
-            <span style="display:inline-block;vertical-align:middle;${logo ? 'margin-left:10px;' : ''}font-family:${DISPLAY};font-weight:900;font-size:20px;letter-spacing:-0.04em;color:${COLORS.paper};">Xyon</span>
+            <span style="display:inline-block;vertical-align:middle;${logo ? 'margin-left:10px;' : ''}font-family:${DISPLAY};font-weight:900;font-size:19px;letter-spacing:-0.04em;color:${COLORS.paper};">${company}</span>
           </td>
-          <td align="right" style="vertical-align:middle;font-family:${FONT};font-size:12px;font-weight:600;color:${COLORS.slate300};">${company}</td>
+          <td align="right" style="vertical-align:middle;white-space:nowrap;font-family:${FONT};font-size:12px;font-weight:600;color:${COLORS.slate300};">Portal del empleado</td>
         </tr>
-      </table>
+      </table>`;
+};
+
+const renderHeader = (branding) => `
+    <td style="background:${COLORS.ink};border-radius:28px 28px 0 0;padding:20px 28px;">${HEADER_OPEN}${renderHeaderInner(branding)}${HEADER_CLOSE}
     </td>`;
+
+const between = (html, open, close, inner) => {
+  const i = html.indexOf(open);
+  const j = html.indexOf(close, i + open.length);
+  if (i === -1 || j === -1) return html;
+  return html.slice(0, i + open.length) + inner + html.slice(j);
+};
+
+/**
+ * Plantillas tematizadas antes de existir las zonas de marca: delimita la cabecera y el pie
+ * conservando el resto del cuerpo (personalizaciones incluidas). Idempotente.
+ */
+const addBrandMarkers = (html) => {
+  if (!html || html.includes(HEADER_OPEN)) return html;
+  let out = html.replace(
+    /(<td style="background:#0C0C12;border-radius:28px 28px 0 0;padding:20px 28px;">)([\s\S]*?)(\n\s*<\/td>\s*<\/tr>\s*<tr><td style="height:6px)/,
+    (m, open, inner, rest) => `${open}${HEADER_OPEN}${inner}${HEADER_CLOSE}${rest}`
+  );
+  out = out.replace(
+    /(<span style="color:#8B8778;">)([^<]*)(<\/span>\s*<\/td>\s*<\/tr>\s*<\/table>\s*<\/td>\s*<\/tr>\s*<\/table>\s*<\/body>)/,
+    (m, open, inner, rest) => `${open}${BRAND_OPEN}${inner}${BRAND_CLOSE}${rest}`
+  );
+  return out;
+};
+
+/** Rellena cabecera y pie con la marca actual de la instancia. */
+const applyBranding = (html, branding) => {
+  let out = addBrandMarkers(html);
+  out = between(out, HEADER_OPEN, HEADER_CLOSE, renderHeaderInner(branding));
+  out = between(out, BRAND_OPEN, BRAND_CLOSE, escapeHtml(branding.companyName || 'Xyon'));
+  return out;
 };
 
 /**
@@ -200,7 +241,7 @@ ${preheaderHtml}
         <tr>
           <td style="padding:20px 10px 4px;text-align:center;font-family:${FONT};font-size:12px;line-height:1.6;color:${COLORS.slate500};">
             ${footerNote}<br>
-            <span style="color:${COLORS.slate400};">${brand}</span>
+            <span style="color:${COLORS.slate400};">${BRAND_OPEN}${brand}${BRAND_CLOSE}</span>
           </td>
         </tr>
       </table>
@@ -234,5 +275,7 @@ module.exports = {
   renderInfoBox,
   renderButton,
   renderEmail,
+  applyBranding,
+  addBrandMarkers,
   isLegacyDefault,
 };

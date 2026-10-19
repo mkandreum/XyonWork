@@ -1,7 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const {
-    COLORS, renderEmail, renderParagraph, renderInfoBox, isLegacyDefault,
+    COLORS, renderEmail, renderParagraph, renderInfoBox, isLegacyDefault, applyBranding, addBrandMarkers, getBranding,
 } = require('./emailLayout');
 
 /**
@@ -113,9 +113,12 @@ const processTemplate = async (type, variables) => {
         console.warn(`⚠️ No schema defined for template ${type}, skipping validation`);
     }
 
+    // Marca actual (nombre/logo de la empresa) y {{companyName}} disponible en asunto y cuerpo
+    const branding = await getBranding();
+    const vars = { companyName: branding.companyName, ...variables };
     return {
-        subject: replaceVariables(template.subject, variables),
-        htmlBody: replaceVariables(template.htmlBody, variables)
+        subject: replaceVariables(template.subject, vars),
+        htmlBody: applyBranding(replaceVariables(template.htmlBody, vars), branding)
     };
 };
 
@@ -239,6 +242,13 @@ const createDefaultTemplates = async () => {
                     data: { subject: template.subject, htmlBody: template.htmlBody },
                 });
                 console.log(`🎨 Re-themed legacy default template: ${template.type}`);
+            } else {
+                // Delimita cabecera/pie para rellenarlos con la marca al enviar (sin tocar el cuerpo)
+                const marked = addBrandMarkers(existing.htmlBody);
+                if (marked !== existing.htmlBody) {
+                    await prisma.emailTemplate.update({ where: { type: template.type }, data: { htmlBody: marked } });
+                    console.log(`🏷️ Brand zones added to template: ${template.type}`);
+                }
             }
         } catch (error) {
             console.error(`Error creating template ${template.type}:`, error);
