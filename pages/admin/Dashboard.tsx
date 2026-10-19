@@ -86,13 +86,18 @@ export const AdminDashboard: React.FC = () => {
             )}
 
             {/* What needs attention now */}
-            {!error && ((stats?.pendingRequests ?? 0) > 0 || pendingAdjustments > 0) && (
+            {!error && ((stats?.pendingRequests ?? 0) > 0 || pendingAdjustments > 0 || (stats?.pendingAssignments ?? 0) > 0) && (
                 <section aria-label="Por revisar" className="card-blue border-thick border-ink dark:border-blue-600 p-5 flex flex-col md:flex-row md:items-center gap-4 animate-slide-up delay-150">
                     <h2 className="font-display font-black text-2xl tracking-tight flex-1">Por revisar ahora</h2>
                     <div className="flex flex-wrap gap-2">
                         {(stats?.pendingRequests ?? 0) > 0 && (
                             <Link to="/admin/vacations" className="press inline-flex items-center gap-2 rounded-full bg-lime text-ink px-4 h-11 font-extrabold">
                                 {stats.pendingRequests} {stats.pendingRequests === 1 ? 'solicitud' : 'solicitudes'} <ArrowUpRight size={16} aria-hidden="true" />
+                            </Link>
+                        )}
+                        {(stats?.pendingAssignments ?? 0) > 0 && (
+                            <Link to="/admin/users?pending=1" className="press inline-flex items-center gap-2 rounded-full bg-white text-ink px-4 h-11 font-extrabold">
+                                {stats.pendingAssignments} {stats.pendingAssignments === 1 ? 'alta por asignar' : 'altas por asignar'} <ArrowUpRight size={16} aria-hidden="true" />
                             </Link>
                         )}
                         {pendingAdjustments > 0 && (

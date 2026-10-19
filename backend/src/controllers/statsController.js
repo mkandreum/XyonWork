@@ -71,6 +71,7 @@ exports.getAdminStats = async (req, res) => {
         res.json({
             totalEmployees,
             pendingRequests,
+            pendingAssignments: await prisma.user.count({ where: { pendingAssignment: true, active: true } }),
             approvedThisMonth,
             payrollsProcessed,
             requestsByMonth,

@@ -53,6 +53,7 @@ exports.getUsers = async (req, res) => {
                 active: true,
                 deletedAt: true,
                 mfaEnabled: true,
+                pendingAssignment: true,
                 createdAt: true,
                 // Exclude sensitive data specifically, though select does this by inclusion
             },
@@ -842,6 +843,46 @@ exports.resetMfa = async (req, res) => {
         if (error.code === 'P2025') return res.status(404).json({ error: 'Usuario no encontrado' });
         console.error('Reset MFA error:', error);
         res.status(500).json({ error: 'No se pudo restablecer' });
+    }
+};
+
+/**
+ * POST /api/admin/users/:id/assign { department, position, role }
+ * Completa un alta por invitación: departamento, puesto y rol (EMPLOYEE o MANAGER del departamento).
+ */
+exports.assignUser = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const department = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
+        const position = typeof req.body?.position === 'string' ? req.body.position.trim() : '';
+        const role = req.body?.role === 'MANAGER' ? 'MANAGER' : 'EMPLOYEE';
+        if (!department || department.length > 100 || department === 'Sin asignar') {
+            return res.status(400).json({ error: 'Elige un departamento' });
+        }
+        if (!position || position.length > 100) return res.status(400).json({ error: 'Indica el puesto' });
+
+        const target = await prisma.user.findUnique({ where: { id }, select: { role: true } });
+        if (!target) return res.status(404).json({ error: 'Usuario no encontrado' });
+        if (target.role === 'ADMIN') return res.status(400).json({ error: 'Los administradores no se asignan desde aquí' });
+
+        const user = await prisma.user.update({
+            where: { id },
+            data: { department, position, role, pendingAssignment: false },
+            select: { id: true, name: true, email: true, role: true, department: true, position: true, active: true, pendingAssignment: true }
+        });
+        await ensureDepartmentSetting(department);
+        await logAudit(req.user.userId, AUDIT_ACTIONS.USER_UPDATED, 'USER', id, { change: 'ASSIGNED', department, role }, req);
+        await prisma.notification.create({
+            data: {
+                userId: id,
+                title: 'Ya tienes departamento',
+                message: `Te han asignado a ${department} como ${position}${role === 'MANAGER' ? ' (responsable)' : ''}.`,
+            }
+        }).catch(() => {});
+        res.json(user);
+    } catch (error) {
+        console.error('Assign user error:', error);
+        res.status(500).json({ error: 'No se pudo asignar' });
     }
 };
 

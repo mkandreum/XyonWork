@@ -442,6 +442,8 @@ export const adminService = {
         return response.data;
     },
     revokeSessions: async (id: string) => (await api.post(`/admin/users/${id}/revoke-sessions`)).data,
+    assignUser: async (id: string, data: { department: string; position: string; role: 'EMPLOYEE' | 'MANAGER' }) =>
+        (await api.post(`/admin/users/${id}/assign`, data)).data,
     resetMfa: async (id: string) => (await api.post(`/admin/users/${id}/mfa/reset`)).data,
     importUsers: async (users: any[]) => {
         const response = await api.post('/admin/users/bulk', users);

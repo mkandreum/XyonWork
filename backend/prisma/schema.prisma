@@ -58,6 +58,7 @@ model User {
   shiftReminderEmail Boolean @default(true) // Email reminder 30 min before shift
   active      Boolean  @default(true) // false = deshabilitado: sin login y excluido de avisos/recordatorios
   deletedAt   DateTime? // baja: datos opcionales borrados; fichajes/nominas se conservan (retencion legal)
+  pendingAssignment Boolean @default(false) // auto-registro: RRHH debe asignar departamento, puesto y rol
   tokenVersion     Int      @default(0)     // subirla invalida todas las sesiones (JWT "tv")
   mfaEnabled       Boolean  @default(false)
   mfaSecret        String?  // TOTP base32 cifrado con ENCRYPTION_KEY
