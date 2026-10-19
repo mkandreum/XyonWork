@@ -91,27 +91,35 @@ const getTransporter = async () => {
     }
 };
 
+/** a***@empresa.com: los logs no deben guardar direcciones completas (minimización RGPD). */
+const maskEmail = (email) => String(email || '').replace(/^(.)[^@]*(@.*)$/, '$1***$2');
+
+/** Remitente: smtpFrom configurado o el nombre de la empresa. */
+const getFrom = async (companyName) => {
+    const fromSetting = await prisma.globalSettings.findUnique({ where: { key: 'smtpFrom' } });
+    const name = String(companyName || 'Xyon').replace(/["\r\n<>]/g, '');
+    return fromSetting?.value || `"${name}" <no-reply@xyon.com>`;
+};
+
 const sendPasswordResetEmail = async (email, resetLink, opts = {}) => {
     const isInvite = !!opts.invite;
     const transporter = await getTransporter();
     if (!transporter) return false;
 
-    // Get customized 'from' address or default
-    const fromSetting = await prisma.globalSettings.findUnique({ where: { key: 'smtpFrom' } });
-    const from = fromSetting?.value || '"Xyon Portal" <no-reply@xyon.com>';
-
     try {
         const branding = await getBranding();
+        const company = branding.companyName;
+        const from = await getFrom(company);
         const html = renderEmail({
             branding,
             accent: COLORS.lilac,
             accentSoft: COLORS.lilacSoft,
             accentInk: COLORS.lilacInk,
             badge: isInvite ? 'Cuenta nueva' : 'Seguridad',
-            title: isInvite ? 'Bienvenido a Xyon' : 'Restablecer contraseña',
+            title: isInvite ? `Bienvenido a ${escapeHtml(company)}` : 'Restablecer contraseña',
             preheader: isInvite
-                ? 'Establece la contraseña de tu cuenta de Xyon'
-                : 'Enlace para restablecer tu contraseña de Xyon',
+                ? `Establece la contraseña de tu cuenta de ${company}`
+                : `Enlace para restablecer tu contraseña de ${company}`,
             intro: isInvite
                 ? 'Se ha creado tu cuenta. Pulsa el botón para establecer tu contraseña y empezar a usar el portal.'
                 : 'Has solicitado restablecer tu contraseña. Pulsa el botón para elegir una nueva.',
@@ -128,10 +136,10 @@ const sendPasswordResetEmail = async (email, resetLink, opts = {}) => {
         await transporter.sendMail({
             from,
             to: email,
-            subject: isInvite ? 'Tu cuenta en Xyon - Establece tu contraseña' : 'Restablecer Contraseña - Xyon',
+            subject: isInvite ? `Tu cuenta en ${company} - Establece tu contraseña` : `Restablecer contraseña - ${company}`,
             html,
         });
-        console.log(`Password reset email sent to ${email}`);
+        console.log(`Password reset email sent to ${maskEmail(email)}`);
         return true;
     } catch (error) {
         console.error('Error sending email:', error);
@@ -143,11 +151,9 @@ const sendWelcomeEmail = async (email, name) => {
     const transporter = await getTransporter();
     if (!transporter) return false;
 
-    const fromSetting = await prisma.globalSettings.findUnique({ where: { key: 'smtpFrom' } });
-    const from = fromSetting?.value || '"Xyon Portal" <no-reply@xyon.com>';
-
     try {
         const branding = await getBranding();
+        const from = await getFrom(branding.companyName);
         const html = renderEmail({
             branding,
             accent: COLORS.lime,
@@ -155,14 +161,14 @@ const sendWelcomeEmail = async (email, name) => {
             accentInk: COLORS.limeInk,
             badge: 'Bienvenido',
             title: `¡Hola, ${escapeHtml(name)}!`,
-            preheader: 'Tu cuenta de Xyon está lista',
+            preheader: `Tu cuenta de ${branding.companyName} está lista`,
             intro: 'Tu cuenta se ha creado correctamente. Ya puedes acceder al portal de empleados y consultar tus fichajes, solicitudes y novedades.',
         });
 
         await transporter.sendMail({
             from,
             to: email,
-            subject: 'Bienvenido a Xyon',
+            subject: `Bienvenido a ${branding.companyName}`,
             html,
         });
         return true;
@@ -181,8 +187,8 @@ const { processTemplate } = require('./emailTemplateService');
  * @param {object} variables - Variables para reemplazar en la plantilla
  */
 const sendTemplateEmail = async (email, templateType, variables) => {
-    console.log(`📧 [EMAIL] Attempting to send ${templateType} to ${email}`);
-    console.log(`📧 [EMAIL] Variables:`, JSON.stringify(variables, null, 2));
+    // Sin volcar las variables: contienen nombres, fechas y motivos (datos personales)
+    console.log(`📧 [EMAIL] Attempting to send ${templateType} to ${maskEmail(email)}`);
 
     const transporter = await getTransporter();
     if (!transporter) {
@@ -202,11 +208,8 @@ const sendTemplateEmail = async (email, templateType, variables) => {
         }
 
         console.log(`📧 [EMAIL] Template processed successfully`);
-        console.log(`📧 [EMAIL] Subject: ${processed.subject}`);
 
-        // Get customized 'from' address or default
-        const fromSetting = await prisma.globalSettings.findUnique({ where: { key: 'smtpFrom' } });
-        const from = fromSetting?.value || '"Xyon Portal" <no-reply@xyon.com>';
+        const from = await getFrom((await getBranding()).companyName);
 
         console.log(`📧 [EMAIL] Sending from: ${from}`);
 
@@ -217,10 +220,10 @@ const sendTemplateEmail = async (email, templateType, variables) => {
             html: processed.htmlBody
         });
 
-        console.log(`✅ [EMAIL] Successfully sent ${templateType} to ${email}`);
+        console.log(`✅ [EMAIL] Successfully sent ${templateType} to ${maskEmail(email)}`);
         return true;
     } catch (error) {
-        console.error(`❌ [EMAIL] Failed to send ${templateType} to ${email}`);
+        console.error(`❌ [EMAIL] Failed to send ${templateType} to ${maskEmail(email)}`);
         console.error(`❌ [EMAIL] Error:`, error.message);
         console.error(`❌ [EMAIL] Stack:`, error.stack);
         return false;
