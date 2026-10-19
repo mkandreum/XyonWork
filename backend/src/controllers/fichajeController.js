@@ -30,10 +30,17 @@ class ValidationError extends Error {
 exports.createFichaje = async (req, res) => {
     try {
         const userId = req.user.userId;
-        const { tipo, latitude, longitude, accuracy } = req.body;
+        const { tipo } = req.body;
+        let { latitude, longitude, accuracy } = req.body;
 
         if (!tipo || !Object.values(FichajeTipo).includes(tipo)) {
             return res.status(400).json({ error: 'Tipo de fichaje inválido' });
+        }
+        // Oficina o teletrabajo (por defecto oficina, como hasta ahora)
+        const workMode = req.body.workMode === 'REMOTE' ? 'REMOTE' : 'OFFICE';
+        if (workMode === 'REMOTE') {
+            // En casa no se valida ni se guarda la ubicación: sería la del domicilio
+            latitude = undefined; longitude = undefined; accuracy = undefined;
         }
 
         // Use transaction to prevent race conditions
@@ -64,7 +71,7 @@ exports.createFichaje = async (req, res) => {
 
             let gpsValidation = { valid: true, distance: null, message: null };
 
-            if (officeLocationSetting && officeLocationSetting.value) {
+            if (workMode === 'OFFICE' && officeLocationSetting && officeLocationSetting.value) {
                 try {
                     const officeLocation = JSON.parse(officeLocationSetting.value);
                     
@@ -120,6 +127,7 @@ exports.createFichaje = async (req, res) => {
                     tipo,
                     department: user.department,
                     timestamp: now,
+                    workMode,
                     latitude: latitude || null,
                     longitude: longitude || null,
                     accuracy: accuracy || null
@@ -495,6 +503,8 @@ function csvCell(value) {
 const REPORT_TIMEZONE = process.env.REPORT_TIMEZONE || 'Europe/Madrid';
 const reportClock = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: REPORT_TIMEZONE });
 
+const WORK_MODE_LABEL = { OFFICE: 'Oficina', REMOTE: 'Teletrabajo', MIXED: 'Mixta' };
+
 const REPORT_DAY_NAMES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 const REPORT_ABSENCE_TYPES = {
     'VACATION': 'Vacaciones',
@@ -533,7 +543,7 @@ async function buildUserReport(user, start, end) {
     grouped.forEach(day => { fichajeMap[day.date] = day; });
 
     const days = [];
-    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, totalHours: 0 };
+    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, totalHours: 0 };
     const now = new Date();
 
     for (let date = new Date(start); date <= end; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
@@ -551,7 +561,7 @@ async function buildUserReport(user, start, end) {
         });
 
         const stats = fichajeMap[dateKey];
-        const day = { date: dateKey, dayName: REPORT_DAY_NAMES[date.getDay()], firstEntry: null, lastExit: null, hours: null, status: '', kind: 'none', observations: '' };
+        const day = { date: dateKey, dayName: REPORT_DAY_NAMES[date.getDay()], firstEntry: null, lastExit: null, hours: null, status: '', kind: 'none', observations: '', workMode: null };
 
         if (isWeekend && !vacation && !stats) {
             day.status = 'Fin de semana';
@@ -571,6 +581,10 @@ async function buildUserReport(user, start, end) {
 
             if (entradas.length > 0) {
                 day.firstEntry = reportClock(entradas[0].timestamp);
+                // Modalidad del día: la de las entradas (mixta si hubo de ambas)
+                const modes = new Set(entradas.map(f => f.workMode).filter(Boolean));
+                day.workMode = modes.size > 1 ? 'MIXED' : (modes.values().next().value || null);
+                if (day.workMode === 'REMOTE' || day.workMode === 'MIXED') summary.daysRemote++;
             }
             if (salidas.length > 0) {
                 day.lastExit = reportClock(salidas[salidas.length - 1].timestamp);
@@ -619,9 +633,9 @@ function reportToCsvLines(report, periodLabel) {
     lines.push(`Departamento;${csvCell(user.department)}`);
     lines.push(`Puesto;${csvCell(user.position || '-')}`);
     lines.push('');
-    lines.push('Fecha;Día;Primera Entrada;Última Salida;Horas Trabajadas;Estado;Observaciones');
+    lines.push('Fecha;Día;Primera Entrada;Última Salida;Horas Trabajadas;Estado;Observaciones;Modalidad');
     for (const d of days) {
-        lines.push(`${d.date};${d.dayName};${d.firstEntry || '-'};${d.lastExit || '-'};${d.hours == null ? '-' : d.hours.toFixed(2)};${csvCell(d.status)};${csvCell(d.observations)}`);
+        lines.push(`${d.date};${d.dayName};${d.firstEntry || '-'};${d.lastExit || '-'};${d.hours == null ? '-' : d.hours.toFixed(2)};${csvCell(d.status)};${csvCell(d.observations)};${WORK_MODE_LABEL[d.workMode] || ''}`);
     }
     lines.push('');
     lines.push('RESUMEN');
@@ -629,6 +643,7 @@ function reportToCsvLines(report, periodLabel) {
     lines.push(`Días vacaciones;${summary.daysVacation}`);
     lines.push(`Días ausente;${summary.daysAbsent}`);
     lines.push(`Llegadas tarde;${summary.daysLate}`);
+    lines.push(`Días en teletrabajo;${summary.daysRemote}`);
     lines.push(`Total horas;${summary.totalHours.toFixed(2)}`);
     return lines;
 }

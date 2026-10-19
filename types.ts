@@ -203,6 +203,8 @@ export interface Fichaje {
   timestamp: string;
   department: string;
   createdAt: string;
+  /** OFFICE | REMOTE (teletrabajo). Older records have no value. */
+  workMode?: WorkMode | null;
   latitude?: number;
   longitude?: number;
   accuracy?: number;
@@ -336,12 +338,13 @@ export interface AttendanceReportDay {
   status: string;
   kind: AttendanceDayKind;
   observations: string;
+  workMode: 'OFFICE' | 'REMOTE' | 'MIXED' | null;
 }
 
 export interface AttendanceUserReport {
   user: { id: string; name: string; email: string; department: string; position: string | null };
   days: AttendanceReportDay[];
-  summary: { daysWorked: number; daysVacation: number; daysAbsent: number; daysLate: number; daysIncident: number; totalHours: number };
+  summary: { daysWorked: number; daysVacation: number; daysAbsent: number; daysLate: number; daysIncident: number; daysRemote: number; totalHours: number };
 }
 
 export interface AttendanceReportData {
@@ -352,3 +355,4 @@ export interface AttendanceReportData {
   reports: AttendanceUserReport[];
 }
 
+export type WorkMode = 'OFFICE' | 'REMOTE';

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
-import type { AttendanceReportData, AttendanceReportParams } from '../types';
+import type { AttendanceReportData, AttendanceReportParams, WorkMode } from '../types';
 import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
@@ -536,8 +536,9 @@ export const managerService = {
 };
 
 export const fichajeService = {
-    create: async (tipo: FichajeTipo) => {
-        const response = await api.post<{ fichaje: Fichaje; status: FichajeStatus; turno?: TurnoInfo | null; assignedShift?: any; warning?: string | null; gpsValidation?: any }>('/fichajes', { tipo });
+    /** workMode: OFFICE (oficina) or REMOTE (teletrabajo, no location is sent or stored). */
+    create: async (tipo: FichajeTipo, workMode: WorkMode = 'OFFICE') => {
+        const response = await api.post<{ fichaje: Fichaje; status: FichajeStatus; turno?: TurnoInfo | null; assignedShift?: any; warning?: string | null; gpsValidation?: any }>('/fichajes', { tipo, workMode });
         return response.data;
     },
     getCurrent: async () => {

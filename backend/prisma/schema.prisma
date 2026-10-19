@@ -224,7 +224,10 @@ model Fichaje {
   department  String
   createdAt   DateTime @default(now())
 
-  // Geolocation
+  // Modalidad (Ley 10/2021 de trabajo a distancia): OFFICE | REMOTE. null = fichajes anteriores
+  workMode    String?
+
+  // Geolocation (nunca en teletrabajo: no se registra la ubicación del domicilio)
   latitude    Float?
   longitude   Float?
   accuracy    Float?

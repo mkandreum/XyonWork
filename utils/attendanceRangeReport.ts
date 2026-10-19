@@ -42,6 +42,8 @@ interface Options {
     logoUrl?: string;
 }
 
+const WORK_MODE: Record<'OFFICE' | 'REMOTE' | 'MIXED', string> = { OFFICE: 'Oficina', REMOTE: 'Casa', MIXED: 'Mixta' };
+
 const formatHours = (h: number) => `${h.toFixed(2).replace('.', ',')} h`;
 
 export const downloadAttendanceRangeReport = async (data: AttendanceReportData, options: Options = {}): Promise<void> => {
@@ -88,6 +90,7 @@ export const downloadAttendanceRangeReport = async (data: AttendanceReportData, 
             ['Sin fichar', String(s.daysAbsent), hex('#FFE3DB')],
             ['Llegadas tarde', String(s.daysLate), hex('#FFF5CC')],
             ['Vacaciones', String(s.daysVacation), hex('#dcfce7')],
+            ['Teletrabajo', String(s.daysRemote ?? 0), hex('#EAE7DC')],
         ];
         const gap = 3;
         const w = (PAGE_W - MARGIN * 2 - gap * (pills.length - 1)) / pills.length;
@@ -124,27 +127,28 @@ export const downloadAttendanceRangeReport = async (data: AttendanceReportData, 
         autoTable(doc, {
             startY: y + 5,
             margin: { left: MARGIN, right: MARGIN, top: 38, bottom: 18 },
-            head: [['Fecha', 'Día', 'Entrada', 'Salida', 'Horas', 'Estado', 'Observaciones']],
+            head: [['Fecha', 'Día', 'Entrada', 'Salida', 'Horas', 'Lugar', 'Estado', 'Observaciones']],
             body: report.days.map(d => [
                 d.date.split('-').reverse().join('/'),
                 d.dayName,
                 d.firstEntry || '–',
                 d.lastExit || '–',
                 d.hours == null ? '–' : d.hours.toFixed(2).replace('.', ','),
+                d.workMode ? WORK_MODE[d.workMode] : '',
                 d.status,
                 d.observations,
             ]),
             theme: 'plain',
             styles: { font: 'helvetica', fontSize: 8, cellPadding: 1.8, textColor: INK, lineColor: LINE, lineWidth: { bottom: 0.2 } },
             headStyles: { fillColor: INK, textColor: PAPER, fontStyle: 'bold', lineWidth: 0 },
-            columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 18 }, 2: { cellWidth: 16 }, 3: { cellWidth: 16 }, 4: { cellWidth: 14, halign: 'right' }, 5: { cellWidth: 28 } },
+            columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 17 }, 2: { cellWidth: 15 }, 3: { cellWidth: 15 }, 4: { cellWidth: 13, halign: 'right' }, 5: { cellWidth: 15 }, 6: { cellWidth: 27 } },
             didParseCell: (cell) => {
                 if (cell.section !== 'body') return;
                 const kind = report.days[cell.row.index]?.kind;
                 if (!kind) return;
                 const text = KIND_TEXT[kind];
                 if ((kind === 'weekend' || kind === 'future') && text) cell.cell.styles.textColor = text;
-                if (cell.column.index === 5) {
+                if (cell.column.index === 6) {
                     const fill = KIND_FILL[kind];
                     if (fill) cell.cell.styles.fillColor = fill;
                     if (text) cell.cell.styles.textColor = text;
@@ -167,12 +171,12 @@ export const downloadAttendanceRangeReport = async (data: AttendanceReportData, 
         autoTable(doc, {
             startY: 47,
             margin: { left: MARGIN, right: MARGIN, top: 38, bottom: 18 },
-            head: [['Empleado', 'Puesto', 'Días trab.', 'Horas', 'Sin fichar', 'Tarde', 'Vacaciones']],
-            body: data.reports.map(r => [r.user.name, r.user.position || '', r.summary.daysWorked, formatHours(r.summary.totalHours), r.summary.daysAbsent, r.summary.daysLate, r.summary.daysVacation]),
+            head: [['Empleado', 'Puesto', 'Días trab.', 'Horas', 'Sin fichar', 'Tarde', 'Vacaciones', 'Casa']],
+            body: data.reports.map(r => [r.user.name, r.user.position || '', r.summary.daysWorked, formatHours(r.summary.totalHours), r.summary.daysAbsent, r.summary.daysLate, r.summary.daysVacation, r.summary.daysRemote ?? 0]),
             theme: 'plain',
             styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.2, textColor: INK, lineColor: LINE, lineWidth: { bottom: 0.2 } },
             headStyles: { fillColor: INK, textColor: PAPER, fontStyle: 'bold', lineWidth: 0 },
-            columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } },
+            columnStyles: { 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' } },
             didParseCell: (cell) => {
                 if (cell.section === 'body' && cell.column.index === 4 && Number(cell.cell.raw) > 0) {
                     cell.cell.styles.fillColor = KIND_FILL.missing!;
