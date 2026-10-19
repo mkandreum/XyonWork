@@ -1,0 +1,10 @@
+actividad,finalidad,base_juridica,categorias_interesados,categorias_datos,destinatarios,transferencias_internacionales,plazo_conservacion,medidas_seguridad,responsable,encargado,sistema_fuente,observaciones
+Gestion de empleados,Alta/baja/modificacion y organizacion,Contrato / obligacion legal,Empleados,Identificativos y laborales,Admin/RRHH; gestoria,No,Duracion de la relacion laboral + plazos legales,Control de acceso; cifrado; auditoria,Cliente,Xyon,PostgreSQL,
+Registro de jornada,Control horario y obligacion legal,ET 34.9 / RDL 8/2019,Empleados; representantes; inspeccion,Fichajes; correcciones; ubicacion si aplica,Empleado; manager; admin; inspeccion,No,4 anos,Control de acceso; registro inmutable; backup,Cliente,Xyon,PostgreSQL,
+Nominas,Pago y registro,Obligacion legal / contrato,Empleados,Importes; PDF; PDF firmado,Empleado; admin; gestoria,No,4 anos (confirmar),Acceso restringido; cifrado; auditoria,Cliente,Xyon,PostgreSQL; uploads/private,
+Vacaciones y ausencias,Gestion de ausencias,Contrato / obligacion legal,Empleados,Fechas; tipo; justificante,Empleado; manager; RRHH,No,Duracion + plazos legales,Acceso restringido; DPIA si salud,Cliente,Xyon,PostgreSQL; uploads/private,
+Justificantes medicos,Acreditar ausencia,Art. 9.2.b / obligacion laboral,Empleados,Datos de salud,RRHH autorizado,No,Minimo necesario,Acceso restringido; DPIA; cifrado,Cliente,Xyon,uploads/private,
+Comunicaciones internas,Informar al personal,Interes legitimo,Empleados,Nombre; email,Empleados,No,Duracion,Control de acceso,Cliente,Xyon,PostgreSQL; SMTP,
+Notificaciones push,Avisos,Consentimiento,Empleados,Endpoint; claves,Proveedor push,Si (segun proveedor),Hasta baja,Consentimiento; cifrado,Cliente,Xyon/Proveedor,DataStore; push service,
+Auditoria de seguridad,Trazabilidad,Interes legitimo / obligacion legal,Usuarios,Usuario; accion; IP; UA,Seguridad/Admin,No,1 ano,Append-only; acceso restringido,Cliente,Xyon,PostgreSQL,
+Backups,Continuidad,Interes legitimo / obligacion legal,Empleados,Todos (cifrados),Xyon/Proveedor backup,Si (segun proveedor),30-90 dias + retencion legal,Cifrado; offsite; object lock,Cliente,Xyon,restic/S3,

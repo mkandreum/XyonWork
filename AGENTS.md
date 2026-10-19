@@ -49,6 +49,12 @@ part of the intended change.
 | Backend controllers/services | `backend/src/controllers`, `backend/src/services` |
 | Prisma | `backend/prisma/schema.prisma`, `backend/prisma/migrations` |
 
+## Compliance
+
+Legal, security, backups and roadmap live in `docs/compliance/` (start with
+`docs/compliance/14-ai-handbook.md` and `docs/compliance/AGENTS.md`). Decisions: ADR-xxx in
+`docs/compliance/16-decision-log.md`. Do not implement without the user's explicit approval.
+
 ## Current change log
 
 See `docs/AGENT_CHANGELOG.md`. Latest session:
