@@ -6,10 +6,11 @@ import { EmailTemplatesPanel } from '../../components/EmailTemplatesPanel';
 import { InviteCodesPanel } from '../../components/InviteCodesPanel';
 import { ImageUploadField } from '../../components/ImageUploadField';
 import { Tabs, TabItem } from '../../components/Tabs';
-import { Mail, User, Key, Clock } from 'lucide-react';
+import { Mail, User, Key, Clock, Smartphone } from 'lucide-react';
+import { AppConnectPanel } from '../../components/AppConnectPanel';
 import { LoadingState } from '../../components/PageState';
 
-type SettingsTab = 'general' | 'smtp' | 'invites' | 'schedules' | 'email-templates';
+type SettingsTab = 'general' | 'smtp' | 'invites' | 'schedules' | 'email-templates' | 'app';
 
 const TABS: TabItem<SettingsTab>[] = [
     { id: 'general', label: 'Apariencia', icon: User },
@@ -17,6 +18,7 @@ const TABS: TabItem<SettingsTab>[] = [
     { id: 'schedules', label: 'Horarios', icon: Clock },
     { id: 'email-templates', label: 'Plantillas de email', icon: Mail },
     { id: 'invites', label: 'Códigos de invitación', icon: Key },
+    { id: 'app', label: 'App móvil', icon: Smartphone },
 ];
 
 interface SmtpField {
@@ -136,6 +138,7 @@ export const AdminSettings: React.FC = () => {
                 {activeTab === 'invites' && <InviteCodesPanel />}
                 {activeTab === 'email-templates' && <EmailTemplatesPanel />}
                 {activeTab === 'schedules' && <ScheduleSettings />}
+                {activeTab === 'app' && <AppConnectPanel />}
             </div>
         </div>
     );

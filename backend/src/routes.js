@@ -111,6 +111,33 @@ router.get('/public/logo', async (req, res) => {
     }
 });
 
+/**
+ * GET /api/public/instance — identifies this company server for the Android "Conecta con tu
+ * empresa" screen (code / URL / QR). Only what is shown before login: no departments or settings.
+ */
+router.get('/public/instance', async (req, res) => {
+    try {
+        const prisma = require('./lib/prisma');
+        const rows = await prisma.globalSettings.findMany({ where: { key: { in: ['companyName', 'logoUrl'] } } });
+        const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
+        let version = 'unknown';
+        try {
+            version = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../version.json'), 'utf8')).version || version;
+        } catch (e) { /* ignore */ }
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.json({
+            product: 'xyonempleados',
+            name: map.companyName || 'XyonEmpleados',
+            logoUrl: map.logoUrl && map.logoUrl !== '/default-logo.png' ? map.logoUrl : null,
+            version,
+            apiVersion: 1
+        });
+    } catch (error) {
+        console.error('Error fetching instance info:', error);
+        res.status(500).json({ error: 'Failed to fetch instance info' });
+    }
+});
+
 router.get('/events', contentController.getAllEvents);
 router.get('/holidays/next', contentController.getNextHoliday);
 
