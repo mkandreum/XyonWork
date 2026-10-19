@@ -90,23 +90,33 @@ services:
       - |
         PGDATA="/var/lib/postgresql/data"
         if [ -f "$$PGDATA/PG_VERSION" ] && [ -n "$$POSTGRES_PASSWORD" ]; then
-          echo "[db] Existing database detected — force-syncing password..."
+          # Re-applies POSTGRES_PASSWORD to an existing volume (Coolify may rotate it).
+          # Done in a temporary server that only listens on the local Unix socket
+          # (listen_addresses=''), so the temporary "trust" rule is never reachable over the network.
+          # The temporary server is then stopped and postgres starts normally with the original pg_hba.conf.
+          echo "[db] Existing database detected — syncing password over the local socket only..."
+          [ -f "$$PGDATA/pg_hba.conf.bak" ] && cp "$$PGDATA/pg_hba.conf.bak" "$$PGDATA/pg_hba.conf"
           cp "$$PGDATA/pg_hba.conf" "$$PGDATA/pg_hba.conf.bak"
-          printf 'local all all trust\nhost all all all trust\n' > "$$PGDATA/pg_hba.conf"
-          docker-entrypoint.sh postgres &
+          printf 'local all all trust\n' > "$$PGDATA/pg_hba.conf"
+          docker-entrypoint.sh postgres -c listen_addresses='' &
           PG_PID=$$!
           while ! pg_isready -U "$$POSTGRES_USER" -q 2>/dev/null; do sleep 1; done
           SAFE_PW=$$(printf '%s' "$$POSTGRES_PASSWORD" | sed "s/'/''/g")
-          psql -U "$$POSTGRES_USER" -d postgres -c "ALTER USER \"$$POSTGRES_USER\" WITH PASSWORD '$$SAFE_PW';"
-          echo "[db] Password synced OK — restoring auth config"
+          if psql -v ON_ERROR_STOP=1 -U "$$POSTGRES_USER" -d postgres -c "ALTER USER \"$$POSTGRES_USER\" WITH PASSWORD '$$SAFE_PW';"; then
+            echo "[db] Password synced OK"
+          else
+            echo "[db] ⚠️ Password sync failed — keeping the previous password"
+          fi
           cp "$$PGDATA/pg_hba.conf.bak" "$$PGDATA/pg_hba.conf"
           rm -f "$$PGDATA/pg_hba.conf.bak"
-          pg_ctl reload -D "$$PGDATA"
-          wait $$PG_PID
+          # Fast shutdown of the temporary server (signal works as root; pg_ctl refuses to run as root)
+          kill -INT "$$PG_PID"
+          wait "$$PG_PID" || true
+          echo "[db] Restarting postgres with the original auth config"
         else
           echo "[db] Fresh database — normal startup"
-          exec docker-entrypoint.sh postgres
         fi
+        exec docker-entrypoint.sh postgres
 
 volumes:
   postgres_data:

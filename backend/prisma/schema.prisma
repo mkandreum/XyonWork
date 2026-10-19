@@ -57,6 +57,7 @@ model User {
   emergencyContact String?
   shiftReminderEmail Boolean @default(true) // Email reminder 30 min before shift
   active      Boolean  @default(true) // false = deshabilitado: sin login y excluido de avisos/recordatorios
+  deletedAt   DateTime? // baja: datos opcionales borrados; fichajes/nominas se conservan (retencion legal)
   joinDate    DateTime @default(now())
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -375,4 +376,22 @@ model FichajeAdjustment {
 
   @@index([userId, status])
   @@index([status])
+}
+
+// Registro de auditoria append-only. Un trigger en PostgreSQL (migrations/002_audit_log.sql)
+// impide UPDATE y DELETE; la purga por retencion solo es posible con xyon.audit_purge = 'on'.
+// actorId no es FK: el registro debe sobrevivir a la baja del usuario.
+model AuditLog {
+  id           String   @id @default(uuid())
+  createdAt    DateTime @default(now())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String?
+  ip           String?
+  metadata     Json?
+
+  @@index([createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
 }

@@ -3,6 +3,37 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-19 — Cumplimiento: fases 0 y 1
+
+Rama `compliance/fase-0-1`. Contexto y decisiones en `docs/compliance/` (ADR-014 a ADR-019).
+
+### Cambios
+| Archivo | Cambio |
+|---------|--------|
+| `docs/compliance/` | Paquete de cumplimiento traído al repo (antes solo en otra copia local) y revisado contra el código. |
+| `index.tsx`, `index.html`, `package.json` | Fuentes Inter / Inter Tight con `@fontsource` (latin + latin-ext); fuera Google Fonts. |
+| `backend/src/server.js` | CSP sin Google Fonts ni ui-avatars; cabecera `Permissions-Policy`. |
+| `authController.register`, `adminController.processUserImport` | Sin avatar por defecto la UI muestra iniciales (antes ui-avatars.com recibía el nombre). |
+| `pages/Profile.tsx`, `components/ProfileModal.tsx` | Usan `Avatar` (iniciales si no hay foto). |
+| `backend/prisma/schema.prisma`, `migrations/002_audit_log.sql` | Tabla `AuditLog` append-only (triggers contra UPDATE/DELETE/TRUNCATE); traslado de los `audit_*` de `GlobalSettings`. |
+| `backend/src/services/auditService.js` | Escribe/lee `AuditLog`; purga solo ≥365 días dentro de una transacción autorizada. |
+| `adminController.getSettings` | Ya no devuelve los registros `audit_*`. |
+| `adminController.deleteUser`, `setUserActive`, `updateUser`, `getUsers` | Baja = bloqueo (`deletedAt`), sin borrar fichajes/nóminas; reactivar anula la baja. |
+| `migrations/003_user_deleted_at.sql` | Columna `User.deletedAt`; limpia avatares de ui-avatars. |
+| `pages/admin/Users.tsx`, `types.ts` | Insignia “Baja”, textos de la baja y botón oculto para usuarios ya dados de baja. |
+| `docker-compose.yaml` (db) | La sincronización de contraseña usa un servidor temporal solo por socket local; antes `pg_ctl reload` fallaba como root y `trust` quedaba activo. |
+| `backend/src/middleware/validation.js`, `authController.resetPassword` | Política de contraseñas única (12–128, complejidad, mensajes en español). |
+
+### Verificación
+- `npx tsc --noEmit` — sin errores. `npm run build` — correcto; el build no contiene
+  `fonts.googleapis`, `fonts.gstatic` ni `ui-avatars`.
+- Migraciones probadas con PostgreSQL 15 temporal: BD existente (esquema de `main` + datos)
+  y BD nueva; segunda ejecución sin cambios pendientes. 21 comprobaciones de datos, triggers,
+  purga, `getSettings`, baja y reactivación: todas correctas.
+- **No probado:** el bloque `db` de `docker-compose.yaml` en Docker real (no hay Docker en esta
+  máquina); YAML y sintaxis `sh` validadas.
+- `backend/version.json` revertido tras el build.
+
 ## 2026-10-19 — Informes que no descargaban
 
 ### Síntomas

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { User, Mail, Phone, MapPin, X } from 'lucide-react';
 import { userService, uploadService } from '../services/api';
-import { getAbsoluteUrl } from '../utils/urlUtils';
+import { Avatar } from './Avatar';
 import { useTheme, ThemeColor } from '../context/ThemeContext';
 import toast from 'react-hot-toast';
 import { haptic } from '../utils/haptics';
@@ -122,11 +122,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ isOpen, onClose, use
                         {/* Avatar Section */}
                         <div className="flex flex-col items-center">
                             <div className="relative mb-4">
-                                <img
-                                    src={getAbsoluteUrl(formData.avatarUrl || user.avatarUrl)}
-                                    alt="Profile"
-                                    className="w-32 h-32 rounded-full object-cover ring-4 ring-slate-50 dark:ring-slate-800 shadow-lg"
-                                />
+                                <Avatar key={formData.avatarUrl || user.avatarUrl || 'none'} name={user.name} url={formData.avatarUrl || user.avatarUrl} size={128}
+                                    className="ring-4 ring-slate-50 dark:ring-slate-800 shadow-lg" />
                                 {isEditing && (
                                     <div className="mt-2">
                                         <input

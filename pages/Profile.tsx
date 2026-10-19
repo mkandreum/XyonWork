@@ -4,6 +4,7 @@ import { User, Mail, Briefcase, Phone, MapPin, Camera, Calendar } from 'lucide-r
 import { userService, uploadService } from '../services/api';
 import { useModal } from '../hooks/useModal';
 import { Modal } from '../components/Modal';
+import { Avatar } from '../components/Avatar';
 
 export const ProfilePage: React.FC = () => {
     const { user, login } = useAuth() as any;
@@ -77,11 +78,8 @@ export const ProfilePage: React.FC = () => {
                 <div className="md:col-span-1 animate-slide-up delay-75">
                     <div className="card p-6 flex flex-col items-center text-center">
                         <div className="relative mb-4">
-                            <img
-                                src={formData.avatarUrl || user.avatarUrl}
-                                alt="Profile"
-                                className="w-32 h-32 rounded-full object-cover ring-4 ring-slate-50 dark:ring-slate-800 shadow-lg"
-                            />
+                            <Avatar key={formData.avatarUrl || user.avatarUrl || 'none'} name={user.name} url={formData.avatarUrl || user.avatarUrl} size={128}
+                                className="ring-4 ring-slate-50 dark:ring-slate-800 shadow-lg" />
                             {isEditing && (
                                 <div className="mt-2 text-left">
                                     <input

@@ -127,10 +127,10 @@ export const AdminUsers: React.FC = () => {
             setUserToDelete(null);
             haptic('double');
             fetchData();
-            toast.success('Usuario eliminado');
+            toast.success('Usuario dado de baja');
         } catch (error) {
             haptic('error');
-            toast.error('Error al eliminar usuario');
+            toast.error('Error al dar de baja al usuario');
         }
     };
 
@@ -282,7 +282,7 @@ export const AdminUsers: React.FC = () => {
                                                 <Avatar name={user.name} url={user.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : null} size={40} />
                                             </div>
                                             <div className="ml-4">
-                                                <div className="text-sm font-medium text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">Inactivo</span>}</div>
+                                                <div className="text-sm font-medium text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}</div>
                                                 <div className="text-sm text-slate-500 dark:text-slate-400">{user.email}</div>
                                             </div>
                                         </div>
@@ -299,9 +299,11 @@ export const AdminUsers: React.FC = () => {
                                         <button aria-label="Editar" onClick={() => handleEdit(user)} className="text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-300 mr-4">
                                             <Edit size={18} />
                                         </button>
-                                        <button aria-label="Eliminar" onClick={() => handleDelete(user.id)} className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300">
-                                            <Trash size={18} />
-                                        </button>
+                                        {!user.deletedAt && (
+                                            <button aria-label="Dar de baja" onClick={() => handleDelete(user.id)} className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-300">
+                                                <Trash size={18} />
+                                            </button>
+                                        )}
                                     </td>
                                 </tr>
                             ))}
@@ -318,7 +320,7 @@ export const AdminUsers: React.FC = () => {
                             <div className="flex items-center gap-3">
                                 <Avatar name={user.name} url={user.avatarUrl && !user.avatarUrl.includes('ui-avatars.com') ? user.avatarUrl : null} size={40} />
                                 <div>
-                                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-2xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">Inactivo</span>}</div>
+                                    <div className="text-sm font-semibold text-slate-900 dark:text-white">{user.name} {user.active === false && <span className="ml-2 px-2 text-2xs bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 rounded-full font-semibold">{user.deletedAt ? 'Baja' : 'Inactivo'}</span>}</div>
                                     <div className="text-xs text-slate-500 dark:text-slate-400">{user.email}</div>
                                 </div>
                             </div>
@@ -336,9 +338,11 @@ export const AdminUsers: React.FC = () => {
                                 <button aria-label="Editar" onClick={() => handleEdit(user)} className="p-2 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20 rounded-control">
                                     <Edit size={18} />
                                 </button>
-                                <button aria-label="Eliminar" onClick={() => handleDelete(user.id)} className="p-2 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 rounded-control">
-                                    <Trash size={18} />
-                                </button>
+                                {!user.deletedAt && (
+                                    <button aria-label="Dar de baja" onClick={() => handleDelete(user.id)} className="p-2 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 rounded-control">
+                                        <Trash size={18} />
+                                    </button>
+                                )}
                             </div>
                         </div>
                     </div>
@@ -567,10 +571,10 @@ export const AdminUsers: React.FC = () => {
                 isOpen={deleteModalOpen}
                 onClose={() => setDeleteModalOpen(false)}
                 onConfirm={confirmDelete}
-                title="Eliminar Usuario"
-                message="¿Estás seguro de que deseas eliminar este usuario? Esta acción no se puede deshacer."
+                title="Dar de baja al usuario"
+                message="El usuario perderá el acceso y se borrarán sus datos de contacto, avatar y notificaciones. Sus fichajes, nóminas y solicitudes se conservan durante el plazo legal."
                 type="danger"
-                confirmText="Eliminar"
+                confirmText="Dar de baja"
             />
         </div>
     );
