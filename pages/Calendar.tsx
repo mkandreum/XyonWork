@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import SignatureModal from '../components/SignatureModal';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, CheckCircle2, AlertTriangle, Clock, MapPin, Search, Plane } from 'lucide-react';
 import { StatCard } from '../components/StatCard';
@@ -57,6 +57,7 @@ export const CalendarPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const generatingRef = useRef(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [adjustments, setAdjustments] = useState<FichajeAdjustment[]>([]);
   const [adjustingFichaje, setAdjustingFichaje] = useState<Fichaje | null>(null);
@@ -153,7 +154,8 @@ export const CalendarPage: React.FC = () => {
   };
 
   const handleSignatureConfirm = async (signature: string) => {
-    setShowSignatureModal(false);
+    if (generatingRef.current) return;
+    generatingRef.current = true;
     setDownloading(true);
     try {
       await downloadAttendanceReport({
@@ -166,9 +168,13 @@ export const CalendarPage: React.FC = () => {
         logoUrl: settings?.logoUrl,
         signature,
       });
+      setShowSignatureModal(false);
+      toast.success('Informe descargado');
     } catch (error) {
       console.error('Error generating PDF:', error);
+      toast.error('No se pudo generar el informe. Inténtalo de nuevo.');
     } finally {
+      generatingRef.current = false;
       setDownloading(false);
     }
   };
@@ -274,6 +280,7 @@ export const CalendarPage: React.FC = () => {
             isOpen={showSignatureModal}
             onClose={() => setShowSignatureModal(false)}
             onConfirm={handleSignatureConfirm}
+            loading={downloading}
           />
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">

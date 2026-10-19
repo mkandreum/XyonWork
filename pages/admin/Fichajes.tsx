@@ -13,6 +13,7 @@ export const AdminFichajes: React.FC = () => {
     const [fichajes, setFichajes] = useState<any[]>([]);
 
     const [loading, setLoading] = useState(false);
+    const [exporting, setExporting] = useState(false);
     const [departments, setDepartments] = useState<string[]>([]);
 
     useEffect(() => {
@@ -100,6 +101,36 @@ export const AdminFichajes: React.FC = () => {
 
 
 
+    /** Downloads the department's monthly attendance CSV (current month). */
+    const handleExport = async () => {
+        if (!selectedDepartment) {
+            toast.error('Selecciona un departamento para exportar');
+            return;
+        }
+        setExporting(true);
+        try {
+            const now = new Date();
+            const month = now.getMonth() + 1;
+            const year = now.getFullYear();
+            const blob = await fichajeService.getAttendanceReport(month, year, { department: selectedDepartment });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `reporte-asistencia-${selectedDepartment}-${year}-${String(month).padStart(2, '0')}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            // Give slow browsers time to start the download before releasing the blob.
+            setTimeout(() => URL.revokeObjectURL(url), 60_000);
+            toast.success('Informe descargado');
+        } catch (error) {
+            console.error('Error exporting attendance report:', error);
+            toast.error('No se pudo generar el informe');
+        } finally {
+            setExporting(false);
+        }
+    };
+
     return (
         <div className="space-y-6">
             {/* Header */}
@@ -108,9 +139,14 @@ export const AdminFichajes: React.FC = () => {
                     <h1 className="page-title">Gestión de Fichajes</h1>
                     <p className="text-slate-500 dark:text-slate-400">Administra horarios y visualiza fichajes por departamento</p>
                 </div>
-                <button className="btn-primary">
-                    <Download size={18} />
-                    <span>Exportar</span>
+                <button
+                    onClick={handleExport}
+                    disabled={exporting || !selectedDepartment}
+                    className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                    title={selectedDepartment ? 'Descargar informe mensual en CSV' : 'Selecciona un departamento'}
+                >
+                    {exporting ? <Clock className="animate-spin" size={18} /> : <Download size={18} />}
+                    <span>{exporting ? 'Generando…' : 'Exportar'}</span>
                 </button>
             </div>
 

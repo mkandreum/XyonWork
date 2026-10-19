@@ -13,8 +13,32 @@ interface AttendanceReportInput {
     signature: string;
 }
 
-const formatClock = (timestamp: string) =>
-    new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+const formatClock = (timestamp: string) => {
+    const date = new Date(timestamp);
+    return Number.isNaN(date.getTime())
+        ? ''
+        : date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+};
+
+/**
+ * Loads the company logo for the PDF. Resolves with null instead of hanging when
+ * the image cannot be loaded (CORS, mixed content, 404…), which used to leave the
+ * "Generando…" button spinning forever.
+ */
+const loadLogo = (url: string): Promise<HTMLImageElement | null> => new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    const done = (result: HTMLImageElement | null) => {
+        clearTimeout(timer);
+        img.onload = null;
+        img.onerror = null;
+        resolve(result);
+    };
+    const timer = setTimeout(() => done(null), 5000);
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    img.src = url;
+});
 
 /** One row per day of the month: [day, entry, exit, hours, incidents, absence]. */
 const buildRows = ({ month, year, fichajeDays, vacations }: AttendanceReportInput) => {
@@ -63,13 +87,12 @@ export const downloadAttendanceReport = async (input: AttendanceReportInput): Pr
     doc.text(`${input.employeeName} - ${input.monthLabel}`, 14, 28);
 
     if (input.logoUrl) {
-        try {
-            const img = new Image();
-            img.crossOrigin = 'anonymous';
-            img.src = input.logoUrl;
-            await new Promise((resolve) => { img.onload = resolve; });
-            doc.addImage(img, 'PNG', 160, 10, 35, 18);
-        } catch { /* the report is still valid without the logo */ }
+        const img = await loadLogo(input.logoUrl);
+        if (img) {
+            try {
+                doc.addImage(img, 'PNG', 160, 10, 35, 18);
+            } catch { /* the report is still valid without the logo */ }
+        }
     }
 
     autoTable(doc, {
@@ -84,7 +107,9 @@ export const downloadAttendanceReport = async (input: AttendanceReportInput): Pr
     const finalY = (doc as any).lastAutoTable.cursor.y;
     doc.setFontSize(10);
     doc.text('Firma del empleado:', 140, finalY + 20);
-    doc.addImage(input.signature, 'PNG', 140, finalY + 22, 40, 20);
+    if (input.signature?.startsWith('data:image/')) {
+        doc.addImage(input.signature, 'PNG', 140, finalY + 22, 40, 20);
+    }
 
     doc.save(`reporte-asistencia-${input.year}-${input.month}.pdf`);
 };
