@@ -8,6 +8,11 @@ if (!JWT_SECRET) {
 }
 
 const prisma = require('../lib/prisma');
+const { readSessionCookie, mfaRequiredForAdmin } = require('../services/session');
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+// Rutas disponibles para un ADMIN que aún no ha activado la verificación en dos pasos
+const MFA_SETUP_ALLOWED = [/^\/auth\/mfa\//, /^\/auth\/logout(-all)?$/, /^\/users\/profile$/, /^\/users\/change-password$/, /^\/notifications(\/|$)/];
 
 if (JWT_SECRET.length < 32) {
     console.warn('[SECURITY] JWT_SECRET is shorter than 32 chars. Use: openssl rand -base64 64');
@@ -21,10 +26,19 @@ if (JWT_SECRET.length < 32) {
 exports.authenticateToken = (req, res, next) => {
     const authHeader = req.headers['authorization'];
     const parts = authHeader ? authHeader.split(' ') : [];
-    const token = parts.length === 2 && /^Bearer$/i.test(parts[0]) ? parts[1] : null;
+    const bearer = parts.length === 2 && /^Bearer$/i.test(parts[0]) ? parts[1] : null;
+    // Web: cookie HttpOnly (services/session.js). Android/API: cabecera Bearer.
+    const cookie = bearer ? null : readSessionCookie(req);
+    const token = bearer || cookie;
 
     if (!token) {
         return res.status(401).json({ error: 'No token provided', code: 'NO_TOKEN' });
+    }
+
+    // CSRF: con cookie, las peticiones que modifican datos deben llevar una cabecera que un
+    // formulario de otro sitio no puede enviar (el navegador la bloquea sin CORS).
+    if (cookie && !SAFE_METHODS.has(req.method) && req.headers['x-requested-with'] !== 'XMLHttpRequest') {
+        return res.status(403).json({ error: 'Petición no permitida', code: 'CSRF' });
     }
 
     jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, async (err, payload) => {
@@ -37,7 +51,7 @@ exports.authenticateToken = (req, res, next) => {
         try {
             const dbUser = await prisma.user.findUnique({
                 where: { id: String(payload.userId) },
-                select: { id: true, role: true, department: true, active: true }
+                select: { id: true, role: true, department: true, active: true, tokenVersion: true, mfaEnabled: true }
             });
             if (!dbUser) {
                 return res.status(401).json({ error: 'User no longer exists', code: 'INVALID_TOKEN' });
@@ -45,7 +59,22 @@ exports.authenticateToken = (req, res, next) => {
             if (dbUser.active === false) {
                 return res.status(401).json({ error: 'Account disabled', code: 'ACCOUNT_DISABLED' });
             }
-            req.user = { userId: dbUser.id, role: dbUser.role, department: dbUser.department };
+            // Sesion revocada (cambio de contraseña, "cerrar todas las sesiones", baja…).
+            // Tokens anteriores a esta version no llevan "tv": cuentan como 0.
+            if ((payload.tv || 0) !== (dbUser.tokenVersion || 0)) {
+                return res.status(401).json({ error: 'Session revoked', code: 'SESSION_REVOKED' });
+            }
+            req.user = {
+                userId: dbUser.id,
+                role: dbUser.role,
+                department: dbUser.department,
+                mfaSetupRequired: dbUser.role === 'ADMIN' && !dbUser.mfaEnabled && mfaRequiredForAdmin(),
+            };
+            // Admin sin MFA: solo puede activarlo (y ver su perfil / cambiar contraseña / salir).
+            // Así no accede a datos por rutas de responsable ni por comprobaciones de rol internas.
+            if (req.user.mfaSetupRequired && !MFA_SETUP_ALLOWED.some(re => re.test(req.path))) {
+                return res.status(403).json({ error: 'Activa la verificación en dos pasos desde Mi perfil en la web para continuar', code: 'MFA_SETUP_REQUIRED' });
+            }
             next();
         } catch (e) {
             console.error('Auth user lookup failed:', e);
@@ -57,6 +86,10 @@ exports.authenticateToken = (req, res, next) => {
 exports.isAdmin = (req, res, next) => {
     if (!req.user || req.user.role !== 'ADMIN') {
         return res.status(403).json({ error: 'Access denied. Admin rights required.' });
+    }
+    // Administradores: verificación en dos pasos obligatoria (MFA_REQUIRED_FOR_ADMIN=false lo desactiva)
+    if (req.user.mfaSetupRequired) {
+        return res.status(403).json({ error: 'Activa la verificación en dos pasos desde Mi perfil en la web para usar la administración', code: 'MFA_SETUP_REQUIRED' });
     }
     next();
 };
