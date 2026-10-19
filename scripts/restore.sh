@@ -1,4 +1,6 @@
 #!/bin/bash
+# OBSOLETO: usa "docker compose run --rm backup restore" (BD + ficheros).
+# Ver docs/compliance/06-backup-dr.md. Se mantiene solo por compatibilidad.
 # Script de restauración de backup de PostgreSQL
 # Uso: ./restore.sh <archivo_backup.sql.gz>
 

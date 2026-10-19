@@ -1,4 +1,6 @@
 #!/bin/bash
+# OBSOLETO: usa el servicio "backup" de docker-compose.yaml (BD + uploads, cifrado, offsite).
+# Ver docs/compliance/06-backup-dr.md. Se mantiene solo por compatibilidad.
 # Script de backup automático para PostgreSQL
 # Este script debe
 

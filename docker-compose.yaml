@@ -118,6 +118,39 @@ services:
         fi
         exec docker-entrypoint.sh postgres
 
+  # Copias automáticas cifradas (BD + uploads) con restic. Sin BACKUP_PASSWORD no copia y lo avisa
+  # en el log. Restauración y paquete de secretos: docs/compliance/06-backup-dr.md
+  backup:
+    build: ./backup
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:mode=1777
+    environment:
+      - PGHOST=db
+      - PGUSER=${POSTGRES_USER:-postgres}
+      - PGPASSWORD=${POSTGRES_PASSWORD:-}
+      - PGDATABASE=${POSTGRES_DB:-xyonempleados_db}
+      - RESTIC_PASSWORD=${BACKUP_PASSWORD:-}
+      - BACKUP_OFFSITE_REPOSITORY=${BACKUP_OFFSITE_REPOSITORY:-}
+      - BACKUP_OFFSITE_PASSWORD=${BACKUP_OFFSITE_PASSWORD:-}
+      - AWS_ACCESS_KEY_ID=${BACKUP_S3_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${BACKUP_S3_SECRET_ACCESS_KEY:-}
+      - BACKUP_INTERVAL_HOURS=${BACKUP_INTERVAL_HOURS:-24}
+      - BACKUP_HEALTHCHECK_URL=${BACKUP_HEALTHCHECK_URL:-}
+      - BACKUP_HOST_TAG=${BACKUP_HOST_TAG:-xyonempleados}
+    volumes:
+      - uploads:/uploads:ro
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
   uploads:
+  backups:

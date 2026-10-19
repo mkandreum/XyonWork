@@ -197,33 +197,85 @@ Propuesta:
 - Registro de resultados.
 - Simulacro de ransomware.
 
-## 11. Estado actual del proyecto
+## 11. Estado actual del proyecto (actualizado 2026-10-19)
 
 | Elemento | Estado | Evidencia |
 |---|---|---|
-| Dump BD | `Parcial` | `scripts/backup.sh` solo BD, nombre fijo, 7 días |
-| `uploads` | `No cumple` | No se copia |
-| Cifrado | `No cumple` | No implementado |
-| Offsite | `No cumple` | No implementado |
-| Restore BD | `Parcial` | `scripts/restore.sh`, sin uploads |
-| Restore probado | `No cumple` | Sin evidencia |
-| Monitorización | `No cumple` | Sin alertas |
-| Backup pre-migración | `Cumple (código)` | `backend/prisma/runMigrations.js` |
-| Retención | `Parcial` | 7 días en script |
+| Dump BD | `Cumple (código)` | Servicio `backup` (`backup/xyon-backup.sh`): `pg_dump -Fc` + comprobación con `pg_restore --list` + `manifest.json` con SHA-256 |
+| `uploads` | `Cumple (código)` | Mismo snapshot restic que la BD; excluye `uploads/backups` |
+| Cifrado | `Cumple (código)` | restic (AES-256) en el repositorio + nóminas/justificantes cifrados en reposo por la app (`services/fileVault.js`) |
+| Offsite | `Configurable` | `BACKUP_OFFSITE_REPOSITORY` (S3 compatible); sin él solo hay copia local y el log lo avisa |
+| Retención | `Cumple (código)` | 7 diarias / 4 semanales / 12 mensuales (configurable) |
+| Restore | `Cumple (código)` | `xyon-backup restore [snapshot]`: copia previa, `pg_restore --clean --single-transaction`, ficheros |
+| Restore probado | `Parcial` | Script probado con restic real y PostgreSQL simulado; **falta un simulacro en Docker real** |
+| Monitorización | `Configurable` | `BACKUP_HEALTHCHECK_URL` (start / éxito / fail) |
+| Object lock | `Pendiente` | Activarlo en el bucket offsite (B2/S3/Wasabi) |
+| Export ZIP admin | `Pendiente` | Tras MFA (ADR-017) |
+| Backup pre-migración | `Cumple (código)` | `backend/prisma/runMigrations.js` (en claro dentro del volumen: SEC-042) |
+| `scripts/backup.sh`, `scripts/restore.sh` | `Obsoletos` | Solo BD y sin cifrar; se mantienen por compatibilidad |
+
+### 11.1 Puesta en marcha (por instancia en Coolify)
+
+Variables nuevas del stack:
+
+| Variable | Obligatoria | Qué es |
+|---|---|---|
+| `BACKUP_PASSWORD` | **Sí** | Clave del repositorio restic. Sin ella **no hay copias** |
+| `BACKUP_OFFSITE_REPOSITORY` | Recomendada | p. ej. `s3:https://s3.eu-central-003.backblazeb2.com/xyon-backups/acme` |
+| `BACKUP_S3_ACCESS_KEY_ID` / `BACKUP_S3_SECRET_ACCESS_KEY` | Con offsite | Credenciales **solo de ese bucket/prefijo** |
+| `BACKUP_OFFSITE_PASSWORD` | No | Clave distinta para el offsite (por defecto `BACKUP_PASSWORD`) |
+| `BACKUP_HEALTHCHECK_URL` | Recomendada | URL de healthchecks.io / Uptime Kuma (push) |
+| `BACKUP_INTERVAL_HOURS` | No | Por defecto 24 |
+| `BACKUP_HOST_TAG` | No | Nombre del cliente en los snapshots (p. ej. `acme`) |
+
+Comandos (desde el servidor o la terminal del contenedor en Coolify):
+
+```bash
+docker compose run --rm backup once        # copia ahora
+docker compose run --rm backup snapshots   # listar copias
+docker compose run --rm backup check       # verificar integridad
+```
+
+### 11.2 Restaurar
+
+1. Parar la app (`app`) para que no escriba durante la restauración.
+2. Ejecutar, montando el volumen de ficheros **con escritura** en `/restore-uploads`
+   (en Coolify el nombre del volumen lleva el prefijo del proyecto):
+
+```bash
+docker compose run --rm -e RESTORE_CONFIRM=SI -v <proyecto>_uploads:/restore-uploads backup restore latest
+```
+
+3. Arrancar la app con **los mismos** `ENCRYPTION_KEY` y `JWT_SECRET` que tenía la instancia.
+4. Comprobar: login, una nómina (pide contraseña y se abre), un fichaje, ajustes.
+
+El script guarda antes una copia `pre-restore` de la BD actual y `pg_restore` va en una sola
+transacción: si falla, la BD queda como estaba.
+
+### 11.3 Paquete de secretos (fuera del servidor)
+
+Sin estos valores los datos restaurados no sirven (nóminas y SMTP cifrados con `ENCRYPTION_KEY`):
+
+- `ENCRYPTION_KEY`, `JWT_SECRET`, `POSTGRES_PASSWORD`, `VAPID_PUBLIC_KEY`/`VAPID_PRIVATE_KEY`
+- `BACKUP_PASSWORD` (y `BACKUP_OFFSITE_PASSWORD` si se usa)
+- Credenciales del bucket offsite
+
+Guardarlos en un gestor de secretos (Bitwarden/1Password/Vault) por cliente, **nunca** en el
+mismo servidor ni en el bucket de las copias.
 
 ## 12. Checklist
 
 - [ ] RPO/RTO definidos por plan.
-- [ ] Backup BD diario/cada 6 h.
-- [ ] Backup `uploads` diario.
-- [ ] Cifrado en tránsito y reposo.
-- [ ] Copia local + offsite.
+- [x] Backup BD diario/cada 6 h (código).
+- [x] Backup `uploads` diario (código).
+- [x] Cifrado en tránsito y reposo (código).
+- [ ] Copia local + offsite (local hecha; offsite al configurar el bucket).
 - [ ] Object lock/inmutabilidad.
 - [ ] Claves por cliente y escrow decidido.
-- [ ] Monitorización y alertas.
+- [ ] Monitorización y alertas (configurar `BACKUP_HEALTHCHECK_URL`).
 - [ ] Restore probado y documentado.
 - [ ] Runbook y contactos.
 - [ ] Export ZIP cifrado.
 - [ ] Retención legal y borrado certificado.
-- [ ] Backup de secretos separado.
+- [ ] Backup de secretos separado (procedimiento en 11.3).
 - [ ] Simulacro anual.

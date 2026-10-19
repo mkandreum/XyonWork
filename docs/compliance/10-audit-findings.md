@@ -41,7 +41,7 @@ configuración del host, revisión legal formal.
 | SEC-001 | Sin MFA para administradores | No hay TOTP/WebAuthn | Compromiso total con una contraseña | MFA obligatorio para ADMIN/soporte | `No cumple` |
 | SEC-002 | JWT web en `localStorage` | `services/api.ts:129`; `index.html:73` | Robo de sesión por XSS | Cookie `HttpOnly`/`SameSite` o mitigación equivalente | `No cumple` |
 | SEC-003 | Auditoría mutable en `GlobalSettings` | `auditService.js:82-99` | No sirve como prueba; se puede borrar | Tabla `AuditLog` append-only — Tabla `AuditLog` con triggers que impiden UPDATE/DELETE/TRUNCATE (`002_audit_log.sql`); purga solo ≥365 días por `cleanOldAuditLogs`. Falta hash encadenado si se exige integridad criptográfica | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
-| SEC-004 | Backups sin cifrado/offsite ni restore probado | `scripts/backup.sh`; sin `uploads` | Pérdida total por ransomware/fallo | Ver `06-backup-dr.md` | `No cumple` |
+| SEC-004 | Backups sin cifrado/offsite ni restore probado | `scripts/backup.sh`; sin `uploads` | Pérdida total por ransomware/fallo | Ver `06-backup-dr.md` — Servicio `backup` (restic) con BD + uploads cifrados, offsite configurable, retención y restore; falta simulacro en Docker real y object lock | `Parcial` |
 | SEC-005 | Sin revocación de sesión/refresh | JWT 24 h; sin lista de dispositivos | Token robado válido hasta 24 h | Revocación y rotación | `No cumple` |
 | SEC-051 | El modo `trust` de PostgreSQL podía quedar activo toda la vida del contenedor | `docker-compose.yaml` (servicio `db`): `pg_ctl reload` se ejecutaba como root y `pg_ctl` se niega a correr como root, así que la regla `host all all all trust` seguía cargada | Cualquier contenedor en la red de Docker entraba a la BD sin contraseña | Servidor temporal solo por socket local (`listen_addresses=''`), parada por señal y arranque normal | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
 
@@ -73,7 +73,7 @@ configuración del host, revisión legal formal.
 | SEC-027 | Sin DMARC/SPF/DKIM documentado | Email | Suplantación/phishing | Configurar y monitorizar | `Pendiente` |
 | SEC-028 | Sin WAF/DDoS documentado | Infra | Abuso | Cloudflare/WAF | `No evaluado` |
 | SEC-029 | Sin plan de continuidad/DR | Sin documento | Caída prolongada | BCP/DR | `No cumple` |
-| SEC-030 | Sin monitorización de backups | Sin alertas | Backup roto silencioso | Healthchecks | `No cumple` |
+| SEC-030 | Sin monitorización de backups | Sin alertas | Backup roto silencioso | Healthchecks — `BACKUP_HEALTHCHECK_URL` | `Parcial` (configurable) |
 | SEC-052 | Toda la auditoría (con IPs y dispositivos) se devolvía en `GET /api/admin/settings`, y `getAuditLogs` nunca funcionó | `adminController.getSettings` hacía `findMany()` sin filtro; `getAuditLogs` ordenaba por `createdAt`, columna que `GlobalSettings` no tiene, y devolvía `[]` | Exposición masiva de datos personales en cada carga de Ajustes; auditoría ilegible | Auditoría en `AuditLog`; `getSettings` excluye `audit_*` | `Resuelto` (2026-10-19, rama `compliance/fase-0-1`) |
 | LEG-014 | Sin auditoría de accesos de administradores | Parcial | Abuso no detectable | Auditoría completa | `Parcial` |
 | LEG-015 | Sin información/consulta a representantes | Sin proceso | Incumplimiento laboral | Plantilla y registro | `No cumple` |
