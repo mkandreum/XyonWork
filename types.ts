@@ -311,3 +311,38 @@ export interface FichajeAdjustment {
   createdAt: string;
 }
 
+// ── Attendance report (GET /api/fichajes/report?format=json) ──
+export interface AttendanceReportParams {
+  from: string; // YYYY-MM-DD
+  to: string;   // YYYY-MM-DD
+  userId?: string;
+  department?: string;
+}
+
+export type AttendanceDayKind = 'ok' | 'incident' | 'missing' | 'absence' | 'weekend' | 'future' | 'none';
+
+export interface AttendanceReportDay {
+  date: string;
+  dayName: string;
+  firstEntry: string | null;
+  lastExit: string | null;
+  hours: number | null;
+  status: string;
+  kind: AttendanceDayKind;
+  observations: string;
+}
+
+export interface AttendanceUserReport {
+  user: { id: string; name: string; email: string; department: string; position: string | null };
+  days: AttendanceReportDay[];
+  summary: { daysWorked: number; daysVacation: number; daysAbsent: number; daysLate: number; daysIncident: number; totalHours: number };
+}
+
+export interface AttendanceReportData {
+  period: { from: string; to: string; label: string };
+  scope: { type: 'user'; userId: string } | { type: 'department'; department: string };
+  generatedAt: string;
+  fileBase: string;
+  reports: AttendanceUserReport[];
+}
+

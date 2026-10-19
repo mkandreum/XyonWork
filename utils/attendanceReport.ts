@@ -25,7 +25,7 @@ const formatClock = (timestamp: string) => {
  * the image cannot be loaded (CORS, mixed content, 404…), which used to leave the
  * "Generando…" button spinning forever.
  */
-const loadLogo = (url: string): Promise<HTMLImageElement | null> => new Promise((resolve) => {
+export const loadLogo = (url: string): Promise<HTMLImageElement | null> => new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     const done = (result: HTMLImageElement | null) => {

@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
+import type { AttendanceReportData, AttendanceReportParams } from '../types';
 import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
@@ -501,16 +502,17 @@ export const fichajeService = {
      * Monthly attendance report as CSV. Without filters it returns the logged-in
      * employee's report; admins/managers can scope it to a department or user.
      */
-    getAttendanceReport: async (
-        month: number,
-        year: number,
-        filters?: { userId?: string; department?: string },
-    ) => {
-        const response = await api.get('/fichajes/report', {
-            params: { month, year, ...filters },
-            responseType: 'blob'
-        });
+    /**
+     * Attendance report for any date range (YYYY-MM-DD, inclusive, max. 366 days) for one user
+     * or a whole department. CSV comes back as a Blob; JSON feeds the themed PDF.
+     */
+    getAttendanceReportCsv: async (params: AttendanceReportParams) => {
+        const response = await api.get('/fichajes/report', { params: { ...params, format: 'csv' }, responseType: 'blob' });
         return response.data as Blob;
+    },
+    getAttendanceReportData: async (params: AttendanceReportParams) => {
+        const response = await api.get<AttendanceReportData>('/fichajes/report', { params: { ...params, format: 'json' } });
+        return response.data;
     },
     getDepartmentWeek: async (department: string) => {
         const response = await api.get(`/fichajes/department/${department}/week`);

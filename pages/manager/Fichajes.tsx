@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Clock, AlertCircle, Users } from 'lucide-react';
+import React, { useCallback, useState } from 'react';
+import { Clock, AlertCircle, Users, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { lateNotificationService } from '../../services/api';
+import { lateNotificationService, managerService } from '../../services/api';
+import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
 import { useAuth } from '../../context/AuthContext';
 import { ConfirmModal } from '../../components/ConfirmModal';
 import { FichajeAdjustmentsPanel } from '../../components/FichajeAdjustmentsPanel';
@@ -21,6 +22,11 @@ export const ManagerFichajes: React.FC = () => {
     const [selectedWeek, setSelectedWeek] = useState(0); // 0 = current week
     const [warningTarget, setWarningTarget] = useState<WarningTarget | null>(null);
     const [isSending, setIsSending] = useState(false);
+    const [reportOpen, setReportOpen] = useState(false);
+    const loadReportUsers = useCallback(async () => {
+        const members = await managerService.getTeamMembers();
+        return members.map(m => ({ id: m.id, name: m.name }));
+    }, []);
     const { weekData, weekDays, loading, reload } = useTeamWeek(user?.department, selectedWeek);
 
     const handleSendWarning: SendWarning = (userId, fichajeId, fecha, userName) =>
@@ -61,6 +67,9 @@ export const ManagerFichajes: React.FC = () => {
                     <button onClick={() => setSelectedWeek(selectedWeek - 1)} className="btn-secondary">← Anterior</button>
                     <button onClick={() => setSelectedWeek(0)} disabled={selectedWeek === 0} className="btn-primary">Semana actual</button>
                     <button onClick={() => setSelectedWeek(selectedWeek + 1)} disabled={selectedWeek >= 0} className="btn-secondary">Siguiente →</button>
+                    <button onClick={() => setReportOpen(true)} disabled={!user?.department} className="btn-primary" title="Informe en PDF o CSV del equipo o de una persona">
+                        <Download size={18} /> Informes
+                    </button>
                 </div>
             </div>
 
@@ -71,6 +80,14 @@ export const ManagerFichajes: React.FC = () => {
             </div>
 
             <TeamWeekFichajes weekData={weekData} weekDays={weekDays} loading={loading} onSendWarning={handleSendWarning} />
+
+            <AttendanceReportDialog
+                isOpen={reportOpen}
+                onClose={() => setReportOpen(false)}
+                departments={user?.department ? [user.department] : []}
+                initialDepartment={user?.department}
+                loadUsers={loadReportUsers}
+            />
 
             <ConfirmModal
                 isOpen={!!warningTarget}
