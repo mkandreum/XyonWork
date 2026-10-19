@@ -25,7 +25,15 @@ por sesión; no borrar las anteriores.
 - `npm run build` — correcto (Vite, 2725 módulos).
 - `backend/version.json` se revirtió tras el build (archivo generado).
 
+### Corrección posterior: faltaban fichajes del mes
+- **Admin → Fichajes → “Mes actual”** seguía llamando al endpoint semanal. Ahora usa
+  `GET /api/fichajes/department/:dept/month?year=&month=`, nuevo endpoint con la misma
+  forma de respuesta que la semana y los mismos permisos (manager: su departamento;
+  admin: cualquiera).
+- **Calendario del empleado**: `fichajeService.getMonth()` ahora acepta `year` y `month`
+  y `loadData()` los envía. Antes, al navegar a otro mes se seguía mostrando el actual.
+- Archivos: `backend/src/controllers/fichajeController.js`, `backend/src/routes.js`,
+  `services/api.ts`, `pages/admin/Fichajes.tsx`, `pages/Calendar.tsx`.
+
 ### Notas
-- El selector “Mes actual” de Admin → Fichajes sigue usando el endpoint semanal; la
-  exportación sí es mensual (mes en curso). Queda como mejora pendiente.
-- No se ha tocado backend: `/fichajes/report` ya existía y ya aplica permisos por rol.
+- No se ha tocado el endpoint CSV `/fichajes/report`; ya existía y aplica permisos por rol.

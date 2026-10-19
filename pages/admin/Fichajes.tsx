@@ -49,8 +49,11 @@ export const AdminFichajes: React.FC = () => {
     const loadFichajes = async () => {
         setLoading(true);
         try {
-            const response = await fichajeService.getDepartmentWeek(selectedDepartment);
-            console.log('Department week response:', response);
+            const now = new Date();
+            const response = selectedView === 'week'
+                ? await fichajeService.getDepartmentWeek(selectedDepartment)
+                : await fichajeService.getDepartmentMonth(selectedDepartment, now.getFullYear(), now.getMonth() + 1);
+            console.log(`Department ${selectedView} response:`, response);
 
             // El backend devuelve { department, schedule, users: [...] }
             if (response && response.users) {

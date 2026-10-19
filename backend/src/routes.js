@@ -242,6 +242,7 @@ router.delete('/fichajes/manual/:id', isManagerOrAdmin, fichajeAdminController.d
 router.get('/fichajes/week/:userId', fichajeController.getWeek);
 router.get('/fichajes/month/:userId', fichajeController.getMonth);
 router.get('/fichajes/department/:dept/week', isManagerOrAdmin, validateManagerDepartment, fichajeController.getDepartmentWeek);
+router.get('/fichajes/department/:dept/month', isManagerOrAdmin, validateManagerDepartment, fichajeController.getDepartmentMonth);
 
 // Department Schedules Routes
 router.get('/department-schedules', isAdmin, scheduleController.getAllSchedules);

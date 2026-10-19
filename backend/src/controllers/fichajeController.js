@@ -689,6 +689,84 @@ exports.getAttendanceReport = async (req, res) => {
     }
 };
 
+/** Local YYYY-MM-DD key (avoids the UTC off-by-one of toISOString at local midnight). */
+function localDateKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * GET /api/fichajes/department/:dept/month?year=YYYY&month=1-12
+ * Monthly fichajes for a whole department (managers: own department, admins: any).
+ * Same response shape as the weekly endpoint so the UI can reuse its table.
+ */
+exports.getDepartmentMonth = async (req, res) => {
+    try {
+        const { dept } = req.params;
+        const role = req.user.role;
+        if (role !== 'ADMIN' && role !== 'MANAGER') {
+            return res.status(403).json({ error: 'No autorizado' });
+        }
+        if (role === 'MANAGER' && dept !== req.user.department) {
+            return res.status(403).json({ error: 'No autorizado' });
+        }
+
+        const now = new Date();
+        const qYear = parseInt(req.query.year, 10);
+        const qMonth = parseInt(req.query.month, 10);
+        const year = Number.isInteger(qYear) && qYear >= 2000 && qYear <= 2100 ? qYear : now.getFullYear();
+        const month = Number.isInteger(qMonth) && qMonth >= 1 && qMonth <= 12 ? qMonth : now.getMonth() + 1;
+
+        const startOfMonth = new Date(year, month - 1, 1, 0, 0, 0, 0);
+        const endOfMonth = new Date(year, month, 0, 23, 59, 59, 999);
+
+        const users = await prisma.user.findMany({
+            where: { department: dept, role: { not: 'ADMIN' } },
+            select: { id: true, name: true, email: true, position: true, active: true }
+        });
+
+        const shifts = await prisma.departmentShift.findMany({ where: { department: dept } });
+
+        const fichajes = await prisma.fichaje.findMany({
+            where: { department: dept, timestamp: { gte: startOfMonth, lte: endOfMonth } },
+            include: {
+                user: { select: { id: true, name: true, email: true } },
+                lateNotifications: { select: { id: true, leido: true, justificado: true } }
+            },
+            orderBy: { timestamp: 'asc' }
+        });
+
+        const deptOverrides = await prisma.scheduleOverride.findMany({
+            where: { department: dept, date: { gte: localDateKey(startOfMonth), lte: localDateKey(endOfMonth) } }
+        });
+
+        const userFichajes = users.map(user => {
+            const overrideMap = new Map();
+            deptOverrides.filter(o => o.userKey === '').forEach(o => overrideMap.set(o.date, o));
+            deptOverrides.filter(o => o.userKey === user.id).forEach(o => overrideMap.set(o.date, o));
+            return {
+                user,
+                fichajes: groupFichajesByDay(
+                    fichajes.filter(f => f.userId === user.id),
+                    shifts,
+                    overrideMap,
+                )
+            };
+        });
+
+        res.json({
+            department: dept,
+            year,
+            month,
+            schedule: shifts && shifts.length > 0 ? shifts[0] : null,
+            shifts,
+            users: userFichajes
+        });
+    } catch (error) {
+        console.error('Error getting department month fichajes:', error);
+        res.status(500).json({ error: 'Error al obtener fichajes del departamento' });
+    }
+};
+
 /**
  * GET /api/fichajes/department/:dept/week
  * Fichajes semanales por departamento (solo managers/admins)
