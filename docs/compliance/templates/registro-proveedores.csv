@@ -1,0 +1,7 @@
+proveedor,servicio,categoria,datos,interesados,pais,transferencia,DPA,SCC_TIA,certificaciones,contacto_seguridad,fecha_alta,proxima_revision,riesgo,plan_salida
+Por definir,Hosting VPS,Critico,Todos,Empleados/clientes,UE preferible,No si UE,Pendiente,Pendiente,ISO 27001 si existe,Pendiente,2026-10-19,2027-10-19,Alto,Export/restore
+Por definir,Backups S3/B2,Alto,BD + archivos cifrados,Empleados,UE preferible,No si UE,Pendiente,Pendiente,ISO 27001 si existe,Pendiente,2026-10-19,2027-10-19,Alto,Restore y borrado
+Por definir,SMTP,Medio,Email/nombre/enlaces,Empleados,UE preferible,No si UE,Pendiente,Pendiente,ISO 27001 si existe,Pendiente,2026-10-19,2027-10-19,Medio,Cambio de proveedor
+Google,Google Fonts,Alto,IP,Empleados/clientes,EE. UU.,Si,Evitar,Evitar,No,No,2026-10-19,2026-11-19,Alto,Self-host
+ui-avatars.com,Avatares,Alto,Nombre/IP,Empleados,EE. UU. probable,Si,Evitar,Evitar,No,No,2026-10-19,2026-11-19,Alto,Generacion local
+Google,Google Play,Medio,Cuenta desarrollador/datos app,Usuarios,EE. UU.,Si,Google DPA,Evaluar,No,Pendiente,2026-10-19,2027-10-19,Medio,Distribucion alternativa
