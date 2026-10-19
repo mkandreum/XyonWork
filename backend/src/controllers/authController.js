@@ -4,6 +4,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { describeClient } = require('../utils/requestInfo');
+const { PASSWORD_MIN, PASSWORD_MAX } = require('../middleware/validation');
 const JWT_SECRET = process.env.JWT_SECRET;
 
 if (!JWT_SECRET) {
@@ -136,7 +137,8 @@ exports.register = async (req, res) => {
         const defaultAvatarSetting = await prisma.globalSettings.findUnique({
             where: { key: 'defaultAvatarUrl' }
         });
-        const avatarUrl = defaultAvatarSetting?.value || `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}`;
+        // Sin avatar por defecto la interfaz muestra las iniciales (no se envia el nombre a terceros)
+        const avatarUrl = defaultAvatarSetting?.value || null;
 
         // Transaction to ensure User creation and Invite usage happen atomically
         const user = await prisma.$transaction(async (tx) => {
@@ -293,7 +295,7 @@ exports.resetPassword = async (req, res) => {
         if (typeof token !== 'string' || typeof email !== 'string' || typeof newPassword !== 'string') {
             return res.status(400).json({ error: 'Invalid request' });
         }
-        if (newPassword.length < 12 || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+        if (newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
             return res.status(400).json({ error: 'La contraseña debe tener al menos 12 caracteres, con mayúsculas, minúsculas, un número y un símbolo' });
         }
 

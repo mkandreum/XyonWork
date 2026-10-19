@@ -3,7 +3,6 @@
  * Registra accesos a documentos confidenciales, cambios administrativos, etc.
  */
 
-const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const { describeClient } = require('../utils/requestInfo');
 
@@ -78,10 +77,6 @@ const logAudit = async (userId, action, resourceType, resourceId, metadata = {},
             enrichedMetadata.path = req.path;
         }
 
-        // Por ahora guardamos en GlobalSettings como JSON temporal
-        // TODO: En producción crear tabla AuditLog dedicada
-        const auditKey = `audit_${Date.now()}_${userId}_${action}`;
-        
         const auditRecord = {
             userId,
             action,
@@ -90,10 +85,15 @@ const logAudit = async (userId, action, resourceType, resourceId, metadata = {},
             metadata: enrichedMetadata
         };
 
-        await prisma.globalSettings.create({
+        // Tabla append-only (ver prisma/migrations/002_audit_log.sql)
+        await prisma.auditLog.create({
             data: {
-                key: auditKey,
-                value: JSON.stringify(auditRecord)
+                actorId: userId || null,
+                action,
+                resourceType,
+                resourceId: resourceId != null ? String(resourceId) : null,
+                ip: enrichedMetadata.ip || null,
+                metadata: enrichedMetadata
             }
         });
 
@@ -115,52 +115,32 @@ const logAudit = async (userId, action, resourceType, resourceId, metadata = {},
  */
 const getAuditLogs = async (filters = {}, limit = 100) => {
     try {
-        // Buscar en GlobalSettings las claves que empiezan con 'audit_'
-        const auditSettings = await prisma.globalSettings.findMany({
-            where: {
-                key: {
-                    startsWith: 'audit_'
-                }
-            },
-            orderBy: {
-                createdAt: 'desc'
-            },
-            take: limit
+        const where = {};
+        if (filters.userId) where.actorId = filters.userId;
+        if (filters.action) where.action = filters.action;
+        if (filters.resourceType) where.resourceType = filters.resourceType;
+        if (filters.startDate || filters.endDate) {
+            where.createdAt = {};
+            if (filters.startDate) where.createdAt.gte = new Date(filters.startDate);
+            if (filters.endDate) where.createdAt.lte = new Date(filters.endDate);
+        }
+
+        const rows = await prisma.auditLog.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            take: Math.min(Math.max(1, limit), 1000)
         });
 
-        // Parsear y filtrar los logs
-        let logs = auditSettings.map(setting => {
-            try {
-                return {
-                    ...JSON.parse(setting.value),
-                    createdAt: setting.createdAt,
-                    key: setting.key
-                };
-            } catch (e) {
-                return null;
-            }
-        }).filter(log => log !== null);
-
-        // Aplicar filtros
-        if (filters.userId) {
-            logs = logs.filter(log => log.userId === filters.userId);
-        }
-        if (filters.action) {
-            logs = logs.filter(log => log.action === filters.action);
-        }
-        if (filters.resourceType) {
-            logs = logs.filter(log => log.resourceType === filters.resourceType);
-        }
-        if (filters.startDate) {
-            const start = new Date(filters.startDate);
-            logs = logs.filter(log => new Date(log.createdAt) >= start);
-        }
-        if (filters.endDate) {
-            const end = new Date(filters.endDate);
-            logs = logs.filter(log => new Date(log.createdAt) <= end);
-        }
-
-        return logs;
+        // Misma forma que devolvia la version basada en GlobalSettings
+        return rows.map(r => ({
+            userId: r.actorId,
+            action: r.action,
+            resourceType: r.resourceType,
+            resourceId: r.resourceId,
+            metadata: r.metadata,
+            createdAt: r.createdAt,
+            key: r.id
+        }));
     } catch (error) {
         console.error('Error getting audit logs:', error);
         return [];
@@ -168,27 +148,23 @@ const getAuditLogs = async (filters = {}, limit = 100) => {
 };
 
 /**
- * Limpia logs de auditoría antiguos (más de X días)
- * @param {number} daysToKeep - Días a mantener (default: 90)
- * @returns {Promise<number>} Número de logs eliminados
+ * Purga registros de auditoria mas antiguos que el plazo de retencion.
+ * La tabla es append-only: el trigger solo permite DELETE dentro de esta transaccion.
+ * @param {number} daysToKeep - Dias a mantener (default: 365, minimo 365)
+ * @returns {Promise<number>} Numero de registros eliminados
  */
-const cleanOldAuditLogs = async (daysToKeep = 90) => {
+const cleanOldAuditLogs = async (daysToKeep = 365) => {
     try {
+        const days = Math.max(365, daysToKeep);
         const cutoffDate = new Date();
-        cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
+        cutoffDate.setDate(cutoffDate.getDate() - days);
 
-        const deleted = await prisma.globalSettings.deleteMany({
-            where: {
-                key: {
-                    startsWith: 'audit_'
-                },
-                createdAt: {
-                    lt: cutoffDate
-                }
-            }
+        const deleted = await prisma.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(`SELECT set_config('xyon.audit_purge', 'on', true)`);
+            return tx.auditLog.deleteMany({ where: { createdAt: { lt: cutoffDate } } });
         });
 
-        console.log(`🗑️ [AUDIT] Cleaned ${deleted.count} old audit logs (older than ${daysToKeep} days)`);
+        console.log(`🗑️ [AUDIT] Purged ${deleted.count} audit logs older than ${days} days`);
 
         return deleted.count;
     } catch (error) {

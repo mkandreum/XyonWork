@@ -74,6 +74,7 @@ export interface User {
   emergencyContact?: string;
   shiftReminderEmail?: boolean; // Email reminder 30 min before shift
   active?: boolean; // false = usuario desactivado (no puede iniciar sesion)
+  deletedAt?: string | null; // baja: se conservan fichajes/nominas por obligacion legal
   joinDate: string;
 }
 

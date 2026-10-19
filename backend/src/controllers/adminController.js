@@ -50,6 +50,7 @@ exports.getUsers = async (req, res) => {
                 department: true,
                 position: true,
                 active: true,
+                deletedAt: true,
                 createdAt: true,
                 // Exclude sensitive data specifically, though select does this by inclusion
             },
@@ -130,6 +131,7 @@ exports.updateUser = async (req, res) => {
                 }
             }
             updateData.active = active;
+            if (active) updateData.deletedAt = null;
         }
         if (avatarUrl) updateData.avatarUrl = avatarUrl;
         if (joinDate) {
@@ -151,41 +153,72 @@ exports.updateUser = async (req, res) => {
     }
 };
 
+/**
+ * DELETE /api/admin/users/:id — baja del usuario SIN borrado fisico.
+ * Los fichajes, nominas y solicitudes se conservan (registro de jornada: 4 anos; nominas:
+ * plazo laboral/fiscal). Se bloquea el acceso y se borran los datos opcionales del perfil.
+ * La purga definitiva tras el plazo legal se hara con un proceso de retencion aparte.
+ */
 exports.deleteUser = async (req, res) => {
     try {
         const { id } = req.params;
-        
+
         // Verificar que no se auto-elimine
         if (id === req.user.userId) {
             return res.status(400).json({
                 error: 'No puedes eliminar tu propia cuenta. Contacta con otro administrador.'
             });
         }
-        
+
         const userToDelete = await prisma.user.findUnique({
             where: { id },
-            select: { role: true, name: true }
+            select: { role: true, name: true, active: true, deletedAt: true }
         });
-        
+
         if (!userToDelete) {
             return res.status(404).json({ error: 'Usuario no encontrado' });
         }
-        
-        // Si es admin, verificar que no sea el último
-        if (userToDelete.role === 'ADMIN') {
-            const adminCount = await prisma.user.count({
-                where: { role: 'ADMIN' }
+        if (userToDelete.deletedAt) {
+            return res.status(400).json({ error: 'El usuario ya está dado de baja' });
+        }
+
+        // Si es admin activo, verificar que no sea el último
+        if (userToDelete.role === 'ADMIN' && userToDelete.active) {
+            const activeAdmins = await prisma.user.count({
+                where: { role: 'ADMIN', active: true }
             });
-            
-            if (adminCount <= 1) {
+
+            if (activeAdmins <= 1) {
                 return res.status(400).json({
                     error: 'No puedes eliminar el último administrador del sistema. Crea otro admin primero.'
                 });
             }
         }
-        
-        await prisma.user.delete({ where: { id } });
-        res.json({ message: `Usuario ${userToDelete.name} eliminado correctamente` });
+
+        // Contrasena aleatoria que nadie conoce: sin acceso aunque se reactive por error
+        const lockedPassword = await bcrypt.hash(crypto.randomBytes(24).toString('base64'), 12);
+        await prisma.$transaction([
+            prisma.user.update({
+                where: { id },
+                data: {
+                    active: false,
+                    deletedAt: new Date(),
+                    password: lockedPassword,
+                    resetToken: null,
+                    resetTokenExpiry: null,
+                    phone: null,
+                    address: null,
+                    emergencyContact: null,
+                    avatarUrl: null,
+                    shiftReminderEmail: false
+                }
+            }),
+            prisma.pushSubscription.deleteMany({ where: { userId: id } }),
+            prisma.notification.deleteMany({ where: { userId: id } })
+        ]);
+        await logAudit(req.user.userId, AUDIT_ACTIONS.USER_DELETED, 'USER', id, { mode: 'BLOCKED' }, req);
+
+        res.json({ message: `Usuario ${userToDelete.name} dado de baja. Sus fichajes, nóminas y solicitudes se conservan por obligación legal.` });
     } catch (error) {
         console.error("Delete user error:", error);
         res.status(500).json({ error: 'Failed to delete user' });
@@ -223,8 +256,9 @@ exports.setUserActive = async (req, res) => {
 
         const user = await prisma.user.update({
             where: { id },
-            data: { active },
-            select: { id: true, name: true, email: true, role: true, department: true, position: true, active: true, createdAt: true }
+            // Reactivar a alguien dado de baja anula la baja (tendra que fijar contrasena con "olvide mi contrasena")
+            data: active ? { active, deletedAt: null } : { active },
+            select: { id: true, name: true, email: true, role: true, department: true, position: true, active: true, deletedAt: true, createdAt: true }
         });
         await logAudit(req.user.userId, AUDIT_ACTIONS.USER_UPDATED, 'USER', id, { change: active ? 'REACTIVATED' : 'DEACTIVATED' }, req);
         res.json(user);
@@ -281,6 +315,8 @@ function parseCsv(text) {
 async function processUserImport(rows, { dryRun, sendInvites }) {
     const results = [];
     const seen = new Set();
+    // Sin avatar por defecto la interfaz muestra las iniciales (no se envia el nombre a terceros)
+    const defaultAvatarUrl = dryRun ? null : (await prisma.globalSettings.findUnique({ where: { key: 'defaultAvatarUrl' } }))?.value || null;
     for (let i = 0; i < rows.length; i++) {
         const raw = rows[i];
         const entry = { row: i + 1, email: raw && typeof raw.email === 'string' ? raw.email : null, status: 'ERROR', error: null, inviteSent: false };
@@ -309,7 +345,7 @@ async function processUserImport(rows, { dryRun, sendInvites }) {
                     department: value.department || 'General',
                     position: value.position || 'Employee',
                     joinDate: value.joinDate ? new Date(value.joinDate) : new Date(),
-                    avatarUrl: `https://ui-avatars.com/api/?name=${encodeURIComponent(value.name)}`,
+                    avatarUrl: defaultAvatarUrl,
                     resetToken: await bcrypt.hash(resetToken, 10),
                     resetTokenExpiry: new Date(Date.now() + 72 * 3600 * 1000)
                 }
@@ -495,7 +531,8 @@ const SECRET_MASK = '********';
 
 exports.getSettings = async (req, res) => {
     try {
-        const settings = await prisma.globalSettings.findMany();
+        // audit_*: restos del antiguo almacenamiento de auditoria (ahora en la tabla AuditLog)
+        const settings = await prisma.globalSettings.findMany({ where: { NOT: { key: { startsWith: 'audit_' } } } });
         // Convert array to object for easier frontend consumption
         const settingsObj = settings.reduce((acc, curr) => {
             acc[curr.key] = curr.value;
@@ -538,15 +575,10 @@ exports.updateSettings = async (req, res) => {
 
         await Promise.all(promises);
 
-        // If defaultAvatarUrl was updated, apply it to all users who are using ui-avatars
+        // If defaultAvatarUrl was updated, apply it to all users without their own avatar
         if (settings.defaultAvatarUrl) {
             await prisma.user.updateMany({
-                where: {
-                    OR: [
-                        { avatarUrl: { startsWith: 'https://ui-avatars.com' } },
-                        { avatarUrl: null }
-                    ]
-                },
+                where: { avatarUrl: null },
                 data: {
                     avatarUrl: settings.defaultAvatarUrl
                 }

@@ -22,11 +22,11 @@ app.use(helmet({
     contentSecurityPolicy: isDevelopment ? false : {
         directives: {
             defaultSrc: ["'self'"],
-            imgSrc: ["'self'", "data:", "https://ui-avatars.com", "blob:"],
+            imgSrc: ["'self'", "data:", "blob:"],
             connectSrc: ["'self'"],
             scriptSrc: ["'self'", "'unsafe-inline'"],
-            styleSrc: ["'self'", "https://fonts.googleapis.com", "'unsafe-inline'"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+            styleSrc: ["'self'", "'unsafe-inline'"],
+            fontSrc: ["'self'", "data:"],
             objectSrc: ["'none'"],
             baseUri: ["'self'"],
             formAction: ["'self'"],
@@ -43,6 +43,13 @@ app.use(helmet({
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
 }));
 app.disable('x-powered-by'); // Hide Express signature
+
+// Browser features the portal never uses are switched off (helmet does not set this header).
+// The web app does not request location/camera; the native Android app is not affected.
+app.use((req, res, next) => {
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=()');
+    next();
+});
 
 // Rate Limiting - Clave por IP REAL del cliente.
 // Detras de Cloudflare req.ip puede resolver a un IP del borde (compartido entre

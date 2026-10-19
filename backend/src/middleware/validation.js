@@ -15,6 +15,19 @@ const validate = (schema) => {
     };
 };
 
+// Politica unica de contrasenas (registro, cambio, alta por admin; el reset aplica la misma
+// regla en authController.resetPassword). El login no la exige para no bloquear cuentas antiguas.
+const PASSWORD_MIN = 12;
+const PASSWORD_MAX = 128;
+const strongPassword = Joi.string().min(PASSWORD_MIN).max(PASSWORD_MAX)
+    .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/)
+    .messages({
+        'string.min': `La contraseña debe tener al menos ${PASSWORD_MIN} caracteres`,
+        'string.max': `La contraseña no puede superar los ${PASSWORD_MAX} caracteres`,
+        'string.pattern.base': 'La contraseña debe incluir mayúsculas, minúsculas, un número y un símbolo',
+        'any.required': 'La contraseña es obligatoria'
+    });
+
 // Authentication Schemas
 const loginSchema = Joi.object({
     email: Joi.string().email().required().messages({
@@ -37,15 +50,7 @@ const registerSchema = Joi.object({
         'string.email': 'El formato del email no es válido',
         'any.required': 'El email es obligatorio'
     }),
-    password: Joi.string()
-        .min(12)
-        .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/)
-        .required()
-        .messages({
-            'string.min': 'La contraseña debe tener al menos 12 caracteres',
-            'string.pattern.base': 'La contraseña debe incluir mayúsculas, minúsculas, un número y un símbolo',
-            'any.required': 'La contraseña es obligatoria'
-        }),
+    password: strongPassword.required(),
     department: Joi.string().max(100).optional(),
     position: Joi.string().max(100).optional(),
     invitationCode: Joi.string().required().messages({
@@ -57,15 +62,7 @@ const changePasswordSchema = Joi.object({
     currentPassword: Joi.string().required().messages({
         'any.required': 'La contraseña actual es obligatoria'
     }),
-    newPassword: Joi.string()
-        .min(12)
-        .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/)
-        .required()
-        .messages({
-            'string.min': 'La nueva contraseña debe tener al menos 12 caracteres',
-            'string.pattern.base': 'La contraseña debe incluir mayúsculas, minúsculas, un número y un símbolo',
-            'any.required': 'La nueva contraseña es obligatoria'
-        })
+    newPassword: strongPassword.required()
 });
 
 // User Profile Schema
@@ -89,10 +86,6 @@ const vacationRequestSchema = Joi.object({
     status: Joi.string().optional(), // ignored: the server decides the initial status
     justificationUrl: Joi.string().max(500).optional().allow('', null)
 });
-
-const strongPassword = Joi.string().min(12).max(128)
-    .pattern(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9])/)
-    .messages({ 'string.pattern.base': 'Password must contain uppercase, lowercase, number and special character' });
 
 const adminCreateUserSchema = Joi.object({
     name: Joi.string().min(2).max(100).required(),
@@ -125,5 +118,7 @@ module.exports = {
     updateProfileSchema,
     vacationRequestSchema,
     adminCreateUserSchema,
-    adminUpdateUserSchema
+    adminUpdateUserSchema,
+    PASSWORD_MIN,
+    PASSWORD_MAX
 };
