@@ -6,7 +6,7 @@ Entre **[EMPRESA CLIENTE]**, con NIF [ ], domicilio en [ ] ("el Responsable"), y
 **[XYON — razón social]**, con NIF [ ], domicilio en [ ] ("el Encargado").
 
 ## 1. Objeto
-El Encargado presta al Responsable el servicio XyonEmpleados (portal del empleado: registro de
+El Encargado presta al Responsable el servicio XyonWork (portal del empleado: registro de
 jornada, ausencias, nóminas, documentos, comunicaciones) en una instancia dedicada, y trata por su
 cuenta los datos personales necesarios para ello.
 

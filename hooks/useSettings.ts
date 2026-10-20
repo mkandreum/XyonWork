@@ -33,7 +33,7 @@ export const useSettings = () => {
                 console.error('❌ Error fetching settings:', error);
                 // Use defaults if fetch fails
                 setSettings({
-                    companyName: 'XyonEmpleados',
+                    companyName: 'XyonWork',
                     logoUrl: '',
                     adminLogoUrl: '',
                     departments: ['IT', 'HR', 'Sales', 'Marketing', 'General']

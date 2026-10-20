@@ -1,7 +1,7 @@
 # 10 — Auditoría inicial de cumplimiento y seguridad
 
 **Fecha:** 2026-10-19 · **Tipo:** revisión documental y de código de alto nivel
-**Alcance:** `XyonEmpleados` (web/backend) y `XyonEmpleadosApp` (Android)
+**Alcance:** `XyonWork` (web/backend) y `XyonWorkApp` (Android)
 **Excluido:** penetración, infraestructura real, DNS/TLS, Coolify, backups desplegados,
 configuración del host, revisión legal formal.
 

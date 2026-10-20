@@ -94,7 +94,7 @@ router.get('/public/logo', async (req, res) => {
             privacyEmail: privacySetting?.value || null,
             logoUrl: logoSetting?.value || '/default-logo.png',
             adminLogoUrl: adminLogoSetting?.value || '/default-logo.png',
-            companyName: companySetting?.value || 'XyonEmpleados'
+            companyName: companySetting?.value || 'XyonWork'
             // Sin departamentos: el registro ya no los pide y no deben ser públicos (SEC-053)
         });
     } catch (error) {
@@ -119,7 +119,7 @@ router.get('/public/instance', async (req, res) => {
         res.setHeader('Cache-Control', 'public, max-age=60');
         res.json({
             product: 'xyonempleados',
-            name: map.companyName || 'XyonEmpleados',
+            name: map.companyName || 'XyonWork',
             logoUrl: map.logoUrl && map.logoUrl !== '/default-logo.png' ? map.logoUrl : null,
             version,
             apiVersion: 1

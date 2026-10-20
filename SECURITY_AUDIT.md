@@ -1,4 +1,4 @@
-# Auditoria de seguridad - XyonEmpleados
+# Auditoria de seguridad - XyonWork
 
 Fecha: 2026-10-09. Alcance: backend (Express/Prisma), Docker, dependencias y revision superficial del frontend.
 Estado: C = corregido, P = parcial, A = accion manual requerida, N = no corregido.

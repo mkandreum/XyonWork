@@ -2,7 +2,7 @@
 # Automatic migration script for Coolify deployment
 # This script applies all pending Prisma migrations to the database
 
-echo "🚀 Starting XyonEmpleados Backend Deployment..."
+echo "🚀 Starting XyonWork Backend Deployment..."
 echo "📦 Installing dependencies..."
 npm install
 

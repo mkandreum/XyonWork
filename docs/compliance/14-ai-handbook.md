@@ -12,8 +12,8 @@ perder contexto. Si hay contradicción, manda el código y los documentos legale
 
 | Repo | Stack | Rol |
 |---|---|---|
-| `XyonEmpleados` | React 19 + TS + Vite, Express + Prisma/PostgreSQL, Docker | Web + backend |
-| `XyonEmpleadosApp` | Kotlin + Compose + Hilt + Retrofit + DataStore | App Android |
+| `XyonWork` | React 19 + TS + Vite, Express + Prisma/PostgreSQL, Docker | Web + backend |
+| `XyonWorkApp` | Kotlin + Compose + Hilt + Retrofit + DataStore | App Android |
 
 - Web y backend se sirven juntos: el backend sirve el build de Vite en `/public`.
 - Android es un cliente separado del mismo API.
@@ -227,11 +227,11 @@ dinámica y onboarding de empresa.
 | Auditoría | `backend/src/services/auditService.js` |
 | Backups | `scripts/backup.sh`, `scripts/restore.sh`, `backend/prisma/runMigrations.js` |
 | Docker | `Dockerfile`, `docker-compose.yaml` |
-| Android red | `XyonEmpleadosApp/app/src/main/java/com/xyon/empleados/data/Network.kt` |
+| Android red | `XyonWorkApp/app/src/main/java/com/xyon/empleados/data/Network.kt` |
 | Android storage | `.../data/Storage.kt` |
 | Android login | `.../ui/AuthScreens.kt` |
 | Android API | `.../data/Api.kt`, `.../data/admin/AdminApi.kt` |
-| Android build | `XyonEmpleadosApp/app/build.gradle.kts` |
+| Android build | `XyonWorkApp/app/build.gradle.kts` |
 
 ## 10. Fases de implementación
 

@@ -172,9 +172,9 @@ nivel 2, OWASP MASVS, CIS Controls v8
 - `backend/src/services/auditService.js`: acciones auditables (aunque almacenamiento mejorable).
 - `backend/src/utils/encryptionUtils.js`: cifrado de SMTP con `ENCRYPTION_KEY`.
 - `Dockerfile` y `docker-compose.yaml`: no-root, `cap_drop`, `no-new-privileges`.
-- `XyonEmpleadosApp/data/Storage.kt`: Keystore.
-- `XyonEmpleadosApp/data/Network.kt`: sin logger, token solo al host propio.
-- `XyonEmpleadosApp/res/xml/network_security_config.xml`: HTTPS only.
+- `XyonWorkApp/data/Storage.kt`: Keystore.
+- `XyonWorkApp/data/Network.kt`: sin logger, token solo al host propio.
+- `XyonWorkApp/res/xml/network_security_config.xml`: HTTPS only.
 
 ## 4. Brechas prioritarias
 

@@ -1,6 +1,6 @@
 # 19 — Auditoría final legal y de seguridad (legislación española)
 
-**Fecha:** 2026-10-20 · **Alcance:** XyonEmpleados (web + API + copias) y XyonEmpleadosApp 7.1
+**Fecha:** 2026-10-20 · **Alcance:** XyonWork (web + API + copias) y XyonWorkApp 7.1
 **Método:** revisión del código y pruebas automáticas contra la base de datos real (PostgreSQL 15
 temporal), navegador y compilación Android. **No sustituye** al dictamen de un abogado/a ni a un
 pentest externo.

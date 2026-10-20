@@ -102,7 +102,7 @@ export const AdminSettings: React.FC = () => {
                                     type="text"
                                     value={settings.companyName || ''}
                                     onChange={(e) => setSetting('companyName', e.target.value)}
-                                    placeholder="XyonEmpleados"
+                                    placeholder="XyonWork"
                                     className="field"
                                 />
                             </div>

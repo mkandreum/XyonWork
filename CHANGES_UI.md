@@ -60,7 +60,7 @@
 
 ## Rediseño "abstracto" alineado con la app nativa (octubre 2026)
 
-La web adopta el mismo lenguaje visual que la app Android (`XyonEmpleadosApp`, `ui/theme/Theme.kt` y `ui/Components.kt`).
+La web adopta el mismo lenguaje visual que la app Android (`XyonWorkApp`, `ui/theme/Theme.kt` y `ui/Components.kt`).
 
 **Tokens** (`tailwind.config.js`)
 - Paleta: azul Xyon `#2563EB` como ancla + lima `#C8F53C`, lila `#C9B6FF`, sol `#FFD84A`, coral `#FF6B4A`, papel `#F4F2EA`, tinta `#0C0C12`.

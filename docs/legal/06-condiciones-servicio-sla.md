@@ -3,7 +3,7 @@
 **BORRADOR — revisión legal obligatoria**
 
 ## Servicio
-Instancia dedicada de XyonEmpleados (web + app Android) en `https://[cliente].xyonwork.com` o en un
+Instancia dedicada de XyonWork (web + app Android) en `https://[cliente].xyonwork.com` o en un
 dominio del cliente, con el plan contratado (`docs/compliance/18-planes.md`).
 
 ## Disponibilidad

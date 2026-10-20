@@ -13,7 +13,7 @@
 | Responsable | [Cliente] |
 | Encargado | [Xyon Platforms] |
 | Actividad | Registro de jornada con geolocalización |
-| Sistema | XyonEmpleados web/Android |
+| Sistema | XyonWork web/Android |
 | Datos | Latitud, longitud, precisión, timestamp, usuario, tipo de fichaje |
 | Interesados | Empleados que fichan |
 | Finalidad | Verificar presencia en centro de trabajo y cumplir registro horario |

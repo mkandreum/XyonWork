@@ -69,7 +69,7 @@ const env = {
 };
 
 const body = [
-    `# XyonEmpleados — ${company} (${domain}) · plan ${plan}`,
+    `# XyonWork — ${company} (${domain}) · plan ${plan}`,
     `# Generado ${new Date().toISOString()}. Pegar en Coolify → Environment Variables.`,
     '# Guardar ENCRYPTION_KEY, JWT_SECRET, POSTGRES_PASSWORD y BACKUP_PASSWORD en el gestor de secretos',
     '# (sin ellos las copias no se pueden restaurar) y BORRAR este fichero después.',
@@ -88,7 +88,7 @@ console.log(`✅ ${company}: ${envFile}
 
 Siguientes pasos (detalle en docs/compliance/17-alta-cliente-coolify.md):
  1. DNS: ${own ? `el cliente crea un CNAME ${domain} → tu servidor (y Coolify emite su certificado)` : `ya cubierto por el comodín *.${ROOT_DOMAIN}`}
- 2. Coolify → New Resource → Docker Compose desde el repo XyonEmpleados (rama main)
+ 2. Coolify → New Resource → Docker Compose desde el repo XyonWork (rama main)
  3. Pega las variables de ${path.relative(process.cwd(), envFile)}; dominio del servicio app: https://${domain} (puerto 3000)
  4. ${plan === 'basico' ? 'Plan básico: copia solo local' : 'Rellena BACKUP_S3_* (bucket del cliente, UE) y BACKUP_HEALTHCHECK_URL'}
  5. Deploy → entra como ${adminEmail} con la contraseña inicial → activa la verificación en dos pasos

@@ -39,7 +39,7 @@ export const UnifiedLayout: React.FC<{ children: React.ReactNode }> = ({ childre
     // Mount only the navigation for this screen size (each one polls notifications)
     const isDesktop = useMediaQuery('(min-width: 1024px)');
 
-    const companyName = settings.companyName || 'XyonEmpleados';
+    const companyName = settings.companyName || 'XyonWork';
     const logoUrl = settings.logoUrl;
 
     const handleLogout = () => {

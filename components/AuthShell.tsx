@@ -21,7 +21,7 @@ interface AuthShellProps {
 export const AuthShell: React.FC<AuthShellProps> = ({ headline, tagline, title, subtitle, children, footer }) => {
     const { settings } = useSettings();
     const [logoError, setLogoError] = useState(false);
-    const companyName = settings.companyName || 'XyonEmpleados';
+    const companyName = settings.companyName || 'XyonWork';
     const logo = (settings.loginLogoUrl || settings.logoUrl) as string | undefined;
 
     return (

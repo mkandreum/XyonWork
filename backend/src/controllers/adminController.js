@@ -928,7 +928,7 @@ exports.exportAll = async (req, res) => {
     await logAudit(req.user.userId, AUDIT_ACTIONS.EXPORT_FULL, 'SYSTEM', 'export', {}, req);
     const stamp = new Date().toISOString().slice(0, 10);
     res.setHeader('Content-Type', 'application/octet-stream');
-    res.setHeader('Content-Disposition', `attachment; filename="xyonempleados-export-${stamp}.xyonbackup"`);
+    res.setHeader('Content-Disposition', `attachment; filename="xyonwork-export-${stamp}.xyonbackup"`);
     res.setHeader('Cache-Control', 'no-store');
     try {
         await writeEncryptedExport(passphrase, res, { exportedBy: req.user.userId });

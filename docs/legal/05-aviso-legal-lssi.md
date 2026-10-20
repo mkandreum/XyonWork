@@ -5,7 +5,7 @@
 - **Titular:** [razón social] · **NIF:** [ ] · **Domicilio:** [ ]
 - **Inscripción registral:** Registro Mercantil de [ ], tomo [ ], folio [ ], hoja [ ]
 - **Contacto:** [email] · [teléfono]
-- **Actividad:** software como servicio de gestión de personal (XyonEmpleados / XyonWork).
+- **Actividad:** software como servicio de gestión de personal (XyonWork / XyonWork).
 
 Propiedad intelectual: el software, la marca y los contenidos son de [titular] salvo indicación.
 Ley aplicable y jurisdicción: legislación española; juzgados de [ ], salvo norma imperativa.

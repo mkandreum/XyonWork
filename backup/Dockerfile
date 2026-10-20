@@ -1,4 +1,4 @@
-# Servicio de copias de seguridad de XyonEmpleados (ver xyon-backup.sh y docs/compliance/06-backup-dr.md)
+# Servicio de copias de seguridad de XyonWork (ver xyon-backup.sh y docs/compliance/06-backup-dr.md)
 FROM alpine:3.20
 
 # postgresql15-client = misma versión mayor que el servidor (postgres:15-alpine)

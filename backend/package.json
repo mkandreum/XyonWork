@@ -1,7 +1,7 @@
 {
-  "name": "xyonempleados-backend",
+  "name": "xyonwork-backend",
   "version": "1.0.0",
-  "description": "Backend API for XyonEmpleados Portal",
+  "description": "Backend API for XyonWork Portal",
   "main": "src/server.js",
   "scripts": {
     "start": "npm run prisma:migrate && node src/server.js",

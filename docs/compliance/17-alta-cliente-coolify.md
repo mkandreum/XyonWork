@@ -30,7 +30,7 @@ node deploy/new-tenant.cjs acme --company "Acme Logística S.L." --plan profesio
 
 ## 2. Crear la instancia en Coolify
 
-1. **New Resource → Docker Compose** desde el repositorio `XyonEmpleados`, rama `main`.
+1. **New Resource → Docker Compose** desde el repositorio `XyonWork`, rama `main`.
 2. **Environment Variables:** pegar el contenido de `acme.env`.
 3. **Domains:** servicio `app` → `https://acme.xyonwork.com` (puerto 3000). Los servicios `db` y
    `backup` no llevan dominio.

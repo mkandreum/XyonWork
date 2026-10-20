@@ -1,9 +1,9 @@
 ---
 name: xyon-web
-description: Work on the XyonEmpleados web portal and Node backend (React 19 + TypeScript + Vite, Express, Prisma/PostgreSQL, web-push). Use for reports/CSV/PDF downloads, API endpoints, auth, fichajes, schedules, notifications and deployments.
+description: Work on the XyonWork web portal and Node backend (React 19 + TypeScript + Vite, Express, Prisma/PostgreSQL, web-push). Use for reports/CSV/PDF downloads, API endpoints, auth, fichajes, schedules, notifications and deployments.
 ---
 
-# XyonEmpleados web + backend
+# XyonWork web + backend
 
 Employee management platform: React SPA in the repository root and an Express +
 Prisma API under `backend/`. Production runs self-hosted with Docker/Coolify.
