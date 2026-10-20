@@ -1,6 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
 const { traceContext } = require('../services/fichajeTrace');
 const prisma = require('../lib/prisma');
+const { notifyDepartmentManagers, notifyAllAdmins } = require('../services/notificationService');
 
 /**
  * POST /api/fichaje-adjustments
@@ -65,6 +66,21 @@ exports.create = async (req, res) => {
                 user: { select: { id: true, name: true, email: true, department: true } }
             }
         });
+
+        // Avisar a quien tiene que revisarlo: responsables del departamento y administradores
+        try {
+            const data = {
+                employeeName: adjustment.user.name,
+                date: fichaje.timestamp.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: process.env.REPORT_TIMEZONE || 'Europe/Madrid' }),
+                reason: reason.trim().slice(0, 140)
+            };
+            await Promise.all([
+                notifyDepartmentManagers(fichaje.user.department, 'FICHAJE_ADJUSTMENT_PENDING', data),
+                notifyAllAdmins('FICHAJE_ADJUSTMENT_PENDING', data)
+            ]);
+        } catch (e) {
+            console.error('Could not notify reviewers of the adjustment:', e.message);
+        }
 
         res.status(201).json(adjustment);
     } catch (error) {

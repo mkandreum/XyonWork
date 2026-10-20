@@ -61,6 +61,12 @@ const NOTIFICATION_TEMPLATES = {
         emailTemplate: null,
         priority: 'normal'
     },
+    'FICHAJE_ADJUSTMENT_PENDING': {
+        title: 'Nueva solicitud de ajuste de fichaje',
+        getMessage: (data) => `${data.employeeName} pide corregir su fichaje del ${data.date}. Motivo: ${data.reason}`,
+        emailTemplate: null,
+        priority: 'high'
+    },
     'GENERIC': {
         title: (data) => data.title || 'Notificación',
         getMessage: (data) => data.message || '',
