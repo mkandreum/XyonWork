@@ -11,6 +11,26 @@ const { buildAssetLinks } = require('./utils/appLinks');
 const { notifyUser } = require('./services/notificationService');
 require('dotenv').config();
 
+// Monitor centralizado (errores + latido). Si faltan MONITOR_URL o MONITOR_KEY el SDK
+// queda inerte y no hace ni una peticion: es seguro tenerlo siempre cargado.
+const monitor = require('./utils/xyon-monitor');
+monitor.init({
+    url: process.env.MONITOR_URL,
+    key: process.env.MONITOR_KEY,
+    name: process.env.APP_NAME || 'XyonWork',
+    release: process.env.APP_VERSION,
+    metrics: async () => {
+        // require perezoso: prisma se carga mas abajo y aqui corre cada 5 minutos
+        const prisma = require('./lib/prisma');
+        const [total, active, pushSubs] = await Promise.all([
+            prisma.user.count({ where: { deletedAt: null } }),
+            prisma.user.count({ where: { deletedAt: null, active: true } }),
+            prisma.pushSubscription.count(),
+        ]);
+        return { users: { total, active }, push: { subscriptions: pushSubs } };
+    },
+});
+
 const app = express();
 app.set('trust proxy', 1); // Trust first proxy (Vite/Nginx)
 const PORT = process.env.PORT || 3000;
@@ -274,6 +294,10 @@ app.get('*', (req, res) => {
 
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });
+
+// Monitor centralizado: reporta los 5xx (y los uncaught del SDK) antes de responder
+// con el error generico. Va antes del handler global para no cambiar su comportamiento.
+app.use(monitor.expressErrorHandler());
 
 // Error handler global: no filtrar detalles internos
 // eslint-disable-next-line no-unused-vars

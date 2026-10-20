@@ -3,6 +3,16 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (14) - Monitor centralizado (errores y latido)
+
+| Área | Cambio |
+|------|--------|
+| SDK | `backend/src/utils/xyon-monitor.js`: cliente del panel XyonWorkMonitor (CommonJS, sin dependencias). Reporta los 5xx del backend, los `uncaughtException`/`unhandledRejection` y manda un latido cada 5 min con usuarios totales/activos y suscripciones push |
+| Enganche | `server.js` inicializa el monitor tras `dotenv` y monta `expressErrorHandler()` justo antes del handler global (que sigue respondiendo igual). Sin `MONITOR_URL`/`MONITOR_KEY` queda inerte: no hace ni una petición |
+| Config | `backend/.env.example`: `MONITOR_URL`, `MONITOR_KEY` y `APP_NAME` (opcional) |
+
+Verificación: `node --check` en ambos ficheros; SDK probado contra un receptor local (el 5xx llega, el 4xx no, `capture()` manual y latido con métricas llegan). `npm test` del backend no ejecutable en este clon porque falta `backend/node_modules` (`@prisma/client`), previo a este cambio.
+
 ## 2026-10-20 (13) — Auditoría de herramientas: turnos de noche, rutas rotas y «Recordar al responsable»
 
 | Área | Cambio |
