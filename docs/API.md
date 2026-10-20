@@ -1,4 +1,4 @@
-# API XyonEmpleados (para clientes web y Android)
+# API XyonWork (para clientes web y Android)
 
 Base: `https://<host>/api`. JSON salvo subidas (multipart). Cabecera de auth: `Authorization: Bearer <JWT>`.
 

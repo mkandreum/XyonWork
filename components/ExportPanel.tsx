@@ -25,7 +25,7 @@ export const ExportPanel: React.FC = () => {
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `xyonempleados-export-${new Date().toISOString().slice(0, 10)}.xyonbackup`;
+            a.download = `xyonwork-export-${new Date().toISOString().slice(0, 10)}.xyonbackup`;
             document.body.appendChild(a);
             a.click();
             a.remove();

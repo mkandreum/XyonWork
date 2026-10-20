@@ -1,4 +1,4 @@
-# AGENTS.md — XyonEmpleados (web + backend)
+# AGENTS.md — XyonWork (web + backend)
 
 ## Priority
 
@@ -10,7 +10,7 @@ Never push without showing the diff and getting approval.
 
 React 19 + TypeScript + Vite SPA (`/pages`, `/components`, `/services`) and an Express +
 Prisma/PostgreSQL API under `/backend`. Self-hosted with Docker/Coolify. Native Android
-client lives in the separate repository `XyonEmpleadosApp`.
+client lives in the separate repository `XyonWorkApp`.
 
 ## Commands
 

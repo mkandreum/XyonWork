@@ -1,7 +1,20 @@
-# Agent changelog — XyonEmpleados (web + backend)
+# Agent changelog — XyonWork (web + backend)
 
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
+
+## 2026-10-20 (4) — Renombrado a XyonWork
+
+El producto pasa de llamarse XyonEmpleados a **XyonWork** (repos `XyonWork` y `XyonWorkApp`; la web de
+venta sigue en `XyonWorkWeb`). Cambia el nombre visible (web, app Android, correos, README, docs,
+`package.json`, `rootProject.name`).
+
+**No se ha cambiado a propósito** (romperían instancias ya desplegadas o la compatibilidad):
+`applicationId`/`namespace` `com.xyon.empleados` (Google Play no permite cambiarlo sin perder las
+actualizaciones), la base de datos `xyonempleados_db`, el contenedor `xyonempleados-db-1`, las rutas
+`/var/backups/xyonempleados`, el tag de copias `xyonempleados`, el correo de administración por
+defecto `admin@xyonempleados.com` y el identificador de protocolo `product: "xyonempleados"` de
+`/api/public/instance` y de los `.xyonbackup`. Los ficheros exportados pasan a llamarse `xyonwork-export-*.xyonbackup`.
 
 ## 2026-10-20 (3) — Planes en el producto
 

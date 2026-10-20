@@ -1,6 +1,6 @@
 # Google Play — Seguridad de los datos (respuestas)
 
-**Basado en el comportamiento real de XyonEmpleadosApp 7.1. Revisar antes de enviar.**
+**Basado en el comportamiento real de XyonWorkApp 7.1. Revisar antes de enviar.**
 
 **¿Recoge o comparte datos?** Recoge; **no comparte** con terceros (los envía solo al servidor de
 la empresa del usuario, que actúa como responsable).

@@ -378,7 +378,7 @@ const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => {
 
 const issuerName = async () => {
     const s = await prisma.globalSettings.findUnique({ where: { key: 'companyName' } });
-    return (s && s.value) || 'XyonEmpleados';
+    return (s && s.value) || 'XyonWork';
 };
 
 /**

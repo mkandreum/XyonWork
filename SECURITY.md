@@ -1,6 +1,6 @@
 # Política de seguridad
 
-Si encuentras una vulnerabilidad en XyonEmpleados, **no abras un issue público**. Escribe a
+Si encuentras una vulnerabilidad en XyonWork, **no abras un issue público**. Escribe a
 [email de seguridad] con los pasos para reproducirla. Respondemos en 72 horas laborables y te
 avisamos cuando esté corregida.
 

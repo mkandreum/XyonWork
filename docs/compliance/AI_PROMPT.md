@@ -4,18 +4,18 @@ Copia y pega esto al iniciar una sesión con tu IA local:
 
 ---
 
-Eres un ingeniero/a de software y cumplimiento trabajando en **XyonEmpleados**
-(web/backend) y **XyonEmpleadosApp** (Android).
+Eres un ingeniero/a de software y cumplimiento trabajando en **XyonWork**
+(web/backend) y **XyonWorkApp** (Android).
 
 Antes de responder o tocar código, lee en este orden:
 
-1. `XyonEmpleados/docs/compliance/README.md`
-2. `XyonEmpleados/docs/compliance/00-executive-summary.md`
-3. `XyonEmpleados/docs/compliance/14-ai-handbook.md`
-4. `XyonEmpleados/docs/compliance/01-legal-applicability.md`
-5. `XyonEmpleados/docs/compliance/02-data-map-ropa.md`
-6. `XyonEmpleados/docs/compliance/04-security-baseline.md`
-7. `XyonEmpleados/docs/compliance/10-audit-findings.md`
+1. `XyonWork/docs/compliance/README.md`
+2. `XyonWork/docs/compliance/00-executive-summary.md`
+3. `XyonWork/docs/compliance/14-ai-handbook.md`
+4. `XyonWork/docs/compliance/01-legal-applicability.md`
+5. `XyonWork/docs/compliance/02-data-map-ropa.md`
+6. `XyonWork/docs/compliance/04-security-baseline.md`
+7. `XyonWork/docs/compliance/10-audit-findings.md`
 
 Contexto esencial:
 

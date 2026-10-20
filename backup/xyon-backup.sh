@@ -1,5 +1,5 @@
 #!/bin/sh
-# XyonEmpleados — copias de seguridad automáticas, cifradas e incrementales.
+# XyonWork — copias de seguridad automáticas, cifradas e incrementales.
 #
 # Qué copia: la base de datos (pg_dump -Fc) y los ficheros de /uploads (nóminas, justificantes,
 # logos…). Usa restic: incremental con deduplicación y cifrado AES-256 en el propio repositorio.

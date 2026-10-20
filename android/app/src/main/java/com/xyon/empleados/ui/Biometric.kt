@@ -18,7 +18,7 @@ fun promptBiometric(a: FragmentActivity, title: String, onOk: () -> Unit, onFail
         override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = onFail(errString.toString())
     })
     prompt.authenticate(
-        BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle("Xyon Empleados")
+        BiometricPrompt.PromptInfo.Builder().setTitle(title).setSubtitle("XyonWork")
             .setAllowedAuthenticators(AUTH).build()
     )
 }

@@ -1,9 +1,9 @@
-# XyonEmpleados — Compliance & Security Pack
+# XyonWork — Compliance & Security Pack
 
 **Estado:** borrador de trabajo · **Versión:** 0.1 · **Fecha:** 2026-10-19
 
 Este paquete reúne el análisis legal, la auditoría técnica inicial y las decisiones de
-producto necesarias para comercializar XyonEmpleados y XyonEmpleadosApp. Está pensado
+producto necesarias para comercializar XyonWork y XyonWorkApp. Está pensado
 para que otra IA o una persona (abogado/a, DPO, consultor/a de seguridad) pueda revisar,
 corregir y continuar el trabajo sin perder contexto.
 
@@ -18,8 +18,8 @@ corregir y continuar el trabajo sin perder contexto.
 
 | Elemento | Descripción |
 |---|---|
-| Producto web/backend | `XyonEmpleados`: React 19 + TypeScript + Vite, Express + Prisma/PostgreSQL |
-| App Android | `XyonEmpleadosApp`: Kotlin, Jetpack Compose, Hilt, Retrofit, DataStore |
+| Producto web/backend | `XyonWork`: React 19 + TypeScript + Vite, Express + Prisma/PostgreSQL |
+| App Android | `XyonWorkApp`: Kotlin, Jetpack Compose, Hilt, Retrofit, DataStore |
 | Despliegue previsto | Coolify + Docker, una instancia por cliente, subdominio `cliente.xyonwork.com` |
 | Datos tratados | Empleados, fichajes, vacaciones, nóminas, justificantes, documentos, geolocalización, notificaciones |
 | Modelo comercial | SaaS B2B por empresa, con opción de dominio propio y export/backup |
@@ -84,8 +84,8 @@ Después lee `AGENTS.md`, `10-audit-findings.md` y el documento del área que va
 
 ### Evidencia
 
-Las referencias son relativas al repositorio `XyonEmpleados` salvo que se indique
-`XyonEmpleadosApp/...`. Formato: `ruta:línea` o `ruta (función)`.
+Las referencias son relativas al repositorio `XyonWork` salvo que se indique
+`XyonWorkApp/...`. Formato: `ruta:línea` o `ruta (función)`.
 
 ### Regla de oro
 

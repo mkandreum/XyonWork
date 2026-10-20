@@ -1,6 +1,6 @@
 <div align="center">
 
-# 👥 XyonEmpleados
+# 👥 XyonWork
 
 **Sistema de gestión de empleados y RRHH**
 
@@ -13,9 +13,9 @@
 
 ---
 
-## ¿Qué es XyonEmpleados?
+## ¿Qué es XyonWork?
 
-XyonEmpleados es una plataforma de gestión de empleados diseñada para empresas y pymes. Centraliza la administración del personal, control de presencia y organización de equipos en una sola herramienta web, lista para desplegar en infraestructura propia.
+XyonWork es una plataforma de gestión de empleados diseñada para empresas y pymes. Centraliza la administración del personal, control de presencia y organización de equipos en una sola herramienta web, lista para desplegar en infraestructura propia.
 
 ## ✨ Funcionalidades
 
@@ -36,8 +36,8 @@ XyonEmpleados es una plataforma de gestión de empleados diseñada para empresas
 ## 🚀 Instalación
 
 ```bash
-git clone https://github.com/mkandreum/XyonEmpleados.git
-cd XyonEmpleados
+git clone https://github.com/mkandreum/XyonWork.git
+cd XyonWork
 cp .env.example .env
 docker-compose up -d
 ```
@@ -87,6 +87,6 @@ pg_restore --clean --if-exists --no-owner -d "$DATABASE_URL" /app/uploads/backup
 
 ## 🏢 Xyon Platforms
 
-XyonEmpleados es un producto desarrollado y mantenido por **Xyon Platforms**, empresa especializada en soluciones digitales para negocios locales y pymes.
+XyonWork es un producto desarrollado y mantenido por **Xyon Platforms**, empresa especializada en soluciones digitales para negocios locales y pymes.
 
 > © Xyon Platforms — Todos los derechos reservados

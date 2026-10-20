@@ -1,7 +1,7 @@
 # 00 — Resumen ejecutivo
 
 **Fecha:** 2026-10-19 · **Base:** revisión documental y de código de alto nivel
-**Alcance:** XyonEmpleados (web/backend) + XyonEmpleadosApp (Android) + despliegue Coolify
+**Alcance:** XyonWork (web/backend) + XyonWorkApp (Android) + despliegue Coolify
 
 ## Veredicto
 

@@ -81,7 +81,7 @@ npm run build
 cd backend && npm install && npm start
 
 # Android
-cd XyonEmpleadosApp
+cd XyonWorkApp
 ./gradlew assembleDebug
 ./gradlew testDebugUnitTest
 ./gradlew lintDebug

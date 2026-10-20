@@ -8,7 +8,7 @@ export default {
     ],
     theme: {
         extend: {
-            // Design tokens mirror the native app (XyonEmpleadosApp ui/theme/Theme.kt):
+            // Design tokens mirror the native app (XyonWorkApp ui/theme/Theme.kt):
             // flat saturated fields, Xyon blue as anchor, heavy tight type, thick outlines.
             fontFamily: {
                 sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],

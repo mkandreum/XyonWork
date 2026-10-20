@@ -94,7 +94,7 @@ const decryptExportFile = (file, passphrase, outFile) => {
         const size = fs.fstatSync(fd).size;
         const head = Buffer.alloc(MAGIC.length + SALT_LEN + IV_LEN);
         fs.readSync(fd, head, 0, head.length, 0);
-        if (!head.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error('No es un export de XyonEmpleados');
+        if (!head.subarray(0, MAGIC.length).equals(MAGIC)) throw new Error('No es un export de XyonWork');
         const salt = head.subarray(MAGIC.length, MAGIC.length + SALT_LEN);
         const iv = head.subarray(MAGIC.length + SALT_LEN);
         const tag = Buffer.alloc(TAG_LEN);
