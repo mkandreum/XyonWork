@@ -12,6 +12,7 @@ const {
     localDateKey
 } = require('../utils/fichajeUtils');
 const { selectClosestShift } = require('../services/shiftAssignmentService');
+const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const { validateFichajeLocation } = require('../utils/gpsUtils');
 const { loadOverrideMap, applyOverrideToShift } = require('../services/scheduleOverrideService');
 
@@ -771,6 +772,11 @@ exports.getAttendanceReport = async (req, res) => {
 
         const reports = [];
         for (const target of targets) reports.push(await buildUserReport(target, period.start, period.end));
+        // Responsabilidad proactiva: quién descarga registros de jornada de otras personas
+        if (scope.type === 'department' || scope.userId !== requestUserId) {
+            await logAudit(requestUserId, AUDIT_ACTIONS.REPORT_GENERATED, 'REPORT', scope.type === 'department' ? scope.department : scope.userId,
+                { from: localDateKey(period.start), to: localDateKey(period.end), format, people: targets.length }, req);
+        }
         const safeLabel = String(fileLabel).replace(/[^A-Za-z0-9_-]+/g, '_');
         const fileBase = `reporte-asistencia-${safeLabel}-${period.fileKey}`;
 

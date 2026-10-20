@@ -24,7 +24,8 @@ app.use(helmet({
             defaultSrc: ["'self'"],
             imgSrc: ["'self'", "data:", "blob:"],
             connectSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'"],
+            // Sin 'unsafe-inline': el arranque está en /boot.js (protección real frente a XSS)
+            scriptSrc: ["'self'"],
             styleSrc: ["'self'", "'unsafe-inline'"],
             fontSrc: ["'self'", "data:"],
             objectSrc: ["'none'"],
@@ -78,6 +79,18 @@ const authLimiter = rateLimit({
     message: { error: 'Too many login attempts. Please try again in 15 minutes' }
 });
 
+// Rate Limiting - por cuenta: frena ataques distribuidos (muchas IP contra un mismo email).
+// Cuenta solo intentos fallidos; 10 cada 15 min por email.
+const loginAccountLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => 'acct:' + String((req.body && req.body.email) || '').trim().toLowerCase().slice(0, 254),
+    message: { error: 'Demasiados intentos fallidos para esta cuenta. Inténtalo en 15 minutos.' }
+});
+
 // Rate Limiting - forgot/reset password (cuenta tambien las peticiones correctas: evita spam de emails)
 const passwordResetLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
@@ -107,6 +120,7 @@ const passwordResetEmailLimiter = rateLimit({
 module.exports.authLimiter = authLimiter;
 module.exports.passwordResetLimiter = passwordResetLimiter;
 module.exports.passwordResetEmailLimiter = passwordResetEmailLimiter;
+module.exports.loginAccountLimiter = loginAccountLimiter;
 
 // Apply rate limiter to all requests
 app.use(limiter);
@@ -198,7 +212,8 @@ app.use(express.static(path.join(__dirname, '../public'), {
     lastModified: true,
     setHeaders: (res, filePath) => {
         // For HTML files, prevent caching to ensure users get the latest version
-        if (filePath.endsWith('.html')) {
+        // HTML y el script de arranque (detecta versiones nuevas): siempre la última versión
+        if (filePath.endsWith('.html') || filePath.endsWith(`${path.sep}boot.js`)) {
             res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
             res.setHeader('Pragma', 'no-cache');
             res.setHeader('Expires', '0');
