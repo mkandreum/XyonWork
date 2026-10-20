@@ -58,6 +58,11 @@ Legal, security, backups and roadmap live in `docs/compliance/` (start with
 ## Current change log
 
 See `docs/AGENT_CHANGELOG.md`. Latest session:
+- Password-reset link no longer breaks on load: `boot.js` is stamped with the build
+  version (no reload loop) and the reset page keeps the token in `history.state`;
+  `boot.js` never auto-reloads `/reset-password`.
+- Android App Links: `/.well-known/assetlinks.json` (env `ANDROID_APP_CERT_SHA256`) and an
+  intent filter in XyonWorkApp for `/reset-password` on `work.xyoncloud.win`.
 - Password-reset/invite emails: links now use the deployment domain (FRONTEND_URL or the
   request host); removed the hard-coded `portalempleado.xyoncloud.win` fallback
   (`backend/src/utils/appUrl.js`).

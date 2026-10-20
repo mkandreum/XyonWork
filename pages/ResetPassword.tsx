@@ -12,11 +12,15 @@ export const ResetPassword = () => {
     const [error, setError] = useState('');
     const [formData, setFormData] = useState({ newPassword: '', confirmPassword: '' });
 
-    // Read the one-time token once, then drop it from the address bar (history, screenshots, Referer)
-    const [token] = useState(() => searchParams.get('token'));
-    const [email] = useState(() => searchParams.get('email'));
+    // Read the one-time token once, then drop it from the address bar (history, screenshots, Referer).
+    // Se guarda en history.state para que una recarga (p.ej. el actualizador de version) no
+    // deje el enlace inservible: el token sigue disponible y la URL queda limpia.
+    const [token] = useState(() => searchParams.get('token') || window.history.state?.resetToken || null);
+    const [email] = useState(() => searchParams.get('email') || window.history.state?.resetEmail || null);
     useEffect(() => {
-        if (window.location.search) window.history.replaceState({}, '', '/reset-password');
+        if (window.location.search) {
+            window.history.replaceState({ resetToken: token, resetEmail: email }, '', '/reset-password');
+        }
     }, []);
     const linkValid = !!token && !!email;
 
@@ -31,6 +35,7 @@ export const ResetPassword = () => {
         setError('');
         try {
             await authService.resetPassword({ token, email, newPassword: formData.newPassword });
+            window.history.replaceState({}, '', '/reset-password');
             setDone(true);
             setTimeout(() => navigate('/login'), 3000);
         } catch (err: any) {

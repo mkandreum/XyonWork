@@ -14,21 +14,30 @@
   }
 
   // 2. Version check - reload if new deploy detected
-  var ASSET_VERSION = '1773138926';
+  // __BUILD_VERSION__ lo sustituye scripts/stamp-boot.js al compilar (postbuild): si se
+  // queda fijo, nunca coincide con /api/version y la pagina se recarga sola sin parar.
+  var ASSET_VERSION = '__BUILD_VERSION__';
+  var versionStamped = ASSET_VERSION !== '__BUILD_' + 'VERSION__';
+  // En /reset-password el token de un solo uso vive en la URL (la app lo quita del
+  // address bar al montar): recargar aqui dejaria el enlace inservible ("Enlace roto").
+  var isResetFlow = window.location.pathname === '/reset-password';
   try {
     var stored = localStorage.getItem('asset_version');
-    if (stored && stored !== ASSET_VERSION && ASSET_VERSION !== '__BUILD_' + 'VERSION__') {
+    if (stored && stored !== ASSET_VERSION && versionStamped) {
       localStorage.setItem('asset_version', ASSET_VERSION);
-      window.location.reload(true);
-      return;
+      if (!isResetFlow) {
+        window.location.reload(true);
+        return;
+      }
     }
-    if (ASSET_VERSION !== '__BUILD_' + 'VERSION__') {
+    if (versionStamped) {
       localStorage.setItem('asset_version', ASSET_VERSION);
     }
   } catch (e) { }
 
   // 3. Poll /api/version every 2 min for new deploys
   function checkServerVersion() {
+    if (!versionStamped) return; // dev o build sin sellar: nunca recargar por version
     fetch('/api/version', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (data) {
@@ -39,7 +48,7 @@
           if (reloadedForVersion === data.version) return;
           sessionStorage.setItem('reloaded_for_version', data.version);
           localStorage.setItem('asset_version', data.version);
-          window.location.reload();
+          if (!isResetFlow) window.location.reload();
         }
       })
       .catch(function () { });
