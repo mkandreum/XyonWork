@@ -113,7 +113,7 @@ exports.createManual = async (req, res) => {
             const existing = await loadDay(tx, target.id, timestamp);
             dayClosed = validateDay([...existing, { tipo, timestamp }]);
             return tx.fichaje.create({
-                data: { userId: target.id, tipo, timestamp, department: target.department }
+                data: { source: 'MANUAL', userId: target.id, tipo, timestamp, department: target.department }
             });
         });
 

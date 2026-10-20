@@ -17,10 +17,11 @@ const { loadOverrideMap, applyOverrideToShift } = require('../services/scheduleO
 
 // Custom error class for validation errors
 class ValidationError extends Error {
-    constructor(message) {
+    constructor(message, code) {
         super(message);
         this.name = 'ValidationError';
         this.statusCode = 400;
+        this.code = code;
     }
 }
 
@@ -44,10 +45,26 @@ exports.createFichaje = async (req, res) => {
             latitude = undefined; longitude = undefined; accuracy = undefined;
         }
 
+        // Fichaje hecho sin conexión en la app: llega después con la hora del dispositivo.
+        // Se acepta dentro de un margen y queda marcado (source APP_OFFLINE) para que sea trazable.
+        let offlineAt = null;
+        if (req.body.offline === true) {
+            offlineAt = new Date(req.body.clientTimestamp);
+            const ageMs = Date.now() - offlineAt.getTime();
+            const maxHours = Math.max(1, parseInt(process.env.OFFLINE_MAX_HOURS || '12', 10) || 12);
+            if (isNaN(offlineAt.getTime()) || ageMs < -2 * 60 * 1000) {
+                return res.status(400).json({ error: 'Hora del fichaje sin conexión no válida', code: 'OFFLINE_INVALID' });
+            }
+            if (ageMs > maxHours * 3600 * 1000) {
+                return res.status(400).json({ error: `El fichaje sin conexión tiene más de ${maxHours} h: pide a tu responsable que lo registre`, code: 'OFFLINE_TOO_OLD' });
+            }
+        }
+        const source = offlineAt ? 'APP_OFFLINE' : (String(req.headers['x-client'] || '').toLowerCase() === 'web' ? 'WEB' : 'APP');
+
         // Use transaction to prevent race conditions
         const result = await prisma.$transaction(async (tx) => {
-            // Capture timestamp at the start for consistency
-            const now = new Date();
+            // Capture timestamp at the start for consistency (offline: the device time)
+            const now = offlineAt || new Date();
 
             // Obtener usuario para department dentro de la transacción
             const user = await tx.user.findUnique({
@@ -113,6 +130,11 @@ exports.createFichaje = async (req, res) => {
                 orderBy: { timestamp: 'asc' }
             });
 
+            // Un fichaje sin conexión no puede quedar antes de otro ya registrado ese día
+            if (offlineAt && todayFichajes.some(f => new Date(f.timestamp) > offlineAt)) {
+                throw new ValidationError('Ya hay fichajes posteriores a este fichaje sin conexión: solicita un ajuste a tu responsable', 'OFFLINE_CONFLICT');
+            }
+
             // Validar secuencia
             const lastFichaje = getLastFichajeOfDay(todayFichajes);
             const expectedTipo = getNextFichajeTipo(lastFichaje);
@@ -129,6 +151,7 @@ exports.createFichaje = async (req, res) => {
                     department: user.department,
                     timestamp: now,
                     workMode,
+                    source,
                     latitude: latitude || null,
                     longitude: longitude || null,
                     accuracy: accuracy || null
@@ -218,7 +241,7 @@ exports.createFichaje = async (req, res) => {
 
         // Handle specific validation errors
         if (error instanceof ValidationError) {
-            return res.status(error.statusCode).json({ error: error.message });
+            return res.status(error.statusCode).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
         }
 
         res.status(500).json({ error: 'Error al crear fichaje. Por favor, inténtalo de nuevo.' });
@@ -580,6 +603,9 @@ async function buildUserReport(user, start, end) {
             const entradas = sortedFichajes.filter(f => f.tipo === 'ENTRADA');
             const salidas = sortedFichajes.filter(f => f.tipo === 'SALIDA');
 
+            if (sortedFichajes.some(f => f.source === 'APP_OFFLINE')) {
+                day.observations = [day.observations, 'Fichaje sin conexión'].filter(Boolean).join(', ');
+            }
             if (entradas.length > 0) {
                 day.firstEntry = reportClock(entradas[0].timestamp);
                 // Modalidad del día: la de las entradas (mixta si hubo de ambas)
