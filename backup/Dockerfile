@@ -7,8 +7,8 @@ RUN apk add --no-cache postgresql15-client restic curl ca-certificates tzdata
 COPY xyon-backup.sh /usr/local/bin/xyon-backup
 RUN chmod 0755 /usr/local/bin/xyon-backup \
     # 1000 = usuario "node" de la app: puede leer los ficheros privados (0600) sin ser root
-    && mkdir -p /backups/restic /backups/cache \
-    && chown -R 1000:1000 /backups
+    && mkdir -p /backups/restic /backups/cache /control \
+    && chown -R 1000:1000 /backups /control
 
 USER 1000:1000
 ENV HOME=/tmp TZ=Europe/Madrid

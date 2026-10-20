@@ -37,9 +37,13 @@ KEEP_MONTHLY="${BACKUP_KEEP_MONTHLY:-12}"
 HOST_TAG="${BACKUP_HOST_TAG:-xyonempleados}"
 WORK="${BACKUP_WORK_DIR:-/tmp/xyon-backup}"
 UPLOADS="${BACKUP_UPLOADS_DIR:-/uploads}"
+# Volumen compartido con la app: la app escribe /request (copia bajo demanda) y lee /status.json
+CONTROL_DIR="${BACKUP_CONTROL_DIR:-/control}"
+STATUS_FILE="$CONTROL_DIR/status.json"
+REQUEST_FILE="$CONTROL_DIR/request"
 
 log() { echo "[backup] $(date '+%Y-%m-%d %H:%M:%S') $*"; }
-fail() { log "❌ $*"; ping_hc /fail; exit 1; }
+fail() { log "❌ $*"; write_status fail "$*"; ping_hc /fail; exit 1; }
 
 ping_hc() {
     [ -n "${BACKUP_HEALTHCHECK_URL:-}" ] || return 0
@@ -107,11 +111,42 @@ backup_to() {
     log "✅ copia $label: $(restic_repo "$repo" "$pass" snapshots --host "$HOST_TAG" --latest 1 --compact | grep -Eo '^[0-9a-f]{8}' | tail -1)"
 }
 
+# Numero de snapshots del repositorio (solo informativo para el panel)
+snapshot_count() {
+    restic_repo "$RESTIC_REPOSITORY" "$RESTIC_PASSWORD" snapshots --host "$HOST_TAG" --tag xyon --compact 2>/dev/null \
+        | grep -cE '^[0-9a-f]{8}' || true
+}
+
+# Deja el estado de la ultima copia donde la app pueda leerlo (volumen /control)
+write_status() {
+    ok="$1"; err="${2:-}"
+    [ -n "$CONTROL_DIR" ] && [ -d "$CONTROL_DIR" ] || return 0
+    repo_bytes=$(du -sb "$RESTIC_REPOSITORY" 2>/dev/null | awk '{print $1}') || repo_bytes=0
+    snaps=$(snapshot_count) || snaps=0
+    msg=$(printf '%s' "$err" | tr -d '\r\n' | sed 's/\\/\\\\/g; s/"/\\"/g')
+    now="$(date +%s)000"
+    printf '{"at":%s,"lastAt":%s,"ok":%s,"kind":"restic","sizeBytes":%s,"count":%s,"totalBytes":%s,"keep":%s,"error":"%s"}' \
+        "$now" "$now" "$([ "$ok" = ok ] && echo true || echo false)" \
+        "${DUMP_BYTES:-0}" "${snaps:-0}" "${repo_bytes:-0}" "$KEEP_DAILY" "$msg" \
+        > "$STATUS_FILE.tmp" 2>/dev/null && mv "$STATUS_FILE.tmp" "$STATUS_FILE" || true
+}
+
+# Espera N segundos salvo que la app pida una copia (crea /control/request)
+wait_or_trigger() {
+    end=$(( $(date +%s) + $1 ))
+    while [ "$(date +%s)" -lt "$end" ]; do
+        [ -f "$REQUEST_FILE" ] && { log "copia solicitada desde el panel"; return 0; }
+        sleep 15
+    done
+    return 1
+}
+
 run_once() {
-    require_password || { ping_hc /fail; return 1; }
+    require_password || { write_status fail "sin BACKUP_PASSWORD"; ping_hc /fail; return 1; }
     ping_hc /start
     log "inicio de copia"
     dump_database || { rm -rf "$WORK"; fail "pg_dump ha fallado: no se ha guardado nada"; }
+    DUMP_BYTES=$(wc -c < "$WORK/db.dump" 2>/dev/null || echo 0)
     backup_to "$RESTIC_REPOSITORY" "$RESTIC_PASSWORD" local || { rm -rf "$WORK"; fail "copia local fallida"; }
     if [ -n "${BACKUP_OFFSITE_REPOSITORY:-}" ]; then
         backup_to "$BACKUP_OFFSITE_REPOSITORY" "${BACKUP_OFFSITE_PASSWORD:-$RESTIC_PASSWORD}" offsite \
@@ -122,6 +157,7 @@ run_once() {
     rm -rf "$WORK"
     ping_hc ""
     log "fin de copia"
+    write_status ok ""
 }
 
 restore() {
@@ -164,11 +200,13 @@ case "$cmd" in
     restore) shift; restore "${1:-latest}" ;;
     loop)
         log "copias cada ${INTERVAL_HOURS} h; la primera en ${START_DELAY} s"
-        sleep "$START_DELAY"
+        wait_or_trigger "$START_DELAY" || true
         while true; do
+            rm -f "$REQUEST_FILE"
             # Un fallo no detiene el bucle: se avisa y se reintenta en el siguiente ciclo
             ( run_once ) || log "la copia ha fallado; se reintentará en ${INTERVAL_HOURS} h"
-            sleep $((INTERVAL_HOURS * 3600))
+            # Espera al siguiente ciclo, pero si el panel pide una copia se hace ya
+            wait_or_trigger $((INTERVAL_HOURS * 3600)) || true
         done
         ;;
     *) echo "Comando desconocido: $cmd (loop|once|snapshots|check|restore [snapshot])"; exit 2 ;;

@@ -19,15 +19,62 @@ monitor.init({
     key: process.env.MONITOR_KEY,
     name: process.env.APP_NAME || 'XyonWork',
     release: process.env.APP_VERSION,
+    // Ordenes que llegan desde el panel en el latido (p.ej. "copia ahora")
+    onActions: async (actions) => {
+        if (!actions.includes('backup')) return;
+        const fs = require('node:fs');
+        const dir = process.env.BACKUP_CONTROL_DIR || '/control';
+        try {
+            fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(`${dir}/request`, String(Date.now()));
+            console.log('[backup] copia solicitada desde el panel');
+        } catch (e) {
+            console.warn('[backup] no se pudo solicitar la copia:', e.message);
+        }
+    },
     metrics: async () => {
         // require perezoso: prisma se carga mas abajo y aqui corre cada 5 minutos
         const prisma = require('./lib/prisma');
-        const [total, active, pushSubs] = await Promise.all([
+        const fs = require('node:fs');
+        const [total, active, pushSubs, mig, dbSize] = await Promise.all([
             prisma.user.count({ where: { deletedAt: null } }),
             prisma.user.count({ where: { deletedAt: null, active: true } }),
             prisma.pushSubscription.count(),
+            // bigint/numeric llegan como BigInt o Decimal: Number() antes de serializar o JSON.stringify revienta
+            prisma.$queryRaw`SELECT COUNT(*)::int AS applied, (EXTRACT(EPOCH FROM MAX(finished_at)) * 1000)::bigint AS last FROM _prisma_migrations WHERE finished_at IS NOT NULL`.catch(() => []),
+            prisma.$queryRaw`SELECT pg_database_size(current_database()) AS bytes`.catch(() => []),
         ]);
-        return { users: { total, active }, push: { subscriptions: pushSubs } };
+        // Estado que deja el contenedor de copias en el volumen compartido
+        let backups = { scheduled: false };
+        try {
+            const st = JSON.parse(fs.readFileSync(`${process.env.BACKUP_CONTROL_DIR || '/control'}/status.json`, 'utf8'));
+            backups = {
+                scheduled: true,
+                kind: st.kind || 'restic',
+                lastAt: Number(st.lastAt) || undefined,
+                lastOk: st.ok === true,
+                lastSizeBytes: Number(st.sizeBytes) || undefined,
+                count: Number(st.count) || undefined,
+                totalBytes: Number(st.totalBytes) || undefined,
+                keep: Number(st.keep) || undefined,
+                lastError: st.error || undefined,
+            };
+        } catch { /* volumen sin montar o sin copias todavia */ }
+        return {
+            users: { total, active },
+            push: { subscriptions: pushSubs },
+            // Plan: el panel manda si lo has rellenado a mano; esto es solo el respaldo que reporta la app
+            plan: {
+                name: process.env.PLAN_NAME || process.env.XYON_PLAN || undefined,
+                seats: Number(process.env.XYON_MAX_USERS) || undefined,
+            },
+            migrations: {
+                applied: Number(mig?.[0]?.applied) || 0,
+                lastAt: Number(mig?.[0]?.last) || undefined,
+            },
+            db: { sizeBytes: Number(dbSize?.[0]?.bytes) || undefined },
+            backups,
+        };
     },
 });
 

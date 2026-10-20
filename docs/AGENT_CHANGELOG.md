@@ -3,6 +3,17 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (15) - Copias bajo demanda y métricas completas para XyonWorkMonitor
+
+| Área | Cambio |
+|------|--------|
+| Métricas | El latido reporta también `plan` (desde `PLAN_NAME`/`XYON_PLAN`), `migrations` (tabla `_prisma_migrations`), `db.sizeBytes` (`pg_database_size`) y `backups` (estado real de restic). `Number()` en los `bigint` para que `JSON.stringify` no reviente |
+| Copia bajo demanda | El panel encola `backup` y el SDK lo entrega en `onActions`; la app escribe `/control/request` y el contenedor de copias lo atiende en ≤15 s en vez de esperar 24 h |
+| Estado de copias | `xyon-backup.sh` escribe `/control/status.json` tras cada intento (ok, fecha, tamaño del dump, nº de snapshots, error) y espera al siguiente ciclo en tramos de 15 s comprobando la petición |
+| Infra | Volumen `control` compartido entre `app` y `backup`; `/control` se crea en la imagen y se chowna a `node` al arrancar. `BACKUP_START_DELAY` configurable por entorno |
+
+Verificación: `node --check`; `bash -n xyon-backup.sh`; compose validado con un parser YAML (3 servicios, volumen `control` en `app` y `backup`). No ejecutado contra Postgres real.
+
 ## 2026-10-20 (14) - Monitor centralizado (errores y latido)
 
 | Área | Cambio |

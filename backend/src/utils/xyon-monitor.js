@@ -12,6 +12,7 @@
  *     release: '6.0',
  *     store: { get: async () => savedKey, set: async (key) => save(key), instanceId: async () => id },
  *     metrics: async () => ({ users: {...}, push: {...}, backups: {...} }),   // optional heartbeat payload
+ *     onActions: async (actions) => { /* e.g. actions.includes('backup') */ },
  *   });
  *   app.use(monitor.expressErrorHandler());   // AFTER your routes
  *
@@ -106,7 +107,11 @@ async function sendHeartbeat() {
     try {
         if (!(await ensureKey()) || !state.opts.metrics) return;
         const m = (await state.opts.metrics()) || {};
-        await post('/v1/heartbeat', { release: state.opts.release, environment: process.env.NODE_ENV, uptimeSec: Math.round(process.uptime()), intervalSec: Math.round((state.opts.heartbeatMs || 300000) / 1000), ...m }, { 'x-xyon-key': state.key });
+        const r = await post('/v1/heartbeat', { release: state.opts.release, environment: process.env.NODE_ENV, uptimeSec: Math.round(process.uptime()), intervalSec: Math.round((state.opts.heartbeatMs || 300000) / 1000), ...m }, { 'x-xyon-key': state.key });
+        // Orders queued from the panel (e.g. ['backup']); the app decides what to do with them
+        if (r?.data?.actions?.length && typeof state.opts.onActions === 'function') {
+            try { await state.opts.onActions(r.data.actions); } catch { /* never throw into the app */ }
+        }
     } catch { /* ignore */ }
 }
 

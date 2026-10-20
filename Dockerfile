@@ -38,8 +38,11 @@ COPY --from=frontend-builder /app/backend/version.json ./version.json
 # Create uploads directory structure (public for logos/avatars/news, private for payrolls/justifications)
 RUN mkdir -p uploads/public/logos uploads/public/avatars uploads/public/news uploads/private/payrolls uploads/private/justifications uploads/backups
 
+# Shared control volume with the backup container (trigger file + last backup status)
+RUN mkdir -p /control
+
 # Runtime user is non-root (node). The compose command chowns the volume then drops privileges via su-exec.
-RUN chown -R node:node /app
+RUN chown -R node:node /app /control
 
 # Spanish local time for schedules and day grouping (overridable with TZ, e.g. Atlantic/Canary)
 ENV TZ=Europe/Madrid
