@@ -69,7 +69,9 @@ exports.createFichaje = async (req, res) => {
             // Un fichaje a la vez por empleado: si la petición se duplica (doble toque,
             // web + app) la segunda espera y ve la secuencia ya actualizada. Misma clave
             // que el trigger de cadena (007_fichaje_traceability.sql).
-            await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'fichaje:' + userId}::text))`;
+            // $executeRaw y no $queryRaw: la funcion devuelve `void` y Prisma no puede leer esa
+            // columna ("Failed to deserialize column of type 'void'"), lo que daba un 500 al fichar.
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'fichaje:' + userId}::text))`;
 
             // Capture timestamp at the start for consistency (offline: the device time)
             const now = offlineAt || new Date();

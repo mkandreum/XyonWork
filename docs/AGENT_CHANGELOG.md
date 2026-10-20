@@ -3,6 +3,10 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (11) — Hotfix: 500 al fichar (bloqueo por usuario)
+
+`createFichaje` tomaba el bloqueo por usuario con `$queryRaw` sobre `pg_advisory_xact_lock`, que devuelve `void`: Prisma lanza «Failed to deserialize column of type 'void'» y **todos** los fichajes (web y app) respondían 500. Ahora usa `$executeRaw`. El bloqueo se introdujo en el commit `6ebefce` (entrada 8).
+
 ## 2026-10-20 (10) — Caché del móvil: el enlace de reset ya no la borra en cada carga
 
 | Área | Cambio |
