@@ -107,7 +107,7 @@ const sendPasswordResetEmail = async (email, resetLink, opts = {}) => {
     if (!transporter) return false;
 
     try {
-        const branding = await getBranding();
+        const branding = await getBranding({ baseUrl: opts.baseUrl });
         const company = branding.companyName;
         const from = await getFrom(company);
         const html = renderEmail({

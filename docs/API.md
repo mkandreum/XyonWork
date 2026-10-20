@@ -11,6 +11,7 @@ Base: `https://<host>/api`. JSON salvo subidas (multipart). Cabecera de auth: `A
 - Politica de contrasena (register/change/reset/alta admin): >= 12 caracteres, mayuscula, minuscula, numero y simbolo.
 - Rate limit: login/register 5 intentos fallidos/15 min por IP; forgot/reset 10/hora por IP; forgot-password ademas 3/15 min por email objetivo (y el servidor no reenvia si el enlace actual tiene menos de 10 min); global 1000/15 min. IP = la real del cliente (`cf-connecting-ip`/`X-Forwarded-For`), no el IP del borde de Cloudflare. Respuesta 429 `{error}`.
 - CORS: las peticiones sin cabecera `Origin` (apps nativas) se aceptan; los navegadores deben coincidir con `FRONTEND_URL` (lista separada por comas).
+- Enlaces de los correos (reset de contrasena, altas): usan el dominio de `FRONTEND_URL` desde el que se hace la peticion (o el primero de la lista) y, si no esta definida, el dominio real de la peticion (`X-Forwarded-Host`/`Host` + `X-Forwarded-Proto`). No hay dominio cableado.
 
 ## Roles
 `EMPLOYEE`, `MANAGER` (limitado a su departamento), `ADMIN`.

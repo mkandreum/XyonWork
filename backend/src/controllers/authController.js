@@ -8,6 +8,7 @@ const { PASSWORD_MIN, PASSWORD_MAX } = require('../middleware/validation');
 const { sendSession, signMfaChallenge, verifyMfaChallenge, publicUser, clearSessionCookie, mfaRequiredForAdmin } = require('../services/session');
 const totp = require('../services/totp');
 const { encrypt, decrypt } = require('../utils/encryptionUtils');
+const { buildAppLink, getAppBaseUrl } = require('../utils/appUrl');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -300,12 +301,11 @@ exports.forgotPassword = async (req, res) => {
         });
 
         const { sendPasswordResetEmail } = require('../services/emailService');
-        // Use environment variable or default to localhost
-        const frontendUrl = process.env.FRONTEND_URL || 'https://portalempleado.xyoncloud.win';
-        const resetLink = `${frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(email)}`;
+        // Dominio real de la app: FRONTEND_URL o, si no esta definido, el de la peticion
+        const resetLink = buildAppLink(req, '/reset-password', { token: resetToken, email });
 
         try {
-            await sendPasswordResetEmail(user.email, resetLink);
+            await sendPasswordResetEmail(user.email, resetLink, { baseUrl: getAppBaseUrl(req) });
         } catch (mailErr) {
             console.error('Password reset email failed:', mailErr.message);
         }
