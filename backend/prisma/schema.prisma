@@ -382,6 +382,8 @@ model FichajeAdjustment {
   originalTimestamp   DateTime
   requestedTimestamp  DateTime
   reason              String                    @db.Text
+  // EDIT = corregir la hora de un fichaje | ADD_EXIT = añadir la salida olvidada de una entrada abierta
+  kind                String                    @default("EDIT")
 
   status              FichajeAdjustmentStatus   @default(PENDING)
   rejectionReason     String?

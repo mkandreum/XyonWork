@@ -1,11 +1,12 @@
 import { BlobIcon } from '../../components/Shapes';
 import { Building2 } from 'lucide-react';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle, ShieldCheck } from 'lucide-react';
+import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle, ShieldCheck, PlusCircle } from 'lucide-react';
 import { fichajeService, adminService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
+import { ManualFichajeDialog } from '../../components/ManualFichajeDialog';
 
 export const AdminFichajes: React.FC = () => {
     const { user } = useAuth() as any;
@@ -123,6 +124,14 @@ export const AdminFichajes: React.FC = () => {
 
 
 
+    const [manualOpen, setManualOpen] = useState(false);
+    const loadManualUsers = useCallback(async () => {
+        const all = await adminService.getUsers();
+        return (all as any[])
+            .filter(u => u.active !== false && (!selectedDepartment || u.department === selectedDepartment))
+            .map(u => ({ id: u.id, name: u.department ? `${u.name} · ${u.department}` : u.name }));
+    }, [selectedDepartment]);
+
     const loadReportUsers = useCallback(async (department: string) => {
         const all = await adminService.getUsers();
         return (all as any[]).filter(u => u.department === department).map(u => ({ id: u.id, name: u.name }));
@@ -145,6 +154,14 @@ export const AdminFichajes: React.FC = () => {
                 >
                     {checkingIntegrity ? <Clock className="animate-spin" size={18} /> : <ShieldCheck size={18} />}
                     <span>Verificar integridad</span>
+                </button>
+                <button
+                    onClick={() => setManualOpen(true)}
+                    className="btn-secondary"
+                    title="Añadir una entrada o salida olvidada de cualquier persona"
+                >
+                    <PlusCircle size={18} />
+                    <span>Añadir fichaje</span>
                 </button>
                 <button
                     onClick={() => setReportOpen(true)}
@@ -389,6 +406,7 @@ export const AdminFichajes: React.FC = () => {
                     </div >
                 </>
             )}
+            <ManualFichajeDialog isOpen={manualOpen} onClose={() => setManualOpen(false)} loadUsers={loadManualUsers} onSaved={() => { if (selectedDepartment) loadFichajes(); }} />
             <AttendanceReportDialog
                 isOpen={reportOpen}
                 onClose={() => setReportOpen(false)}

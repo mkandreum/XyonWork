@@ -237,3 +237,5 @@ exports.history = async (req, res) => {
     }
 };
 
+// Reutilizado al aprobar una salida olvidada (fichajeAdjustmentController)
+exports.helpers = { HttpError, validateDay, loadDay };

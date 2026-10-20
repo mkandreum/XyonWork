@@ -566,6 +566,11 @@ export const fichajeService = {
         const response = await api.post<{ fichaje: Fichaje; status: FichajeStatus; turno?: TurnoInfo | null; assignedShift?: any; warning?: string | null; gpsValidation?: any }>('/fichajes', { tipo, workMode });
         return response.data;
     },
+    /** Manager / admin: add an ENTRADA or SALIDA for someone (reason required, audited). */
+    createManual: async (data: { userId: string; tipo: 'ENTRADA' | 'SALIDA'; timestamp: string; reason: string }) => {
+        const response = await api.post('/fichajes/manual', data);
+        return response.data;
+    },
     getCurrent: async () => {
         const response = await api.get<FichajeStatus>('/fichajes/current');
         return response.data;
@@ -659,7 +664,7 @@ export const lateNotificationService = {
 };
 
 export const fichajeAdjustmentService = {
-    create: async (data: { fichajeId: string; requestedTimestamp: string; reason: string }) => {
+    create: async (data: { fichajeId: string; requestedTimestamp: string; reason: string; kind?: 'EDIT' | 'ADD_EXIT' }) => {
         const response = await api.post<FichajeAdjustment>('/fichaje-adjustments', data);
         return response.data;
     },

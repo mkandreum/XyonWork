@@ -3,6 +3,17 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (5) — Ajustes de fichaje y salida olvidada
+
+| Área | Cambio |
+|------|--------|
+| Revisión | `/admin/adjustments` y `/manager/adjustments` (antes una página vacía): quién lo pidió, hora original, hora pedida, motivo. Aviso a responsables del departamento y administradores al crear la solicitud; el empleado recibe aviso al aprobarse o rechazarse |
+| Salida olvidada | `FichajeAdjustment.kind` (`EDIT` \| `ADD_EXIT`, migración `010_adjustment_kind.sql`). El empleado pulsa «Solicitar salida» en el aviso de la web; al aprobar se crea la SALIDA con origen `MANUAL`, dentro de la cadena de hashes y con entrada de auditoría. Solo mismo día, posterior a la entrada y no futura; si cruza la medianoche, lo registra administración |
+| Fichaje manual | Botón «Añadir fichaje» en Fichajes de admin (cualquier persona) y de responsable (su departamento, sin él mismo) sobre `POST /fichajes/manual`: motivo obligatorio, auditado, avisa al empleado |
+| Seguridad | Nadie aprueba sus propias solicitudes de ajuste (un responsable lo pide a un administrador) |
+
+Verificación: tsc; backend 13 unitarias; E2E 21 comprobaciones (solicitud, validaciones, duplicado, avisos, permisos por departamento, aprobación, rechazo, autoaprobación, fichaje manual). Sin prueba en navegador de los diálogos nuevos.
+
 ## 2026-10-20 (4) — Renombrado a XyonWork
 
 El producto pasa de llamarse XyonEmpleados a **XyonWork** (repos `XyonWork` y `XyonWorkApp`; la web de

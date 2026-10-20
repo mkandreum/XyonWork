@@ -63,7 +63,9 @@ const NOTIFICATION_TEMPLATES = {
     },
     'FICHAJE_ADJUSTMENT_PENDING': {
         title: 'Nueva solicitud de ajuste de fichaje',
-        getMessage: (data) => `${data.employeeName} pide corregir su fichaje del ${data.date}. Motivo: ${data.reason}`,
+        getMessage: (data) => data.kind === 'ADD_EXIT'
+            ? `${data.employeeName} olvidó fichar la salida del ${data.date} y pide añadirla. Motivo: ${data.reason}`
+            : `${data.employeeName} pide corregir su fichaje del ${data.date}. Motivo: ${data.reason}`,
         emailTemplate: null,
         priority: 'high'
     },
