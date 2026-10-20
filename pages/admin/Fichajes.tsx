@@ -1,7 +1,7 @@
 import { BlobIcon } from '../../components/Shapes';
 import { Building2 } from 'lucide-react';
 import React, { useState, useEffect, useCallback } from 'react';
-import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle } from 'lucide-react';
+import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle, ShieldCheck } from 'lucide-react';
 import { fichajeService, adminService } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
@@ -15,6 +15,24 @@ export const AdminFichajes: React.FC = () => {
 
     const [loading, setLoading] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
+    const [checkingIntegrity, setCheckingIntegrity] = useState(false);
+
+    const checkIntegrity = async () => {
+        setCheckingIntegrity(true);
+        try {
+            const r = await adminService.fichajeIntegrity();
+            if (r.ok) {
+                toast.success(`Registro íntegro: ${r.records} fichajes de ${r.users} personas${r.tracedDeletions ? ` (${r.tracedDeletions} borrados con motivo registrado)` : ''}`, { duration: 6000 });
+            } else {
+                toast.error(`Atención: ${r.problems.length} problema(s) de integridad. ${r.problems[0]?.problem || ''}`, { duration: 10000 });
+                console.warn('Integrity problems', r.problems);
+            }
+        } catch (e: any) {
+            toast.error(e?.response?.data?.error || 'No se pudo comprobar la integridad');
+        } finally {
+            setCheckingIntegrity(false);
+        }
+    };
     const [departments, setDepartments] = useState<string[]>([]);
 
     useEffect(() => {
@@ -118,6 +136,16 @@ export const AdminFichajes: React.FC = () => {
                     <h1 className="page-title">Gestión de Fichajes</h1>
                     <p className="text-slate-500 dark:text-slate-400">Administra horarios y visualiza fichajes por departamento</p>
                 </div>
+                <div className="flex flex-wrap gap-2">
+                <button
+                    onClick={checkIntegrity}
+                    disabled={checkingIntegrity}
+                    className="btn-secondary"
+                    title="Comprueba que ningún fichaje se ha borrado o alterado fuera de la aplicación"
+                >
+                    {checkingIntegrity ? <Clock className="animate-spin" size={18} /> : <ShieldCheck size={18} />}
+                    <span>Verificar integridad</span>
+                </button>
                 <button
                     onClick={() => setReportOpen(true)}
                     disabled={!departments.length}
@@ -127,6 +155,7 @@ export const AdminFichajes: React.FC = () => {
                     <Download size={18} />
                     <span>Informes</span>
                 </button>
+                </div>
             </div>
 
             {/* Filters */}

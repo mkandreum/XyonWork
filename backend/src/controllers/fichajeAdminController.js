@@ -1,5 +1,6 @@
 const prisma = require('../lib/prisma');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+const { traceContext, verifyIntegrity } = require('../services/fichajeTrace');
 const { createNotification } = require('./notificationController');
 const { getLocalMidnight } = require('../utils/fichajeUtils');
 
@@ -150,6 +151,7 @@ exports.updateManual = async (req, res) => {
                 const originDay = await loadDay(tx, current.userId, current.timestamp, id);
                 validateDay(originDay);
             }
+            await traceContext(tx, req.user.userId, reason);
             return tx.fichaje.update({ where: { id }, data: { tipo, timestamp } });
         });
 
@@ -179,6 +181,7 @@ exports.deleteManual = async (req, res) => {
             const rest = await loadDay(tx, current.userId, current.timestamp, id);
             validateDay(rest);
             await tx.lateArrivalNotification.deleteMany({ where: { fichajeId: id } });
+            await traceContext(tx, req.user.userId, reason);
             await tx.fichaje.delete({ where: { id } }); // los ajustes asociados se eliminan en cascada
         });
 
@@ -191,3 +194,46 @@ exports.deleteManual = async (req, res) => {
         handleError(res, error, 'Error deleting manual fichaje:');
     }
 };
+
+/**
+ * GET /api/admin/fichajes/integrity?userId= — comprueba la cadena de hashes del registro de jornada.
+ */
+exports.integrity = async (req, res) => {
+    try {
+        const result = await verifyIntegrity({ userId: req.query.userId ? String(req.query.userId) : undefined });
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(result);
+    } catch (error) {
+        console.error('Integrity check error:', error);
+        res.status(500).json({ error: 'No se pudo comprobar la integridad' });
+    }
+};
+
+/**
+ * GET /api/fichajes/:id/history — cambios de un fichaje (empleado: los suyos; responsable: su
+ * departamento; admin: todos). Acceso del trabajador y representantes a correcciones trazables.
+ */
+exports.history = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const rows = await prisma.fichajeHistory.findMany({ where: { fichajeId: id }, orderBy: { changedAt: 'asc' } });
+        const owner = rows[0]?.userId || (await prisma.fichaje.findUnique({ where: { id }, select: { userId: true } }))?.userId;
+        if (!owner) return res.status(404).json({ error: 'Fichaje no encontrado' });
+        if (req.user.role === 'EMPLOYEE' && owner !== req.user.userId) return res.status(403).json({ error: 'No autorizado' });
+        if (req.user.role === 'MANAGER' && owner !== req.user.userId) {
+            const u = await prisma.user.findUnique({ where: { id: owner }, select: { department: true } });
+            if (!u || u.department !== req.user.department) return res.status(403).json({ error: 'No autorizado' });
+        }
+        res.json(rows.map(r => ({
+            operation: r.operation,
+            changedAt: r.changedAt,
+            reason: r.reason,
+            before: { tipo: r.oldData.tipo, timestamp: r.oldData.timestamp },
+            after: r.newData ? { tipo: r.newData.tipo, timestamp: r.newData.timestamp } : null,
+        })));
+    } catch (error) {
+        console.error('Fichaje history error:', error);
+        res.status(500).json({ error: 'No se pudo obtener el historial' });
+    }
+};
+

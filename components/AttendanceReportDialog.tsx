@@ -16,7 +16,9 @@ interface Props {
     departments: string[];
     initialDepartment?: string;
     /** Users of a department, for the per-employee report. */
-    loadUsers: (department: string) => Promise<ReportUser[]>;
+    loadUsers?: (department: string) => Promise<ReportUser[]>;
+    /** Employee view: always the signed-in user's own record (right of access, RD-ley 8/2019). */
+    selfOnly?: boolean;
 }
 
 type Preset = 'this-week' | 'last-week' | 'this-month' | 'last-month' | 'custom';
@@ -45,7 +47,7 @@ const presetRange = (preset: Exclude<Preset, 'custom'>, today = new Date()) => {
 
 const MAX_DAYS = 366;
 
-export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, departments, initialDepartment, loadUsers }) => {
+export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, departments, initialDepartment, loadUsers, selfOnly = false }) => {
     const { settings } = useSettings();
     const [scope, setScope] = useState<'department' | 'user'>('department');
     const [department, setDepartment] = useState(initialDepartment || departments[0] || '');
@@ -66,7 +68,7 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
     }, [departments, department]);
 
     useEffect(() => {
-        if (!isOpen || scope !== 'user' || !department) return;
+        if (!isOpen || selfOnly || !loadUsers || scope !== 'user' || !department) return;
         let cancelled = false;
         loadUsers(department)
             .then(list => {
@@ -88,13 +90,14 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
         return null;
     }, [range.from, range.to]);
 
-    const canSubmit = !busy && !rangeError && !!department && (scope === 'department' || !!userId);
+    const canSubmit = !busy && !rangeError && (selfOnly || (!!department && (scope === 'department' || !!userId)));
 
     const submit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!canSubmit) return;
         setBusy(true);
-        const params = { from: range.from, to: range.to, ...(scope === 'department' ? { department } : { userId }) };
+        // selfOnly: the server always returns the caller's own record
+        const params = { from: range.from, to: range.to, ...(selfOnly ? {} : scope === 'department' ? { department } : { userId }) };
         try {
             if (format === 'pdf') {
                 const data = await fichajeService.getAttendanceReportData(params);
@@ -103,7 +106,7 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
                 const blob = await fichajeService.getAttendanceReportCsv(params);
                 const url = URL.createObjectURL(blob);
                 const link = document.createElement('a');
-                const label = scope === 'department' ? department : (users.find(u => u.id === userId)?.name || 'empleado');
+                const label = selfOnly ? 'mi-registro' : scope === 'department' ? department : (users.find(u => u.id === userId)?.name || 'empleado');
                 link.href = url;
                 link.download = `reporte-asistencia-${label.replace(/[^A-Za-z0-9_-]+/g, '_')}-${range.from}_${range.to}.csv`;
                 document.body.appendChild(link);
@@ -140,7 +143,7 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
             <form role="dialog" aria-modal="true" aria-labelledby="attendance-report-title" onSubmit={submit}
                 className="modal-panel max-w-lg animate-scale-in">
                 <div className="flex items-center justify-between p-5 border-b border-slate-200 dark:border-slate-800">
-                    <h3 id="attendance-report-title" className="text-lg font-black text-ink dark:text-white">Informe de asistencia</h3>
+                    <h3 id="attendance-report-title" className="text-lg font-black text-ink dark:text-white">{selfOnly ? 'Mi registro de jornada' : 'Informe de asistencia'}</h3>
                     <button type="button" onClick={onClose} disabled={busy} aria-label="Cerrar"
                         className="p-2 rounded-control text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800 disabled:opacity-50">
                         <X size={20} />
@@ -148,6 +151,11 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
                 </div>
 
                 <div className="p-5 space-y-5">
+                    {selfOnly ? (
+                        <p className="text-sm text-slate-600 dark:text-slate-300">
+                            Tu registro de jornada: entradas, salidas, horas, modalidad e incidencias del periodo que elijas.
+                        </p>
+                    ) : (<>
                     <fieldset>
                         <legend className="label">Para quién</legend>
                         <div className="flex gap-1 p-1 rounded-full border-thick border-ink dark:border-slate-700">
@@ -178,6 +186,8 @@ export const AttendanceReportDialog: React.FC<Props> = ({ isOpen, onClose, depar
                             </div>
                         )}
                     </div>
+
+                    </>)}
 
                     <fieldset>
                         <legend className="label">Periodo</legend>

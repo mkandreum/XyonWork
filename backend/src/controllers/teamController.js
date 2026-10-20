@@ -1,8 +1,9 @@
 const prisma = require('../lib/prisma');
-const { groupFichajesByDay } = require('../utils/fichajeUtils');
+const { groupFichajesByDay, localDateKey } = require('../utils/fichajeUtils');
 const { isValidDateStr } = require('../services/scheduleOverrideService');
 
-const dayKey = (d) => new Date(d).toISOString().slice(0, 10);
+// Fecha local (TZ del proceso) de un fichaje
+const dayKey = (d) => localDateKey(d);
 
 function addDays(dateStr, n) {
     const d = new Date(dateStr + 'T12:00:00Z');

@@ -107,11 +107,20 @@ function isEarlyDeparture(fichaje, schedule, dayScheduleOverride) {
  * Agrupa fichajes por día.
  * Now resolves per-day schedules so each day is evaluated against its own schedule.
  */
+/**
+ * Fecha YYYY-MM-DD en la hora local del proceso (TZ, por defecto Europe/Madrid en docker-compose).
+ * Antes se usaba toISOString() (UTC): un fichaje entre las 00:00 y las 02:00 en España caía en el día anterior.
+ */
+function localDateKey(date) {
+    const d = new Date(date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function groupFichajesByDay(fichajes, schedule, overrideMap) {
     const groups = new Map();
 
     fichajes.forEach(fichaje => {
-        const date = new Date(fichaje.timestamp).toISOString().split('T')[0];
+        const date = localDateKey(fichaje.timestamp);
         if (!groups.has(date)) {
             groups.set(date, []);
         }
@@ -381,6 +390,7 @@ function getTodayRange(referenceDate = new Date()) {
 }
 
 module.exports = {
+    localDateKey,
     calculateWorkedHours,
     isLateArrival,
     isEarlyDeparture,

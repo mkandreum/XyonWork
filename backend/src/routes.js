@@ -258,6 +258,8 @@ router.post('/fichajes', fichajeController.createFichaje);
 router.get('/fichajes/current', fichajeController.getCurrentFichaje);
 router.get('/fichajes/history', fichajeController.getHistory);
 router.get('/fichajes/report', fichajeController.getAttendanceReport);
+router.get('/fichajes/:id/history', fichajeAdminController.history);
+router.get('/admin/fichajes/integrity', isAdmin, fichajeAdminController.integrity);
 router.post('/fichajes/manual', isManagerOrAdmin, fichajeAdminController.createManual);
 router.put('/fichajes/manual/:id', isManagerOrAdmin, fichajeAdminController.updateManual);
 router.delete('/fichajes/manual/:id', isManagerOrAdmin, fichajeAdminController.deleteManual);

@@ -232,6 +232,10 @@ model Fichaje {
   longitude   Float?
   accuracy    Float?
 
+  // Cadena de integridad por empleado (trigger en migrations/007_fichaje_traceability.sql)
+  prevHash    String?
+  hash        String?
+
   lateNotifications LateArrivalNotification[]
   adjustments       FichajeAdjustment[]
 
@@ -405,3 +409,20 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
 }
+
+// Historial append-only de cambios y borrados de fichajes (lo escribe un trigger, nunca la app)
+model FichajeHistory {
+  id        String   @id
+  fichajeId String
+  userId    String
+  operation String   // UPDATE | DELETE
+  oldData   Json
+  newData   Json?
+  actorId   String?
+  reason    String?
+  changedAt DateTime @default(now())
+
+  @@index([fichajeId])
+  @@index([userId, changedAt])
+}
+

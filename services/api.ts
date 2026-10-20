@@ -444,6 +444,9 @@ export const adminService = {
     revokeSessions: async (id: string) => (await api.post(`/admin/users/${id}/revoke-sessions`)).data,
     assignUser: async (id: string, data: { department: string; position: string; role: 'EMPLOYEE' | 'MANAGER' }) =>
         (await api.post(`/admin/users/${id}/assign`, data)).data,
+    /** Time-tracking hash chain check (deletions/alterations outside the app). */
+    fichajeIntegrity: async () =>
+        (await api.get<{ users: number; records: number; ok: boolean; tracedDeletions: number; problems: { userId: string; fichajeId: string; problem: string }[] }>('/admin/fichajes/integrity')).data,
     resetMfa: async (id: string) => (await api.post(`/admin/users/${id}/mfa/reset`)).data,
     importUsers: async (users: any[]) => {
         const response = await api.post('/admin/users/bulk', users);
