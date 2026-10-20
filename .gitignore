@@ -32,3 +32,6 @@ backend/.env.*
 !backend/.env.example
 backend/uploads/**
 !backend/uploads/**/.gitkeep
+
+# Secretos de clientes generados por deploy/new-tenant.js
+deploy/tenants/
