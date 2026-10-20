@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: Web (tipos, build, dependencias)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build
+      # Solo lo que llega a producción: las herramientas de build no se despliegan
+      - run: npm audit --omit=dev --audit-level=high
+
+  backend:
+    name: Backend (sintaxis, esquema, pruebas)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      TZ: Europe/Madrid
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma validate
+      - name: Sintaxis de todos los ficheros
+        run: find src scripts prisma -name '*.js' -print0 | xargs -0 -n1 node --check
+      - run: npm test
+      - run: npm audit --omit=dev --audit-level=high
+
+  shell:
+    name: Scripts de despliegue y copias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sintaxis sh de backup y docker-compose
+        run: |
+          sh -n backup/xyon-backup.sh
+          python3 -c "import yaml,sys; yaml.safe_load(open('docker-compose.yaml'))"
+
+  security:
+    name: Escaneo de vulnerabilidades (Trivy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          skip-dirs: node_modules,backend/node_modules
+          exit-code: '1'

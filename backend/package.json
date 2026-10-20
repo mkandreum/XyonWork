@@ -11,7 +11,8 @@
     "prisma:migrate": "node prisma/runMigrations.js",
     "seed": "node prisma/seed.js",
     "build": "npm run prisma:generate && npm run prisma:migrate && echo 'Build complete'",
-    "postinstall": "node -e \"const fs=require('fs');const {execSync}=require('child_process');if(fs.existsSync('prisma/schema.prisma')) execSync('npm run prisma:generate',{stdio:'inherit'});\""
+    "postinstall": "node -e \"const fs=require('fs');const {execSync}=require('child_process');if(fs.existsSync('prisma/schema.prisma')) execSync('npm run prisma:generate',{stdio:'inherit'});\"",
+    "test": "node --test"
   },
   "dependencies": {
     "@prisma/client": "6.4.0",
