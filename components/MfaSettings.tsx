@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import toast from 'react-hot-toast';
 import { ShieldCheck, ShieldAlert, Copy, Download, Loader2 } from 'lucide-react';
@@ -21,6 +21,7 @@ export const MfaSettings: React.FC<{ onEnabled?: () => void }> = ({ onEnabled })
     const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const enabledUser = useRef<any>(null);
 
     const load = () => authService.mfaStatus().then(setStatus).catch(() => setStatus(null));
     useEffect(() => { load(); }, []);
@@ -48,7 +49,9 @@ export const MfaSettings: React.FC<{ onEnabled?: () => void }> = ({ onEnabled })
             setRecoveryCodes(data.recoveryCodes);
             setSetup(null);
             setCode('');
-            updateUser({ ...(user as any), ...data.user, mfaEnabled: true, mfaSetupRequired: false });
+            // The user is updated only after "Ya los he guardado": updating it now would lift the
+            // admin gate and unmount this screen before the one-time recovery codes are seen.
+            enabledUser.current = { ...(user as any), ...data.user, mfaEnabled: true, mfaSetupRequired: false };
             haptic('success');
             load();
         } catch (e: any) {
@@ -121,7 +124,11 @@ export const MfaSettings: React.FC<{ onEnabled?: () => void }> = ({ onEnabled })
                     <div className="flex flex-wrap gap-2">
                         <button type="button" className="btn-secondary" onClick={() => navigator.clipboard.writeText(codesText).then(() => toast.success('Copiados'))}><Copy size={16} /> Copiar</button>
                         <button type="button" className="btn-secondary" onClick={downloadCodes}><Download size={16} /> Descargar</button>
-                        <button type="button" className="btn-primary" onClick={() => { setRecoveryCodes(null); onEnabled?.(); }}>Ya los he guardado</button>
+                        <button type="button" className="btn-primary" onClick={() => {
+                            setRecoveryCodes(null);
+                            if (enabledUser.current) updateUser(enabledUser.current);
+                            onEnabled?.();
+                        }}>Ya los he guardado</button>
                     </div>
                 </div>
             )}
