@@ -268,8 +268,9 @@ app.get('*', (req, res) => {
     res.setHeader('Expires', '0');
     res.setHeader('Surrogate-Control', 'no-store');
 
-    // Clear browser cache (NOT storage - that would delete auth token)
-    res.setHeader('Clear-Site-Data', '"cache"');
+    // Sin Clear-Site-Data: borrar la cache del origen en cada carga de una ruta de la SPA
+    // (p.ej. /reset-password) obligaba al movil a bajar todo de nuevo y lo hacia muy lento.
+    // El HTML ya va sin cache y los assets llevan hash, asi que no hace falta.
 
     res.sendFile(path.join(__dirname, '../public/index.html'));
 });

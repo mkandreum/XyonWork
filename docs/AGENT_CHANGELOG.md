@@ -3,6 +3,15 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (10) — Caché del móvil: el enlace de reset ya no la borra en cada carga
+
+| Área | Cambio |
+|------|--------|
+| Causa | El fallback de la SPA (`app.get('*')`, que sirve `/reset-password`, `/login`…) enviaba `Clear-Site-Data: "cache"` en **cada** respuesta HTML: el navegador vaciaba la caché del sitio en cada visita y volvía a bajar JS, CSS y fuentes (muy lento en móvil). Eliminado |
+| Copias antiguas | `index.html` referencia `/boot.js?v=__BUILD_VERSION__` (lo sustituye `stamp-version.js` en el prebuild, igual que `/api/version`): una copia vieja de `boot.js` en la caché del móvil ya no se reutiliza, porque cada despliegue cambia la URL. El HTML sigue sin caché y los assets llevan hash, así que nadie tiene que borrar la caché |
+
+Verificación: `npm run build` y `dist/index.html` con `boot.js?v=<versión de /api/version>`.
+
 ## 2026-10-20 (9) — Fichajes entre plataformas, turnos de noche y reset lento
 
 | Área | Cambio |
