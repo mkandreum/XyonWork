@@ -3,6 +3,7 @@ import { LogIn, LogOut, Loader2, Clock, ChevronDown, AlertCircle, Pencil } from 
 import { toast } from 'react-hot-toast';
 import { Fichaje, TurnoInfo, WorkMode } from '../types';
 import { AdjustFichajeModal } from './AdjustFichajeModal';
+import { RequestExitModal } from './RequestExitModal';
 import { useFichaje } from '../hooks/useFichaje';
 import { WorkModeSwitch } from './WorkModeSwitch';
 import { usePlan } from '../hooks/usePlan';
@@ -121,6 +122,7 @@ export const FichajeButton: React.FC = () => {
     };
     const [showHistory, setShowHistory] = useState(false);
     const [adjustingFichaje, setAdjustingFichaje] = useState<Fichaje | null>(null);
+    const [requestingExit, setRequestingExit] = useState(false);
     const { has } = usePlan();
     const [pressed, setPressed] = useState(false);
     const [burstKey, setBurstKey] = useState(0);
@@ -226,7 +228,10 @@ export const FichajeButton: React.FC = () => {
                         <AlertCircle size={18} className="shrink-0 mt-0.5" aria-hidden="true" />
                         <p>
                             <b className="font-extrabold">Falta la salida del {new Date(missingExit.timestamp).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}</b>
-                            {' '}(entrada a las {formatTime(missingExit.timestamp)}). Pide a tu responsable que la registre.
+                            {' '}(entrada a las {formatTime(missingExit.timestamp)}).{' '}
+                            {has('adjustments')
+                                ? <button type="button" onClick={() => setRequestingExit(true)} className="underline font-extrabold">Solicitar salida</button>
+                                : 'Pide a tu responsable que la registre.'}
                         </p>
                     </div>
                 )}
@@ -254,6 +259,10 @@ export const FichajeButton: React.FC = () => {
                     </div>
                 )}
             </div>
+
+            {requestingExit && missingExit && (
+                <RequestExitModal entry={missingExit} onClose={() => setRequestingExit(false)} onSent={reloadToday} />
+            )}
 
             {adjustingFichaje && (
                 <AdjustFichajeModal

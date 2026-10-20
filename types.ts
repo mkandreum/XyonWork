@@ -313,6 +313,8 @@ export interface FichajeAdjustment {
   originalTimestamp: string;
   requestedTimestamp: string;
   reason: string;
+  /** EDIT = corregir la hora de un fichaje; ADD_EXIT = añadir la salida olvidada */
+  kind?: 'EDIT' | 'ADD_EXIT';
   status: FichajeAdjustmentStatus;
   rejectionReason?: string;
   resolvedAt?: string;

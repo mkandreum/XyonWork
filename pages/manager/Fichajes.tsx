@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Clock, AlertCircle, Users, Download } from 'lucide-react';
+import { Clock, AlertCircle, Users, Download, PlusCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { lateNotificationService, managerService } from '../../services/api';
 import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
@@ -8,6 +8,7 @@ import { ConfirmModal } from '../../components/ConfirmModal';
 import { FichajeAdjustmentsPanel } from '../../components/FichajeAdjustmentsPanel';
 import { TeamWeekFichajes, SendWarning } from '../../components/TeamWeekFichajes';
 import { StatCard } from '../../components/StatCard';
+import { ManualFichajeDialog } from '../../components/ManualFichajeDialog';
 import { useTeamWeek } from '../../hooks/useTeamWeek';
 
 interface WarningTarget {
@@ -23,10 +24,16 @@ export const ManagerFichajes: React.FC = () => {
     const [warningTarget, setWarningTarget] = useState<WarningTarget | null>(null);
     const [isSending, setIsSending] = useState(false);
     const [reportOpen, setReportOpen] = useState(false);
+    const [manualOpen, setManualOpen] = useState(false);
     const loadReportUsers = useCallback(async () => {
         const members = await managerService.getTeamMembers();
         return members.map(m => ({ id: m.id, name: m.name }));
     }, []);
+    // A manager cannot edit their own punches (an admin does it), so they are not in this list
+    const loadManualUsers = useCallback(async () => {
+        const members = await managerService.getTeamMembers();
+        return members.filter(m => m.id !== user?.id).map(m => ({ id: m.id, name: m.name }));
+    }, [user?.id]);
     const { weekData, weekDays, loading, reload } = useTeamWeek(user?.department, selectedWeek);
 
     const handleSendWarning: SendWarning = (userId, fichajeId, fecha, userName) =>
@@ -67,6 +74,9 @@ export const ManagerFichajes: React.FC = () => {
                     <button onClick={() => setSelectedWeek(selectedWeek - 1)} className="btn-secondary">← Anterior</button>
                     <button onClick={() => setSelectedWeek(0)} disabled={selectedWeek === 0} className="btn-primary">Semana actual</button>
                     <button onClick={() => setSelectedWeek(selectedWeek + 1)} disabled={selectedWeek >= 0} className="btn-secondary">Siguiente →</button>
+                    <button onClick={() => setManualOpen(true)} className="btn-secondary" title="Añadir una entrada o salida olvidada">
+                        <PlusCircle size={18} /> Añadir fichaje
+                    </button>
                     <button onClick={() => setReportOpen(true)} disabled={!user?.department} className="btn-primary" title="Informe en PDF o CSV del equipo o de una persona">
                         <Download size={18} /> Informes
                     </button>
@@ -80,6 +90,8 @@ export const ManagerFichajes: React.FC = () => {
             </div>
 
             <TeamWeekFichajes weekData={weekData} weekDays={weekDays} loading={loading} onSendWarning={handleSendWarning} />
+
+            <ManualFichajeDialog isOpen={manualOpen} onClose={() => setManualOpen(false)} loadUsers={loadManualUsers} onSaved={reload} />
 
             <AttendanceReportDialog
                 isOpen={reportOpen}

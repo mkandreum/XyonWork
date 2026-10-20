@@ -118,20 +118,20 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                     </div>
                                     <div className="flex flex-col items-end gap-1">
                                         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Solicitado el {new Date(request.createdAt).toLocaleDateString()}</span>
-                                        <span className="bg-warning-soft dark:bg-amber-900/20 text-warning-ink dark:text-amber-300 text-xs font-semibold px-2 py-1 rounded-full">Pendiente</span>
+                                        <span className="bg-warning-soft dark:bg-amber-900/20 text-warning-ink dark:text-amber-300 text-xs font-semibold px-2 py-1 rounded-full">{request.kind === 'ADD_EXIT' ? 'Salida olvidada' : 'Pendiente'}</span>
                                     </div>
                                 </div>
 
                                 <div className="mt-6 grid md:grid-cols-2 gap-6 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-control border border-slate-200 dark:border-slate-700/50">
                                     <div className="space-y-1">
-                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">Fichaje original</p>
+                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Entrada sin salida' : 'Fichaje original'}</p>
                                         <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                                             <Clock size={14} className="text-slate-500" aria-hidden="true" />
                                             {formatDateTime(request.originalTimestamp)}
                                         </p>
                                     </div>
                                     <div className="space-y-1">
-                                        <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">Ajuste solicitado</p>
+                                        <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">{request.kind === 'ADD_EXIT' ? 'Salida que pide añadir' : 'Ajuste solicitado'}</p>
                                         <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                             <Calendar size={14} className="text-blue-600" aria-hidden="true" />
                                             {formatDateTime(request.requestedTimestamp)}
