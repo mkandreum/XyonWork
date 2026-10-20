@@ -3,6 +3,18 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (13) — Auditoría de herramientas: turnos de noche, rutas rotas y «Recordar al responsable»
+
+| Área | Cambio |
+|------|--------|
+| Turnos de noche | `pairSessionsAcrossDays` empareja ENTRADA→SALIDA entre días y reparte las horas por día natural (22:00→06:00 = 2 h + 6 h); `groupFichajesByDay` ya no marca incidencias en los dos días del turno. Un cruce mayor que `OPEN_ENTRY_MAX_HOURS` se trata como salida olvidada. `calculateWorkedHours` ignora salidas sueltas. Web y app: «Turno de ayer», un turno en curso no cuenta como incidencia ni pide «Solicitar salida» |
+| Rutas rotas | `PUT /admin/events/:id` (editar evento) no existía en el backend; `DELETE /department-schedules/:department/:name` (borrar horario) llegaba a un controlador que leía `req.params.id` (500). Ambos arreglados; borrado de turno por id devuelve 404 si no existe |
+| Recordar al responsable | `POST /fichaje-adjustments/:id/remind` (migración `011_adjustment_reminder.sql`, `lastReminderAt`): avisa a responsables del departamento y administradores, máx. una vez cada 12 h por solicitud. Botón en el detalle del día de web y app |
+| Auditoría | `scripts/audit-api-contract.js` (`npm run audit:api [../XyonWorkApp]`) contrasta las llamadas de web y app con `routes.js`: 271 llamadas, 0 sin ruta tras los arreglos. Web: sin botones-icono sin etiqueta, imágenes sin `alt` ni `_blank` sin `rel`; todas las pantallas de empleado y administración cargan sin errores con datos de prueba |
+| Web | El panel de administración ya no cae si el estado de migraciones llega con otra forma |
+
+Verificación: 5 ficheros de test del backend en verde (8 tests de fichajes nuevos o ampliados); `tsc`; comprobado en navegador (recordatorio, turno de noche, escritorio y móvil).
+
 ## 2026-10-20 (12) — Calendario rediseñado (gestión de fichajes) y enlaces directos
 
 | Área | Cambio |

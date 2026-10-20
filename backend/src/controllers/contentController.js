@@ -97,6 +97,28 @@ exports.createEvent = async (req, res) => {
     }
 };
 
+exports.updateEvent = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { title, description, date, location } = req.body;
+        const data = {};
+        if (typeof title === 'string' && title.trim()) data.title = title.trim();
+        if (description !== undefined) data.description = description;
+        if (location !== undefined) data.location = location;
+        if (date !== undefined) {
+            const parsed = new Date(date);
+            if (isNaN(parsed.getTime())) return res.status(400).json({ error: 'Fecha no válida' });
+            data.date = parsed;
+        }
+        const event = await prisma.event.update({ where: { id }, data });
+        res.json(event);
+    } catch (error) {
+        if (error && error.code === 'P2025') return res.status(404).json({ error: 'Evento no encontrado' });
+        console.error("Update event error:", error);
+        res.status(500).json({ error: 'Failed to update event' });
+    }
+};
+
 exports.deleteEvent = async (req, res) => {
     try {
         const { id } = req.params;

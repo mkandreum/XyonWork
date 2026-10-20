@@ -10,28 +10,76 @@ const { applyOverrideToDaySchedule } = require('../services/scheduleOverrideServ
 function calculateWorkedHours(fichajes) {
     if (fichajes.length === 0) return 0;
 
-    // Ordenar por timestamp
     const sorted = [...fichajes].sort((a, b) =>
         new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
     );
 
+    // Cada ENTRADA se cierra con la siguiente SALIDA; una SALIDA sin entrada (turno de noche que
+    // empezo el dia anterior) o una ENTRADA todavia abierta no suman aqui.
     let totalMinutes = 0;
-
-    // Procesar pares de ENTRADA-SALIDA
-    for (let i = 0; i < sorted.length - 1; i += 2) {
-        const entrada = sorted[i];
-        const salida = sorted[i + 1];
-
-        if (entrada.tipo === 'ENTRADA' && salida?.tipo === 'SALIDA') {
-            const entradaTime = new Date(entrada.timestamp).getTime();
-            const salidaTime = new Date(salida.timestamp).getTime();
-            const diffMinutes = (salidaTime - entradaTime) / (1000 * 60);
-            totalMinutes += diffMinutes;
+    let open = null;
+    for (const f of sorted) {
+        if (f.tipo === 'ENTRADA') {
+            open = f;
+        } else if (f.tipo === 'SALIDA' && open) {
+            totalMinutes += (new Date(f.timestamp).getTime() - new Date(open.timestamp).getTime()) / (1000 * 60);
+            open = null;
         }
     }
 
     // Convertir a horas con 2 decimales
     return Math.round((totalMinutes / 60) * 100) / 100;
+}
+
+/**
+ * Empareja ENTRADA -> SALIDA sobre TODOS los fichajes (no solo los de un dia) para poder repartir
+ * los turnos de noche: una entrada a las 22:00 y la salida a las 06:00 del dia siguiente son
+ * 2 h de un dia y 6 h del otro. Un cruce de medianoche mayor que el margen de "jornada en curso"
+ * (OPEN_ENTRY_MAX_HOURS) se considera una salida olvidada y no se empareja.
+ *
+ * @returns {{ minutesByDay: Map<string, number>, crossIn: Set<string>, crossOut: Set<string> }}
+ *   crossIn: dias que empiezan con la SALIDA de una entrada del dia anterior.
+ *   crossOut: dias que terminan con una ENTRADA cerrada al dia siguiente.
+ */
+function pairSessionsAcrossDays(fichajes) {
+    const sorted = [...fichajes].sort((a, b) =>
+        new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    const minutesByDay = new Map();
+    const crossIn = new Set();
+    const crossOut = new Set();
+    const maxCrossMs = openEntryMaxHours() * 3600 * 1000;
+    const add = (key, minutes) => minutesByDay.set(key, (minutesByDay.get(key) || 0) + minutes);
+
+    let open = null;
+    for (const f of sorted) {
+        if (f.tipo === 'ENTRADA') {
+            open = f;
+            continue;
+        }
+        if (f.tipo !== 'SALIDA' || !open) continue;
+
+        const start = new Date(open.timestamp);
+        const end = new Date(f.timestamp);
+        const startKey = localDateKey(start);
+        const endKey = localDateKey(end);
+        if (startKey === endKey) {
+            add(startKey, (end - start) / 60000);
+        } else if (end - start <= maxCrossMs) {
+            // Reparte la sesion por dias naturales: cada trozo va al dia en que se trabajo
+            let cursor = start;
+            while (cursor < end) {
+                const nextMidnight = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() + 1);
+                const segmentEnd = end < nextMidnight ? end : nextMidnight;
+                add(localDateKey(cursor), (segmentEnd - cursor) / 60000);
+                cursor = segmentEnd;
+            }
+            crossOut.add(startKey);
+            crossIn.add(endKey);
+        }
+        open = null;
+    }
+    return { minutesByDay, crossIn, crossOut };
 }
 
 /**
@@ -118,6 +166,7 @@ function localDateKey(date) {
 
 function groupFichajesByDay(fichajes, schedule, overrideMap) {
     const groups = new Map();
+    const { minutesByDay, crossIn, crossOut } = pairSessionsAcrossDays(fichajes);
 
     fichajes.forEach(fichaje => {
         const date = localDateKey(fichaje.timestamp);
@@ -132,7 +181,13 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
             new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
         );
 
-        const horasTrabajadas = calculateWorkedHours(sorted);
+        const horasTrabajadas = Math.round(((minutesByDay.get(date) || 0) / 60) * 100) / 100;
+
+        // Fichajes propios del dia: sin la SALIDA que cierra el turno de ayer ni la ENTRADA que
+        // se cierra manana (se validan contra el horario del dia en que empezo el turno)
+        const startsWithCarry = crossIn.has(date) && sorted[0]?.tipo === 'SALIDA';
+        const endsWithCarry = crossOut.has(date) && sorted[sorted.length - 1]?.tipo === 'ENTRADA';
+        const core = sorted.slice(startsWithCarry ? 1 : 0, sorted.length - (endsWithCarry ? 1 : 0));
 
         // Resolve the schedule for this specific day
         let daySchedule = null;
@@ -190,7 +245,8 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
         // Horario partido: 4 fichajes, Jornada continua: 2 fichajes
         const hasSplitSchedule = daySchedule?.horaEntradaTarde && daySchedule?.horaSalidaMañana;
         const expectedFichajes = hasSplitSchedule ? 4 : 2;
-        const isComplete = sorted.length >= expectedFichajes && sorted.length % 2 === 0;
+        const hasCarry = startsWithCarry || endsWithCarry;
+        const isComplete = core.length % 2 === 0 && (core.length >= expectedFichajes || hasCarry);
 
 
         // Usar la tolerancia máxima configurada en el horario
@@ -201,9 +257,11 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
 
 
         let validationMessage = '';
-        if (daySchedule) {
-            const entradas = sorted.filter(f => f.tipo === 'ENTRADA');
-            const salidas = sorted.filter(f => f.tipo === 'SALIDA');
+        // Dia que solo contiene un trozo de un turno de noche: no hay nada que validar contra el horario
+        const onlyCarry = hasCarry && core.length === 0;
+        if (daySchedule && !onlyCarry) {
+            const entradas = core.filter(f => f.tipo === 'ENTRADA');
+            const salidas = core.filter(f => f.tipo === 'SALIDA');
             const tolerancia = Number(daySchedule.toleranciaMinutos) || 0;
             const FLEX_PAUSA = 5; // margen extra solo para la pausa de comida
 
@@ -296,9 +354,10 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
             isComplete,
             isLate,
             isEarlyDeparture: hasEarlyDeparture,
-            cumpleHorario,
+            cumpleHorario: onlyCarry ? true : cumpleHorario,
             turno: detectedTurno,
             validationMessage,
+            carriesNightShift: hasCarry,
             daySchedule: daySchedule ? {
                 horaEntrada: daySchedule.horaEntrada,
                 horaSalida: daySchedule.horaSalida,
@@ -410,6 +469,7 @@ function isOpenEntry(lastFichaje, now = new Date()) {
 }
 
 module.exports = {
+    pairSessionsAcrossDays,
     isOpenEntry,
     openEntryMaxHours,
     localDateKey,

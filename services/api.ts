@@ -630,10 +630,8 @@ export const scheduleService = {
         const response = await api.get<DepartmentSchedule[]>('/department-schedules');
         return response.data;
     },
-    getResolved: async (department: string, name?: string) => {
-        // Si se provee name, buscar horario específico
-        const url = name ? `/department-schedules/${department}/${name}/resolved` : `/department-schedules/${department}/resolved`;
-        const response = await api.get(url);
+    getResolved: async (department: string) => {
+        const response = await api.get(`/department-schedules/${department}/resolved`);
         return response.data;
     },
     update: async (schedule: Partial<DepartmentSchedule> & { department: string; name: string }) => {
@@ -674,6 +672,11 @@ export const fichajeAdjustmentService = {
     },
     getMyRequests: async () => {
         return emptyIfNotInPlan(api.get<FichajeAdjustment[]>('/fichaje-adjustments'), []);
+    },
+    /** Reminds the reviewers of one of my pending requests (the server allows one reminder every 12 h). */
+    remind: async (id: string) => {
+        const response = await api.post<{ ok: boolean }>(`/fichaje-adjustments/${id}/remind`);
+        return response.data;
     },
     getPending: async () => {
         return emptyIfNotInPlan(api.get<FichajeAdjustment[]>('/fichaje-adjustments/pending'), []);

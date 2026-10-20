@@ -61,6 +61,12 @@ const NOTIFICATION_TEMPLATES = {
         emailTemplate: null,
         priority: 'normal'
     },
+    'FICHAJE_ADJUSTMENT_REMINDER': {
+        title: 'Recordatorio: ajuste de fichaje pendiente',
+        getMessage: (data) => `${data.employeeName} te recuerda su solicitud de ajuste del ${data.date}, pendiente desde hace ${data.waitingLabel}.`,
+        emailTemplate: null,
+        priority: 'high'
+    },
     'FICHAJE_ADJUSTMENT_PENDING': {
         title: 'Nueva solicitud de ajuste de fichaje',
         getMessage: (data) => data.kind === 'ADD_EXIT'

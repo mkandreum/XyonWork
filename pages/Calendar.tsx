@@ -20,7 +20,7 @@ import { downloadAttendanceReport } from '../utils/attendanceReport';
 import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
 import { usePlan } from '../hooks/usePlan';
 import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
-import { expectedHoursFor, formatHM, hasUnresolvedIssue, isOvertime, workedHours } from '../utils/calendarDay';
+import { expectedHoursFor, formatHM, hasUnresolvedIssue, isOvertime, liveEntry, workedHours } from '../utils/calendarDay';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 
@@ -246,6 +246,10 @@ export const CalendarPage: React.FC = () => {
       return { color: 'bg-coral', textColor: 'text-ink', label: 'Sin fichar · ausencia no justificada', shortLabel: '!', detail: 'Sin fichar' };
     }
 
+    if (liveEntry(stats, now)) {
+      return { color: 'bg-blue-600', textColor: 'text-white', label: 'Jornada en curso', shortLabel: '●' };
+    }
+
     const goodDay = stats.isComplete && !stats.isLate && !stats.isEarlyDeparture;
     if (goodDay) {
       return { color: 'bg-lime', textColor: 'text-ink', label: 'Fichado correcto', shortLabel: '✓' };
@@ -298,8 +302,8 @@ export const CalendarPage: React.FC = () => {
     const hasRecords = !!stats && stats.fichajes.length > 0;
     return {
       iso, stats, isToday, absence, worked, expected, hasRecords,
-      live: isToday && hasRecords && stats!.fichajes[stats!.fichajes.length - 1].tipo === 'ENTRADA',
-      issue: hasUnresolvedIssue(stats, adjustments, isToday),
+      live: !!liveEntry(stats, now),
+      issue: hasUnresolvedIssue(stats, adjustments, isToday, now),
       overtime: isOvertime(worked, expected),
       missed: !hasRecords && !absence && expected > 0 && date < startOfToday,
     };
@@ -333,6 +337,16 @@ export const CalendarPage: React.FC = () => {
   ];
 
   const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const remindReviewer = async (request: FichajeAdjustment) => {
+    try {
+      await fichajeAdjustmentService.remind(request.id);
+      toast.success('Hemos recordado la solicitud a tu responsable');
+    } catch (err: any) {
+      // 429 = already reminded recently: the server says when it can be repeated
+      toast.error(err.response?.data?.error || 'No se pudo enviar el recordatorio');
+    }
+  };
+
   const closeDay = () => setSelectedDay(null);
   useEscapeKey(!!selectedDay, closeDay);
   const goToday = () => {
@@ -497,6 +511,7 @@ export const CalendarPage: React.FC = () => {
                     workedHours={dayInfo(selectedDay).worked}
                     expectedHours={dayInfo(selectedDay).expected}
                     onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
+                    onRemind={has('adjustments') ? remindReviewer : undefined}
                     onRequestExit={has('adjustments') ? setRequestExitFor : undefined}
                     dayAction={dayAction}
                     onClose={closeDay}

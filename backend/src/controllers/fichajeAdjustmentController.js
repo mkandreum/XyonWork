@@ -9,6 +9,56 @@ const { notifyDepartmentManagers, notifyAllAdmins } = require('../services/notif
 
 const dateLabel = (d) => new Date(d).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: process.env.REPORT_TIMEZONE || 'Europe/Madrid' });
 
+const REMINDER_COOLDOWN_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * POST /api/fichaje-adjustments/:id/remind
+ * El empleado recuerda a su responsable una solicitud pendiente (como mucho cada 12 h).
+ */
+exports.remind = async (req, res) => {
+    try {
+        const userId = req.user.userId;
+        const adjustment = await prisma.fichajeAdjustment.findUnique({
+            where: { id: req.params.id },
+            include: { user: { select: { id: true, name: true, department: true } } }
+        });
+        // Solo las propias; sin revelar si existe una ajena
+        if (!adjustment || adjustment.userId !== userId) {
+            return res.status(404).json({ error: 'Solicitud no encontrada' });
+        }
+        if (adjustment.status !== 'PENDING') {
+            return res.status(400).json({ error: 'Esta solicitud ya está resuelta', code: 'NOT_PENDING' });
+        }
+        const last = adjustment.lastReminderAt ? adjustment.lastReminderAt.getTime() : 0;
+        const wait = last + REMINDER_COOLDOWN_MS - Date.now();
+        if (wait > 0) {
+            return res.status(429).json({
+                error: `Ya avisaste hace poco. Podrás volver a recordarlo en ${Math.ceil(wait / 3600000)} h.`,
+                code: 'REMINDER_TOO_SOON'
+            });
+        }
+
+        const hours = Math.max(1, Math.round((Date.now() - adjustment.createdAt.getTime()) / 3600000));
+        const data = {
+            employeeName: adjustment.user.name,
+            date: dateLabel(adjustment.originalTimestamp),
+            waitingLabel: hours >= 48 ? `${Math.round(hours / 24)} días` : `${hours} h`
+        };
+        await Promise.all([
+            notifyDepartmentManagers(adjustment.user.department, 'FICHAJE_ADJUSTMENT_REMINDER', data),
+            notifyAllAdmins('FICHAJE_ADJUSTMENT_REMINDER', data)
+        ]);
+        const updated = await prisma.fichajeAdjustment.update({
+            where: { id: adjustment.id },
+            data: { lastReminderAt: new Date() }
+        });
+        res.json({ ok: true, lastReminderAt: updated.lastReminderAt });
+    } catch (error) {
+        console.error('Error reminding adjustment:', error);
+        res.status(500).json({ error: 'No se pudo enviar el recordatorio' });
+    }
+};
+
 /**
  * POST /api/fichaje-adjustments
  * Crear solicitud de ajuste de fichaje (empleado)

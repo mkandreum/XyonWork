@@ -45,6 +45,9 @@ Base: `https://<host>/api`. JSON salvo subidas (multipart). Cabecera de auth: `A
 | GET | /benefits/user | |
 | GET | /user-shift-assignments?userId&month&year | propio; MANAGER su dpto; ADMIN todos |
 | POST/GET | /late-notifications..., /fichaje-adjustments (crear / mis solicitudes) | |
+| POST | /fichaje-adjustments/:id/remind | El empleado recuerda una solicitud pendiente a su responsable (1 cada 12 h; 429 `REMINDER_TOO_SOON`) |
+| PUT | /admin/events/:id | Editar un evento (admin) |
+| DELETE | /department-schedules/:department/:name | Borrar un horario de departamento (admin) |
 | GET | /dashboard-layouts/active | |
 | GET/POST/DELETE | /push/public-key, /push/subscriptions | |
 | GET | /files/:type/:filename | type = payrolls o justifications; propietario, MANAGER (justificantes de su dpto) o ADMIN. Requiere Bearer (usar OkHttp con cabecera, no URL directa) |

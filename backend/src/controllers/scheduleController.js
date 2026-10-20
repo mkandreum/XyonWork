@@ -151,18 +151,19 @@ exports.getAllSchedules = async (req, res) => {
  */
 exports.deleteSchedule = async (req, res) => {
     try {
-        const { id } = req.params;
-
-        const shift = await prisma.departmentShift.findUnique({
-            where: { id }
-        });
+        // DELETE /department-schedules/:department/:name (la web) o, por id, /department-schedules/:id
+        const { department, name } = req.params;
+        const shift = name
+            ? await prisma.departmentShift.findUnique({ where: { department_name: { department, name } } })
+            : await prisma.departmentShift.findUnique({ where: { id: req.params.id || req.params.department } });
 
         if (!shift) {
             return res.status(404).json({ error: 'Turno no encontrado' });
         }
 
+        // Las asignaciones de empleados a este turno se borran en cascada (schema)
         await prisma.departmentShift.delete({
-            where: { id }
+            where: { id: shift.id }
         });
 
         res.json({ success: true, message: 'Turno eliminado' });

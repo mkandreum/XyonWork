@@ -16,7 +16,7 @@ interface CalendarMonthSummaryProps {
 const Tile: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; tone: string }> = ({ label, value, hint, tone }) => (
     <div className={`rounded-control p-3.5 ${tone}`}>
         <p className="text-2xs font-extrabold uppercase tracking-wider opacity-70">{label}</p>
-        <p className="mt-1.5 font-display font-black text-2xl leading-none tracking-tight tabular-nums">{value}</p>
+        <p className="mt-1.5 font-display font-black text-xl xl:text-2xl leading-none tracking-tight tabular-nums whitespace-nowrap">{value}</p>
         {hint && <p className="mt-1 text-xs font-semibold opacity-70">{hint}</p>}
     </div>
 );

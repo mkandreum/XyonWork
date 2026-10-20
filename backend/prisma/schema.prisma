@@ -387,6 +387,8 @@ model FichajeAdjustment {
 
   status              FichajeAdjustmentStatus   @default(PENDING)
   rejectionReason     String?
+  // Último aviso del empleado al responsable (máx. uno cada 12 h por solicitud)
+  lastReminderAt      DateTime?
 
   resolvedAt          DateTime?
   createdAt           DateTime                  @default(now())

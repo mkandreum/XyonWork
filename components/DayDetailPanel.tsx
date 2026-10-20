@@ -1,7 +1,7 @@
 import React from 'react';
-import { X, Pencil, Clock, AlertTriangle, ArrowRight } from 'lucide-react';
+import { X, Pencil, Clock, AlertTriangle, ArrowRight, BellRing } from 'lucide-react';
 import { Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, FichajeDayStats } from '../types';
-import { formatHoursMinutes, pairFichajes } from '../utils/calendarDay';
+import { formatHoursMinutes, liveEntry, pairFichajes } from '../utils/calendarDay';
 
 interface DayDetailPanelProps {
     date: Date;
@@ -15,6 +15,8 @@ interface DayDetailPanelProps {
     /** Hours the schedule expects for that day. */
     expectedHours?: number;
     onAdjust?: (fichaje: Fichaje) => void;
+    /** Remind the reviewers of a pending adjustment request. */
+    onRemind?: (adjustment: FichajeAdjustment) => void;
     /** Open entry without exit: ask a manager to add the exit. */
     onRequestExit?: (entry: Fichaje) => void;
     /** Extra action for the selected day (today: clock in/out). */
@@ -54,15 +56,18 @@ const TimeButton: React.FC<{ fichaje: Fichaje; request?: FichajeAdjustment; onAd
 
 /** Details of the selected calendar day: status, entry/exit sessions, adjustment requests and the total. */
 export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
-    date, badgeLabel, badgeDetail, stats, adjustments, workedHours, expectedHours, onAdjust, onRequestExit, dayAction, onClose,
+    date, badgeLabel, badgeDetail, stats, adjustments, workedHours, expectedHours, onAdjust, onRemind, onRequestExit, dayAction, onClose,
 }) => {
     const fichajes = stats?.fichajes ?? [];
     const pairs = pairFichajes(fichajes);
-    const openEntry = pairs.length > 0 && !pairs[pairs.length - 1].salida ? pairs[pairs.length - 1].entrada : null;
+    // A shift still in progress is not a forgotten exit: no "incomplete" tag or exit request for it
+    const inProgress = !!liveEntry(stats);
+    const lastPair = pairs[pairs.length - 1];
+    const openEntry = !inProgress && lastPair && lastPair.entrada && !lastPair.salida ? lastPair.entrada : null;
     const issues = [
         stats?.isLate && 'Entrada tarde',
         stats?.isEarlyDeparture && 'Salida temprana',
-        stats && fichajes.length > 0 && !stats.isComplete && 'Registro incompleto',
+        stats && fichajes.length > 0 && !stats.isComplete && !inProgress && 'Registro incompleto',
     ].filter(Boolean) as string[];
     const total = workedHours ?? stats?.horasTrabajadas ?? 0;
 
@@ -104,18 +109,21 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
             {pairs.length > 0 ? (
                 <ul className="mt-4 flex flex-col gap-2">
                     {pairs.map(p => {
-                        const reqIn = adjustments.find(a => a.fichajeId === p.entrada.id);
+                        const reqIn = p.entrada ? adjustments.find(a => a.fichajeId === p.entrada!.id) : undefined;
                         const reqOut = p.salida ? adjustments.find(a => a.fichajeId === p.salida!.id) : undefined;
                         const request = reqIn || reqOut;
                         const style = request ? ADJUSTMENT_STYLE[request.status] : undefined;
                         const pending = request?.status === FichajeAdjustmentStatus.PENDING;
                         return (
                             <li
-                                key={p.entrada.id}
+                                key={(p.entrada ?? p.salida)!.id}
                                 className={`rounded-control border-l-4 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 ${pending ? 'border-sun' : p.salida ? 'border-lime' : 'border-blue-600'}`}
+                                data-carried={p.entrada ? undefined : 'true'}
                             >
                                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                    <TimeButton fichaje={p.entrada} request={reqIn} onAdjust={onAdjust} />
+                                    {p.entrada
+                                        ? <TimeButton fichaje={p.entrada} request={reqIn} onAdjust={onAdjust} />
+                                        : <span className="text-sm font-bold text-slate-500 dark:text-slate-400">Turno de ayer</span>}
                                     <ArrowRight size={14} className="text-slate-400" aria-hidden="true" />
                                     {p.salida
                                         ? <TimeButton fichaje={p.salida} request={reqOut} onAdjust={onAdjust} />
@@ -124,7 +132,20 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                                         {formatHoursMinutes(p.hours)}
                                     </span>
                                 </div>
-                                {style && <p className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${style.className}`}>{style.label}</p>}
+                                {style && (
+                                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                                        <p className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${style.className}`}>{style.label}</p>
+                                        {pending && request && onRemind && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onRemind(request)}
+                                                className="press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800"
+                                            >
+                                                <BellRing size={12} aria-hidden="true" />Recordar al responsable
+                                            </button>
+                                        )}
+                                    </div>
+                                )}
                             </li>
                         );
                     })}

@@ -43,7 +43,8 @@ export const AdminDashboard: React.FC = () => {
                 fichajeAdjustmentService.getPending().catch(() => []),
                 adminService.getMigrationStatus().catch(() => null),
             ]);
-            setMigrations(mig);
+            // Only a well-formed status is shown: anything else hides the card instead of breaking the page
+            setMigrations(mig && Array.isArray(mig.pending) && Array.isArray(mig.applied) && Array.isArray(mig.backups) ? mig : null);
             setStats(st);
             setPendingAdjustments(Array.isArray(adj) ? adj.length : 0);
         } catch (err) {

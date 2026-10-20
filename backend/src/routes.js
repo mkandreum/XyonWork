@@ -209,6 +209,7 @@ router.put('/admin/news/:id', isAdmin, contentController.updateNews);
 router.delete('/admin/news/:id', isAdmin, contentController.deleteNews);
 router.post('/admin/payrolls', isAdmin, requireFeature('payroll'), contentController.createPayroll);
 router.post('/admin/events', isAdmin, contentController.createEvent);
+router.put('/admin/events/:id', isAdmin, contentController.updateEvent);
 router.delete('/admin/events/:id', isAdmin, contentController.deleteEvent);
 router.get('/admin/payrolls', isAdmin, requireFeature('payroll'), adminController.getAllPayrolls);
 router.delete('/admin/payrolls/:id', isAdmin, requireFeature('payroll'), adminController.deletePayroll);
@@ -287,7 +288,7 @@ router.get('/department-schedules', isAdmin, scheduleController.getAllSchedules)
 router.get('/department-schedules/:department/resolved', sameDepartmentOrAdmin, scheduleController.getResolvedSchedule);
 router.get('/department-schedules/:department', sameDepartmentOrAdmin, scheduleController.getSchedule);
 router.post('/department-schedules', isAdmin, scheduleController.upsertSchedule);
-router.delete('/department-schedules/:department', isAdmin, scheduleController.deleteSchedule);
+router.delete('/department-schedules/:department/:name', isAdmin, scheduleController.deleteSchedule);
 
 // Per-day schedule overrides (usuario / departamento)
 router.get('/schedule-overrides', scheduleController.getOverrides);
@@ -307,6 +308,7 @@ router.put('/late-notifications/:id/read', requireFeature('lateNotices'), lateNo
 // Fichaje Adjustment Routes
 router.post('/fichaje-adjustments', requireFeature('adjustments'), fichajeAdjustmentController.create);
 router.get('/fichaje-adjustments', requireFeature('adjustments'), fichajeAdjustmentController.getMyRequests);
+router.post('/fichaje-adjustments/:id/remind', requireFeature('adjustments'), fichajeAdjustmentController.remind);
 router.get('/fichaje-adjustments/pending', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.getPending);
 router.get('/fichaje-adjustments/all', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.getAll);
 router.patch('/fichaje-adjustments/:id/approve', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.approve);
@@ -390,6 +392,7 @@ router.delete('/department-shifts/:id', isAdmin, requireFeature('shifts'), async
         await prisma.departmentShift.delete({ where: { id: req.params.id } });
         res.json({ success: true, message: 'Turno eliminado' });
     } catch (e) {
+        if (e && e.code === 'P2025') return res.status(404).json({ error: 'Turno no encontrado' });
         console.error('Error deleting department shift:', e);
         res.status(500).json({ error: 'Error al eliminar turno' });
     }

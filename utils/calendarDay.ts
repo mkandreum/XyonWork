@@ -55,19 +55,29 @@ export const expectedHoursFor = (date: Date, stats?: FichajeDayStats, schedule?:
     return weekend ? 0 : scheduleHours(schedule);
 };
 
+/** Same margin as the server (OPEN_ENTRY_MAX_HOURS): an open entry younger than this is a shift in progress. */
+export const OPEN_ENTRY_MAX_HOURS = 16;
+
+/** The day's last fichaje when it is an entry still in progress (also a night shift started yesterday). */
+export const liveEntry = (stats: FichajeDayStats | undefined, now: Date = new Date()): Fichaje | null => {
+    const last = stats?.fichajes?.[stats.fichajes.length - 1];
+    if (!last || last.tipo !== 'ENTRADA') return null;
+    const ageMs = now.getTime() - new Date(last.timestamp).getTime();
+    return ageMs > 0 && ageMs <= OPEN_ENTRY_MAX_HOURS * 3_600_000 ? last : null;
+};
+
 /**
- * Worked hours of a day, counting a still-open entry up to `now` (the server only adds closed
- * ENTRADA→SALIDA pairs, so today would otherwise show 0 until the clock-out).
+ * Worked hours of a day. The server only adds closed pairs, so an open entry is counted up to now
+ * (or to midnight when it started on an earlier day: the rest belongs to the next day).
  */
-export const workedHours = (stats: FichajeDayStats | undefined, now: Date = new Date(), isToday = false): number => {
+export const workedHours = (stats: FichajeDayStats | undefined, now: Date = new Date(), _isToday = false): number => {
     if (!stats) return 0;
-    const fichajes = stats.fichajes ?? [];
-    const last = fichajes[fichajes.length - 1];
-    if (isToday && last?.tipo === 'ENTRADA') {
-        const open = (now.getTime() - new Date(last.timestamp).getTime()) / 3_600_000;
-        if (open > 0) return stats.horasTrabajadas + open;
-    }
-    return stats.horasTrabajadas;
+    const open = liveEntry(stats, now);
+    if (!open) return stats.horasTrabajadas;
+    const start = new Date(open.timestamp);
+    const nextMidnight = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 1);
+    const end = now < nextMidnight ? now : nextMidnight;
+    return stats.horasTrabajadas + Math.max(0, (end.getTime() - start.getTime()) / 3_600_000);
 };
 
 /** "8:34" (cells). */
@@ -85,9 +95,10 @@ export const formatHoursMinutes = (hours: number): string => {
 };
 
 export interface EntryPair {
-    entrada: Fichaje;
+    /** Null for the exit that closes a night shift started the previous day. */
+    entrada: Fichaje | null;
     salida: Fichaje | null;
-    /** Hours of the pair; for an open entry, up to `now`. */
+    /** Hours of the pair; an open entry counts up to `now`, a carried exit from midnight. */
     hours: number;
 }
 
@@ -97,7 +108,15 @@ export const pairFichajes = (fichajes: Fichaje[], now: Date = new Date()): Entry
     const pairs: EntryPair[] = [];
     for (let i = 0; i < sorted.length; i++) {
         const f = sorted[i];
-        if (f.tipo !== 'ENTRADA') continue;
+        if (f.tipo === 'SALIDA') {
+            // Exit with no entry earlier the same day: it closes yesterday's night shift
+            if (i === 0) {
+                const t = new Date(f.timestamp);
+                const midnight = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+                pairs.push({ entrada: null, salida: f, hours: Math.max(0, (t.getTime() - midnight.getTime()) / 3_600_000) });
+            }
+            continue;
+        }
         const next = sorted[i + 1];
         const salida = next && next.tipo === 'SALIDA' ? next : null;
         const end = salida ? new Date(salida.timestamp).getTime() : now.getTime();
@@ -116,8 +135,10 @@ const hasActiveAdjustment = (stats: FichajeDayStats, adjustments: FichajeAdjustm
  * Issues of a day that still need action: late arrival, early departure or an entry left open
  * on a past day, with no adjustment request already sent for it.
  */
-export const hasUnresolvedIssue = (stats: FichajeDayStats | undefined, adjustments: FichajeAdjustment[], isToday: boolean): boolean => {
+export const hasUnresolvedIssue = (stats: FichajeDayStats | undefined, adjustments: FichajeAdjustment[], isToday: boolean, now: Date = new Date()): boolean => {
     if (!stats || stats.fichajes.length === 0) return false;
+    // A shift still in progress (e.g. started last night) is not an incident yet
+    if (liveEntry(stats, now)) return false;
     const incomplete = !isToday && !stats.isComplete;
     if (!(stats.isLate || stats.isEarlyDeparture || incomplete)) return false;
     return !hasActiveAdjustment(stats, adjustments);
