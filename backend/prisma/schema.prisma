@@ -226,6 +226,8 @@ model Fichaje {
 
   // Modalidad (Ley 10/2021 de trabajo a distancia): OFFICE | REMOTE. null = fichajes anteriores
   workMode    String?
+  // Origen: WEB | APP | APP_OFFLINE (hecho sin conexión, hora del dispositivo) | MANUAL (responsable)
+  source      String?
 
   // Geolocation (nunca en teletrabajo: no se registra la ubicación del domicilio)
   latitude    Float?
