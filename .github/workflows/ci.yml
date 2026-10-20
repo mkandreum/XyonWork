@@ -62,8 +62,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: aquasecurity/trivy-action@v0.33.1
+      - uses: aquasecurity/trivy-action@v0.36.0
         with:
+          # Pin explicito: el default de la accion (antes v0.65.0) dejo de tener binarios
+          # publicados y el setup fallaba con 404.
+          version: v0.76.0
           scan-type: fs
           scan-ref: .
           severity: HIGH,CRITICAL
