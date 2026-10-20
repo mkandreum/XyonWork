@@ -193,6 +193,13 @@ function backup(reason) {
     for (const p of ['schema', 'connection_limit', 'pool_timeout', 'pgbouncer']) url.searchParams.delete(p);
     execFileSync('pg_dump', ['--format=custom', '--no-owner', '--file', file, url.toString()], { stdio: ['ignore', 'inherit', 'inherit'] });
     fs.chmodSync(file, 0o600);
+    // Cifrado en reposo con la clave de la instancia (SEC-042). Para restaurarlo:
+    // node scripts/decrypt-file.js <dump> <salida> y después pg_restore.
+    try {
+        require('../src/services/fileVault').encryptFileInPlace(file);
+    } catch (e) {
+        warn(`backup not encrypted (${e.message}); it stays readable only by this user (0600)`);
+    }
     const sizeMb = (fs.statSync(file).size / 1024 / 1024).toFixed(1);
     log(`💾 backup (${reason}) → ${file} (${sizeMb} MB)`);
 

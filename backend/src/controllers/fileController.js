@@ -2,6 +2,13 @@ const path = require('path');
 const fs = require('fs');
 const { readPrivateFile, contentTypeFor } = require('../services/fileVault');
 const { hasValidUnlock } = require('../services/payrollUnlock');
+const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+
+const MEDICAL_TYPES = ['SICK_LEAVE', 'MEDICAL_LEAVE'];
+
+// Quién abre un justificante (pueden contener datos de salud)
+const auditJustificationRead = (req, filename) =>
+    logAudit(req.user.userId, AUDIT_ACTIONS.JUSTIFICATION_VIEW, 'FILE', filename, {}, req);
 
 // Ensure uploads directories exist (using absolute path relative to this controller file)
 const uploadsBase = path.join(__dirname, '../../uploads');
@@ -79,8 +86,9 @@ exports.getFile = async (req, res) => {
         }
 
         // AUTHORIZATION LOGIC
-        // 1. Admin can access everything
+        // 1. Admin can access everything (justificantes: queda auditado quién los abre)
         if (user.role === 'ADMIN') {
+            if (type === 'justifications') await auditJustificationRead(req, filename);
             return sendPrivateFile(res, filePath);
         }
 
@@ -123,8 +131,10 @@ exports.getFile = async (req, res) => {
             for (const vacation of vacations) {
                 if (vacation.userId === userId) hasAccess = true;
 
-                // Managers can view justifications of their team
-                if (user.role === 'MANAGER') {
+                // Datos de salud (art. 9 RGPD): los justificantes de bajas y horas médicas solo los
+                // ven la persona y RRHH (admin); el responsable ve el resto de justificantes de su equipo.
+                const medical = MEDICAL_TYPES.includes(vacation.type);
+                if (user.role === 'MANAGER' && !medical) {
                     const requestUser = await prisma.user.findUnique({ where: { id: vacation.userId } });
                     if (requestUser && requestUser.department === user.department) {
                         hasAccess = true;
@@ -134,6 +144,7 @@ exports.getFile = async (req, res) => {
         }
 
         if (hasAccess) {
+            if (type === 'justifications') await auditJustificationRead(req, filename);
             return sendPrivateFile(res, filePath);
         } else {
             console.warn(`⛔ Access denied for user ${userId} to file ${filename}`);

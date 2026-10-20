@@ -283,7 +283,11 @@ export const TeamRequests: React.FC = () => {
                                                             </div>
                                                         </div>
 
-                                                        {request.justificationUrl && (
+                                                        {request.justificationUrl && ['SICK_LEAVE', 'MEDICAL_LEAVE'].includes(request.type as string) && (
+                                                            // Datos de salud: solo la persona y RRHH pueden abrirlo
+                                                            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Justificante médico adjunto · solo lo ve RRHH</p>
+                                                        )}
+                                                        {request.justificationUrl && !['SICK_LEAVE', 'MEDICAL_LEAVE'].includes(request.type as string) && (
                                                             <a
                                                                 href={getAbsoluteUrl(request.justificationUrl)}
                                                                 target="_blank"

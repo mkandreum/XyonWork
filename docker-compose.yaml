@@ -1,6 +1,9 @@
 services:
   app:
     build: .
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }  # logs con IP: retención limitada
     restart: unless-stopped
     ports:
       - "${APP_PORT:-3000}:3000"
@@ -77,6 +80,9 @@ services:
 
   db:
     image: postgres:15-alpine
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }  # logs con IP: retención limitada
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -130,6 +136,9 @@ services:
   # en el log. Restauración y paquete de secretos: docs/compliance/06-backup-dr.md
   backup:
     build: ./backup
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }  # logs con IP: retención limitada
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
