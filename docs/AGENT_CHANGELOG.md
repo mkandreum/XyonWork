@@ -10,6 +10,7 @@ por sesión; no borrar las anteriores.
 | SDK | `backend/src/utils/xyon-monitor.js`: cliente del panel XyonWorkMonitor (CommonJS, sin dependencias). Reporta los 5xx del backend, los `uncaughtException`/`unhandledRejection` y manda un latido cada 5 min con usuarios totales/activos y suscripciones push |
 | Enganche | `server.js` inicializa el monitor tras `dotenv` y monta `expressErrorHandler()` justo antes del handler global (que sigue respondiendo igual). Sin `MONITOR_URL`/`MONITOR_KEY` queda inerte: no hace ni una petición |
 | Config | `backend/.env.example`: `MONITOR_URL`, `MONITOR_KEY` y `APP_NAME` (opcional) |
+| Compose | `docker-compose.yaml`: las tres se declaran en el servicio `app`. Coolify solo inyecta lo que el compose referencia, así que sin esta línea las variables no llegan al contenedor |
 
 Verificación: `node --check` en ambos ficheros; SDK probado contra un receptor local (el 5xx llega, el 4xx no, `capture()` manual y latido con métricas llegan). `npm test` del backend no ejecutable en este clon porque falta `backend/node_modules` (`@prisma/client`), previo a este cambio.
 

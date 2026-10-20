@@ -43,6 +43,10 @@ services:
       # Opcional: sustituyen los límites del plan (0 = sin límite)
       - XYON_MAX_USERS=${XYON_MAX_USERS:-}
       - XYON_MAX_ADMINS=${XYON_MAX_ADMINS:-}
+      # Monitor centralizado (XyonWorkMonitor): errores 5xx + latido. Sin definir = desactivado.
+      - MONITOR_URL=${MONITOR_URL:-}
+      - MONITOR_KEY=${MONITOR_KEY:-}
+      - APP_NAME=${APP_NAME:-XyonWork}
     security_opt:
       - no-new-privileges:true
     cap_drop:
