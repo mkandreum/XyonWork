@@ -562,8 +562,12 @@ export const managerService = {
 
 export const fichajeService = {
     /** workMode: OFFICE (oficina) or REMOTE (teletrabajo, no location is sent or stored). */
-    create: async (tipo: FichajeTipo, workMode: WorkMode = 'OFFICE') => {
-        const response = await api.post<{ fichaje: Fichaje; status: FichajeStatus; turno?: TurnoInfo | null; assignedShift?: any; warning?: string | null; gpsValidation?: any }>('/fichajes', { tipo, workMode });
+    create: async (
+        tipo: FichajeTipo,
+        workMode: WorkMode = 'OFFICE',
+        coords: { latitude?: number; longitude?: number; accuracy?: number } = {},
+    ) => {
+        const response = await api.post<{ fichaje: Fichaje; status: FichajeStatus; turno?: TurnoInfo | null; assignedShift?: any; warning?: string | null; gpsValidation?: any }>('/fichajes', { tipo, workMode, ...coords });
         return response.data;
     },
     /** Manager / admin: add an ENTRADA or SALIDA for someone (reason required, audited). */

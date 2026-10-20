@@ -12,6 +12,7 @@ por sesión; no borrar las anteriores.
 | Estado en vivo | `useFichaje` relee estado e historial al volver a la pestaña (`visibilitychange`/`focus`) y tras un error; así un fichaje hecho desde la app no deja el botón web desfasado. En Android, `HomeScreen` refresca en `ON_RESUME` |
 | Gestión por día | El panel del día del calendario web permite fichar entrada/salida si es hoy, pedir la salida de una entrada abierta y ajustar cada fichaje. En Android el día seleccionado ya permitía ajustar; se añade “Solicitar salida” (ADD_EXIT) y un acceso “Fichar ahora” para hoy |
 | Backend | `missingExit` se calcula con el último fichaje real (una salida posterior ya no genera una solicitud fantasma); bloqueo por usuario al crear fichajes (evita entradas duplicadas); los errores de GPS ya no se silencian por un `catch` genérico; el 500 registra usuario/tipo/código para diagnosticar |
+| Ubicación web | El navegador no enviaba latitud/longitud: un departamento con oficina GPS obligatoria no podía fichar desde la web. Ahora la pide en modo oficina (con tiempo límite); en teletrabajo no se envía |
 
 Verificación: `tsc` y `npm run build` verdes; app Android `testDebugUnitTest` (46 tests) y `assembleDebug` verdes; sintaxis del backend.
 

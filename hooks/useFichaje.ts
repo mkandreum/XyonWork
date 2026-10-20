@@ -4,6 +4,23 @@ import { fichajeService } from '../services/api';
 import { Fichaje, FichajeTipo, TurnoInfo, WorkMode } from '../types';
 import { haptic } from '../utils/haptics';
 
+type Coords = { latitude?: number; longitude?: number; accuracy?: number };
+
+/**
+ * Office clock-in: browsers must send the location too when the department has a
+ * geofence (the Android app already does). Home mode never sends it.
+ */
+const getOfficePosition = (): Promise<Coords> => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve({});
+    return new Promise((resolve) => {
+        navigator.geolocation.getCurrentPosition(
+            (p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy }),
+            () => resolve({}),
+            { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 },
+        );
+    });
+};
+
 /**
  * State and actions for the clock-in/out button:
  * current status (active entry + shift), today's records and the toggle action.
@@ -72,7 +89,8 @@ export const useFichaje = () => {
         setSubmitting(true);
         try {
             const tipo = hasActiveEntry ? FichajeTipo.SALIDA : FichajeTipo.ENTRADA;
-            const result = await fichajeService.create(tipo, workMode);
+            const coords = workMode === 'OFFICE' ? await getOfficePosition() : {};
+            const result = await fichajeService.create(tipo, workMode, coords);
 
             setHasActiveEntry(result.status.hasActiveEntry);
             if (result.turno) setCurrentTurno(result.turno);
