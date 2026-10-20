@@ -5,9 +5,12 @@ import { StatCard } from '../components/StatCard';
 import { BlobIcon } from '../components/Shapes';
 import { fichajeService, vacationService, fichajeAdjustmentService, scheduleService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { FichajeDayStats, VacationRequest, VacationStatus, Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, DepartmentSchedule, DayScheduleOverride } from '../types';
+import { FichajeDayStats, VacationRequest, VacationStatus, Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, DepartmentSchedule, DayScheduleOverride, WorkMode } from '../types';
 import { useSettings } from '../hooks/useSettings';
+import { useFichaje } from '../hooks/useFichaje';
 import { AdjustFichajeModal } from '../components/AdjustFichajeModal';
+import { RequestExitModal } from '../components/RequestExitModal';
+import { WorkModeSwitch } from '../components/WorkModeSwitch';
 import { TeamCalendarView } from '../components/TeamCalendarView';
 import { DayDetailPanel } from '../components/DayDetailPanel';
 import { userShiftAssignmentService } from '../services/userShiftAssignmentService';
@@ -15,10 +18,7 @@ import { toast } from 'react-hot-toast';
 import { downloadAttendanceReport } from '../utils/attendanceReport';
 import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
 import { usePlan } from '../hooks/usePlan';
-
-function toISODate(date: Date) {
-  return date.toISOString().split('T')[0];
-}
+import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
 
 function isBetween(target: Date, start: Date, end: Date) {
   const t = target.getTime();
@@ -68,6 +68,16 @@ export const CalendarPage: React.FC = () => {
   // Employee shift assignments for cuadrante
   const [myShiftAssignments, setMyShiftAssignments] = useState<any[]>([]);
   const [departmentSchedules, setDepartmentSchedules] = useState<DepartmentSchedule[]>([]);
+  // Same clock-in action as Home, available from the selected day (today only)
+  const { checking: checkingFichaje, submitting: submittingFichaje, hasActiveEntry, toggleFichaje, reloadToday } = useFichaje();
+  const [requestExitFor, setRequestExitFor] = useState<Fichaje | null>(null);
+  const [workMode, setWorkMode] = useState<WorkMode>(() => {
+    try { return localStorage.getItem('workMode') === 'REMOTE' ? 'REMOTE' : 'OFFICE'; } catch { return 'OFFICE'; }
+  });
+  const chooseWorkMode = (mode: WorkMode) => {
+    setWorkMode(mode);
+    try { localStorage.setItem('workMode', mode); } catch { /* storage unavailable */ }
+  };
 
   // For managers/admins only show 'calendario' and 'equipo'
   const isManagerOrAdmin = user?.role === 'ADMIN' || user?.role === 'MANAGER';
@@ -185,12 +195,12 @@ export const CalendarPage: React.FC = () => {
 
   /** Day status, same palette as the native app: lime ok · sun incident · coral missing · lilac absence · blue vacation. */
   const getDayBadge = (date: Date): DayBadge | null => {
-    const isoString = toISODate(date);
+    const isoString = toLocalISODate(date);
     const stats = fichajeDays[isoString];
 
     const approvedVacations = vacations.filter(v =>
       v.status === 'APPROVED' &&
-      isBetween(date, new Date(v.startDate), new Date(v.endDate))
+      isBetween(date, parseDateOnly(v.startDate), parseDateOnly(v.endDate))
     );
 
     if (approvedVacations.length > 0) {
@@ -204,8 +214,8 @@ export const CalendarPage: React.FC = () => {
         OTHER: 'Ausencia'
       };
       const isVacation = v.type === 'VACATION';
-      const start = new Date(v.startDate);
-      const end = new Date(v.endDate);
+      const start = parseDateOnly(v.startDate);
+      const end = parseDateOnly(v.endDate);
 
       return {
         color: isVacation ? 'bg-blue-600' : 'bg-lilac',
@@ -214,7 +224,7 @@ export const CalendarPage: React.FC = () => {
         shortLabel: isVacation ? 'V' : 'A',
         detail: v.hours ? `${v.hours}h` : isVacation ? 'Vac.' : 'Aus.',
         outline: !isVacation,
-        range: { isStart: toISODate(date) === toISODate(start), isEnd: toISODate(date) === toISODate(end) }
+        range: { isStart: toLocalISODate(date) === toLocalISODate(start), isEnd: toLocalISODate(date) === toLocalISODate(end) }
       } as any;
     }
 
@@ -234,12 +244,41 @@ export const CalendarPage: React.FC = () => {
   };
 
   const selectedBadge = selectedDay ? getDayBadge(selectedDay) : null;
+  const selectedIsToday = !!selectedDay && toLocalISODate(selectedDay) === toLocalISODate(new Date());
+
+  const handleDayToggle = async () => {
+    await toggleFichaje(workMode);
+    await loadData(currentMonth);
+  };
+
+  // Day management: today can clock in/out from here; past/future days only allow adjustments
+  const dayAction = selectedIsToday ? (
+    <div className="rounded-control border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-bold text-ink dark:text-white">{hasActiveEntry ? 'Jornada en curso' : 'Fuera de jornada'}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Mismo registro que el botón de Inicio.</p>
+      </div>
+      <WorkModeSwitch value={workMode} onChange={chooseWorkMode} disabled={hasActiveEntry || submittingFichaje} />
+      <button
+        type="button"
+        onClick={handleDayToggle}
+        disabled={checkingFichaje || submittingFichaje}
+        className="btn-primary !min-h-0 py-2.5 px-4 disabled:opacity-60"
+      >
+        {submittingFichaje ? 'Guardando…' : hasActiveEntry ? 'Fichar salida' : 'Fichar entrada'}
+      </button>
+    </div>
+  ) : null;
 
   const monthStats = Object.values(fichajeDays);
   const okDays = monthStats.filter(s => s.isComplete && !s.isLate && !s.isEarlyDeparture).length;
   const incidentDays = monthStats.filter(s => s.isLate || s.isEarlyDeparture).length;
   const hours = monthStats.reduce((acc, s) => acc + s.horasTrabajadas, 0);
-  const vacationCount = vacations.filter(v => v.status === 'APPROVED' && new Date(v.startDate).getMonth() === currentMonth.getMonth()).length;
+  const vacationCount = vacations.filter(v => {
+    if (v.status !== 'APPROVED') return false;
+    const start = parseDateOnly(v.startDate);
+    return start.getMonth() === currentMonth.getMonth() && start.getFullYear() === currentMonth.getFullYear();
+  }).length;
 
   const views: { id: typeof view; label: string; show: boolean }[] = [
     { id: 'calendario', label: 'Mi calendario', show: true },
@@ -319,9 +358,9 @@ export const CalendarPage: React.FC = () => {
               ) : (
                 <div className="grid grid-cols-7 gap-y-1">
                   {days.map((d, i) => {
-                    const isToday = toISODate(d) === toISODate(new Date());
+                    const isToday = toLocalISODate(d) === toLocalISODate(new Date());
                     const inMonth = d.getMonth() === currentMonth.getMonth();
-                    const isSelected = !!selectedDay && toISODate(d) === toISODate(selectedDay);
+                    const isSelected = !!selectedDay && toLocalISODate(d) === toLocalISODate(selectedDay);
                     const badge = inMonth ? getDayBadge(d) : null;
                     return (
                       <div key={i} className="relative flex justify-center">
@@ -370,9 +409,11 @@ export const CalendarPage: React.FC = () => {
                   date={selectedDay}
                   badgeLabel={selectedBadge?.label}
                   badgeDetail={selectedBadge?.detail}
-                  stats={fichajeDays[toISODate(selectedDay)]}
+                  stats={fichajeDays[toLocalISODate(selectedDay)]}
                   adjustments={adjustments}
                   onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
+                  onRequestExit={has('adjustments') ? setRequestExitFor : undefined}
+                  dayAction={dayAction}
                   onClose={() => setSelectedDay(null)}
                 />
               ) : (
@@ -393,6 +434,17 @@ export const CalendarPage: React.FC = () => {
               onSuccess={() => {
                 toast.success('Solicitud enviada correctamente');
                 loadData(currentMonth);
+              }}
+            />
+          )}
+
+          {requestExitFor && (
+            <RequestExitModal
+              entry={requestExitFor}
+              onClose={() => setRequestExitFor(null)}
+              onSent={() => {
+                void reloadToday();
+                void loadData(currentMonth);
               }}
             />
           )}
@@ -469,11 +521,11 @@ const EmployeeCuadranteView: React.FC<EmployeeCuadranteProps> = ({
 
   // Get shift for a given date
   const getShiftForDate = (date: Date) => {
-    const dateStr = toISODate(date);
+    const dateStr = toLocalISODate(date);
     // First check assigned shifts
     const assignment = myShiftAssignments.find(a => {
-      const aDate = new Date(a.date);
-      return toISODate(aDate) === dateStr;
+      const aDate = parseDateOnly(a.date);
+      return toLocalISODate(aDate) === dateStr;
     });
     if (assignment?.shift) {
       return {
@@ -521,15 +573,15 @@ const EmployeeCuadranteView: React.FC<EmployeeCuadranteProps> = ({
   // Get vacation for a date
   const getVacationForDate = (date: Date) => {
     return vacations.find(v => {
-      const start = new Date(v.startDate);
-      const end = new Date(v.endDate);
+      const start = parseDateOnly(v.startDate);
+      const end = parseDateOnly(v.endDate);
       return isBetween(date, start, end) && v.status === 'APPROVED';
     });
   };
 
   const selectedShift = selectedDay ? getShiftForDate(selectedDay) : null;
   const selectedVac = selectedDay ? getVacationForDate(selectedDay) : null;
-  const selectedStats = selectedDay ? fichajeDays[toISODate(selectedDay)] : null;
+  const selectedStats = selectedDay ? fichajeDays[toLocalISODate(selectedDay)] : null;
 
   return (
     <div className="space-y-4">
@@ -604,9 +656,9 @@ const EmployeeCuadranteView: React.FC<EmployeeCuadranteProps> = ({
         ) : (
           <div className="grid grid-cols-7">
             {days.map((d, i) => {
-              const isToday = toISODate(d) === toISODate(new Date());
+              const isToday = toLocalISODate(d) === toLocalISODate(new Date());
               const isCurrentMonth = d.getMonth() === currentMonth.getMonth();
-              const isSelected = selectedDay && toISODate(d) === toISODate(selectedDay);
+              const isSelected = selectedDay && toLocalISODate(d) === toLocalISODate(selectedDay);
               const isWeekend = d.getDay() === 0 || d.getDay() === 6;
               const shift = getShiftForDate(d);
               const vac = getVacationForDate(d);

@@ -7,6 +7,7 @@ import { useAuth } from '../../context/AuthContext';
 import toast from 'react-hot-toast';
 import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
 import { ManualFichajeDialog } from '../../components/ManualFichajeDialog';
+import { parseDateOnly } from '../../utils/dateUtils';
 
 export const AdminFichajes: React.FC = () => {
     const { user } = useAuth() as any;
@@ -280,7 +281,7 @@ export const AdminFichajes: React.FC = () => {
                                                         {fichaje.userName || 'N/A'}
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-                                                        {new Date(fichaje.date).toLocaleDateString('es-ES')}
+                                                        {parseDateOnly(fichaje.date).toLocaleDateString('es-ES')}
                                                     </td>
                                                     <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
                                                         <span className={`px-2 py-1 text-xs font-medium rounded ${fichaje.pairIndex === 1
@@ -344,7 +345,7 @@ export const AdminFichajes: React.FC = () => {
                                             <div className="flex justify-between items-start mb-3">
                                                 <div>
                                                     <div className="font-semibold text-slate-900 dark:text-white">{fichaje.userName}</div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400">{new Date(fichaje.date).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
+                                                    <div className="text-xs text-slate-500 dark:text-slate-400">{parseDateOnly(fichaje.date).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
                                                 </div>
                                                 <span className={`px-2 py-1 text-xs font-medium rounded ${fichaje.pairIndex === 1
                                                     ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'

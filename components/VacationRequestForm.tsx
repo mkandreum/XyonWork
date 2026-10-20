@@ -6,6 +6,7 @@ import { DateRangePicker } from './DateRangePicker';
 import {
     OTHER_SUBTYPES, isMedicalHoursSubtype, calculateNaturalDays, calculateBusinessDays, remainingHours,
 } from '../utils/vacationUtils';
+import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
 
 type AlertType = 'success' | 'error' | 'warning' | 'info';
 
@@ -19,7 +20,7 @@ interface VacationRequestFormProps {
     showAlert: (message: string, type?: AlertType) => void;
 }
 
-const todayIso = () => new Date().toISOString().split('T')[0];
+const todayIso = () => toLocalISODate();
 
 const initialForm = () => ({
     startDate: todayIso(),
@@ -48,7 +49,7 @@ export const VacationRequestForm: React.FC<VacationRequestFormProps> = ({
     const isHours = form.type === 'SICK_LEAVE';
     const rangeOk = !!form.startDate && !!form.endDate && form.endDate >= form.startDate;
     const countedDays = rangeOk && !isHours
-        ? (form.subtype.includes('Matrimonio') ? calculateNaturalDays(new Date(form.startDate), new Date(form.endDate)) : calculateBusinessDays(new Date(form.startDate), new Date(form.endDate)))
+        ? (form.subtype.includes('Matrimonio') ? calculateNaturalDays(parseDateOnly(form.startDate), parseDateOnly(form.endDate)) : calculateBusinessDays(parseDateOnly(form.startDate), parseDateOnly(form.endDate)))
         : 0;
     const [overlap, setOverlap] = useState<{ count: number; people: { name: string; approved: boolean }[] } | null>(null);
     useEffect(() => {
@@ -112,8 +113,8 @@ export const VacationRequestForm: React.FC<VacationRequestFormProps> = ({
     };
 
     const submitDaysRequest = async () => {
-        const start = new Date(form.startDate);
-        const end = new Date(form.endDate);
+        const start = parseDateOnly(form.startDate);
+        const end = parseDateOnly(form.endDate);
         // "Matrimonio" leave counts calendar days; everything else counts working days.
         const days = form.subtype.includes('Matrimonio')
             ? calculateNaturalDays(start, end)

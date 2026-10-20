@@ -10,6 +10,10 @@ interface DayDetailPanelProps {
     stats?: FichajeDayStats;
     adjustments: FichajeAdjustment[];
     onAdjust?: (fichaje: Fichaje) => void;
+    /** Open entry without exit: ask a manager to add the exit. */
+    onRequestExit?: (entry: Fichaje) => void;
+    /** Extra action for the selected day (today: clock in/out). */
+    dayAction?: React.ReactNode;
     onClose: () => void;
 }
 
@@ -23,8 +27,12 @@ const ADJUSTMENT_STYLE: Record<string, { label: string; className: string }> = {
 };
 
 /** Details of the selected calendar day: status, clock records and adjustment requests. */
-export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ date, badgeLabel, badgeDetail, stats, adjustments, onAdjust, onClose }) => {
+export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
+    date, badgeLabel, badgeDetail, stats, adjustments, onAdjust, onRequestExit, dayAction, onClose,
+}) => {
     const fichajes = stats?.fichajes ?? [];
+    const openEntry = fichajes.length % 2 === 1 && fichajes[fichajes.length - 1]?.tipo === 'ENTRADA'
+        ? fichajes[fichajes.length - 1] : null;
     const issues = [
         stats?.isLate && 'Entrada tarde',
         stats?.isEarlyDeparture && 'Salida temprana',
@@ -92,6 +100,19 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ date, badgeLabel
             ) : (
                 <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No hay fichajes registrados este día.</p>
             )}
+
+            {openEntry && onRequestExit && (
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-control border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3">
+                    <p className="flex-1 text-sm text-amber-800 dark:text-amber-300">
+                        Entrada de las {formatTime(openEntry.timestamp)} sin salida registrada.
+                    </p>
+                    <button type="button" onClick={() => onRequestExit(openEntry)} className="btn-secondary !min-h-0 py-2">
+                        Solicitar salida
+                    </button>
+                </div>
+            )}
+
+            {dayAction && <div className="mt-3">{dayAction}</div>}
 
             {stats && fichajes.length > 0 && (
                 <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">Horas trabajadas: <span className="font-semibold text-slate-900 dark:text-white">{stats.horasTrabajadas}h</span></p>

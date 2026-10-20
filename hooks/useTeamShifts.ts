@@ -4,6 +4,7 @@ import { managerService } from '../services/api';
 import { User, VacationRequest, DepartmentShift, UserShiftAssignment } from '../types';
 import { shiftService } from '../services/shiftService';
 import { userShiftAssignmentService } from '../services/userShiftAssignmentService';
+import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
 
 const WEEKDAY_NUMBERS: Record<string, number> = {
     DOMINGO: 0, LUNES: 1, MARTES: 2, MIERCOLES: 3, JUEVES: 4, VIERNES: 5, SABADO: 6,
@@ -40,8 +41,8 @@ export const useTeamData = () => {
         target.setHours(0, 0, 0, 0);
         return teamVacations.find(v => {
             if (v.user?.id !== userId || v.status === 'REJECTED') return false;
-            const start = new Date(v.startDate); start.setHours(0, 0, 0, 0);
-            const end = new Date(v.endDate); end.setHours(0, 0, 0, 0);
+            const start = parseDateOnly(v.startDate);
+            const end = parseDateOnly(v.endDate);
             return target >= start && target <= end;
         });
     }, [teamVacations]);
@@ -111,7 +112,7 @@ export const useShiftAssignment = (teamMembers: User[], shifts: DepartmentShift[
             const [from, to] = a <= b ? [a, b] : [b, a];
             const current = new Date(from);
             while (current <= to) {
-                const ds = current.toISOString().split('T')[0];
+                const ds = toLocalISODate(current);
                 if (isDateAllowedForShift(ds)) next.add(ds);
                 current.setDate(current.getDate() + 1);
             }

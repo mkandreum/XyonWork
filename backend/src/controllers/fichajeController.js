@@ -64,6 +64,11 @@ exports.createFichaje = async (req, res) => {
 
         // Use transaction to prevent race conditions
         const result = await prisma.$transaction(async (tx) => {
+            // Un fichaje a la vez por empleado: si la petición se duplica (doble toque,
+            // web + app) la segunda espera y ve la secuencia ya actualizada. Misma clave
+            // que el trigger de cadena (007_fichaje_traceability.sql).
+            await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${'fichaje:' + userId}::text))`;
+
             // Capture timestamp at the start for consistency (offline: the device time)
             const now = offlineAt || new Date();
 
@@ -91,9 +96,15 @@ exports.createFichaje = async (req, res) => {
             let gpsValidation = { valid: true, distance: null, message: null };
 
             if (workMode === 'OFFICE' && officeLocationSetting && officeLocationSetting.value) {
+                let officeLocation = null;
                 try {
-                    const officeLocation = JSON.parse(officeLocationSetting.value);
-                    
+                    officeLocation = JSON.parse(officeLocationSetting.value);
+                } catch (parseError) {
+                    // Configuración corrupta: no se puede validar, pero tampoco tumbar el fichaje
+                    console.error('Error parsing office location:', parseError);
+                }
+
+                if (officeLocation) {
                     // Si hay configuración de oficina, validar ubicación
                     if (latitude !== undefined && longitude !== undefined) {
                         gpsValidation = validateFichajeLocation(
@@ -105,15 +116,10 @@ exports.createFichaje = async (req, res) => {
                         if (!gpsValidation.valid) {
                             throw new ValidationError(gpsValidation.message);
                         }
-                    } else {
+                    } else if (officeLocation.required) {
                         // Si la oficina requiere GPS pero no se envió
-                        if (officeLocation.required) {
-                            throw new ValidationError('Se requiere ubicación GPS para fichar en este departamento. Habilita los permisos de ubicación.');
-                        }
+                        throw new ValidationError('Se requiere ubicación GPS para fichar en este departamento. Habilita los permisos de ubicación.');
                     }
-                } catch (parseError) {
-                    console.error('Error parsing office location:', parseError);
-                    // Continuar sin validación GPS si hay error en configuración
                 }
             }
 
@@ -238,7 +244,13 @@ exports.createFichaje = async (req, res) => {
             gpsValidation: result.gpsValidation // Información de validación GPS
         });
     } catch (error) {
-        console.error('Error creating fichaje:', error);
+        console.error('Error creating fichaje:', {
+            userId: req.user?.userId,
+            tipo: req.body?.tipo,
+            workMode: req.body?.workMode,
+            code: error?.code,
+            message: error?.message,
+        }, error);
 
         // Handle specific validation errors
         if (error instanceof ValidationError) {
@@ -303,12 +315,17 @@ exports.getCurrentFichaje = async (req, res) => {
             }
         }
 
-        // An entry from a previous day with no exit afterwards (forgot to clock out)
-        const lastBefore = await prisma.fichaje.findFirst({
-            where: { userId, timestamp: { lt: today } },
+        // Una entrada abierta de un día anterior (se olvidó fichar la salida). Se mira el
+        // último fichaje real del empleado: si hoy ya hay una salida, no falta nada (turno
+        // de noche que cruza medianoche) y no se ofrece una "salida" que ya existe.
+        const lastOverall = await prisma.fichaje.findFirst({
+            where: { userId },
             orderBy: { timestamp: 'desc' },
         });
-        const missingExit = lastBefore?.tipo === FichajeTipo.ENTRADA ? lastBefore : null;
+        const missingExit = lastOverall?.tipo === FichajeTipo.ENTRADA &&
+            localDateKey(lastOverall.timestamp) < localDateKey(new Date())
+            ? lastOverall
+            : null;
 
         res.json({
             hasActiveEntry,

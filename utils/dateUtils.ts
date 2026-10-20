@@ -204,3 +204,36 @@ export const getCurrentWeekRange = (): { start: Date; end: Date } => {
 
     return { start, end };
 };
+
+// ── Fechas de calendario en hora local ─────────────────────────────────────
+// toISOString() devuelve UTC: en España (UTC+2) un día local a medianoche es el
+// día anterior en UTC. Estas utilidades evitan el desfase de un día.
+
+/** YYYY-MM-DD en hora local (celdas de calendario y claves de fichajes). */
+export const toLocalISODate = (value: Date | string = new Date()): string => {
+    const d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d.getTime())) return '';
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+};
+
+/**
+ * Fecha sin hora ("YYYY-MM-DD", o un timestamp guardado a medianoche UTC como vacaciones
+ * y turnos) -> medianoche local del día elegido.
+ */
+export const parseDateOnly = (value: string | Date): Date => {
+    if (value instanceof Date) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value));
+    if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const d = new Date(value);
+    return isNaN(d.getTime()) ? new Date(NaN) : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+/** HH:mm en hora local del navegador. */
+export const toLocalTime = (value: string | Date): string => {
+    const d = value instanceof Date ? value : new Date(value);
+    if (isNaN(d.getTime())) return '';
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};

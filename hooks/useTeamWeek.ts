@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { fichajeService } from '../services/api';
+import { toLocalISODate } from '../utils/dateUtils';
 
 export interface TeamFichaje {
     id: string;
@@ -32,8 +33,8 @@ export const getWeekDays = (weekOffset: number): Date[] => {
     });
 };
 
-/** ISO date (yyyy-mm-dd) used to bucket fichajes by day. */
-export const isoDay = (date: Date | string) => new Date(date).toISOString().split('T')[0];
+/** ISO date (yyyy-mm-dd, local) used to bucket fichajes by day. */
+export const isoDay = (date: Date | string) => toLocalISODate(date);
 
 /** Fichajes of one employee for one day, split into entries/exits plus flags. */
 export const summarizeDay = (employee: TeamEmployeeWeek, day: Date) => {

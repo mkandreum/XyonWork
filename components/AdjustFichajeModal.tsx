@@ -3,6 +3,7 @@ import { X, Clock, Calendar, AlertCircle } from 'lucide-react';
 import { fichajeAdjustmentService } from '../services/api';
 import { Fichaje } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { toLocalISODate, toLocalTime } from '../utils/dateUtils';
 
 interface AdjustFichajeModalProps {
     fichaje: Fichaje;
@@ -11,8 +12,8 @@ interface AdjustFichajeModalProps {
 }
 
 export const AdjustFichajeModal: React.FC<AdjustFichajeModalProps> = ({ fichaje, onClose, onSuccess }) => {
-    const [requestedDate, setRequestedDate] = useState(fichaje.timestamp.split('T')[0]);
-    const [requestedTime, setRequestedTime] = useState(fichaje.timestamp.split('T')[1].substring(0, 5));
+    const [requestedDate, setRequestedDate] = useState(() => toLocalISODate(new Date(fichaje.timestamp)));
+    const [requestedTime, setRequestedTime] = useState(() => toLocalTime(fichaje.timestamp));
     const [reason, setReason] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -25,8 +26,8 @@ export const AdjustFichajeModal: React.FC<AdjustFichajeModalProps> = ({ fichaje,
         setError(null);
 
         try {
-            // Combine date and time
-            const timestamp = `${requestedDate}T${requestedTime}:00Z`;
+            // Fecha y hora locales del navegador (sin "Z": eso lo interpretaba como UTC)
+            const timestamp = new Date(`${requestedDate}T${requestedTime}:00`).toISOString();
 
             await fichajeAdjustmentService.create({
                 fichajeId: fichaje.id,

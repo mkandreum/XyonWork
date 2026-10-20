@@ -7,6 +7,9 @@ import { haptic } from '../utils/haptics';
 /**
  * State and actions for the clock-in/out button:
  * current status (active entry + shift), today's records and the toggle action.
+ *
+ * Refreshes when the tab becomes visible again: a clock-in made from the app (or another
+ * device) must be reflected without reloading the page.
  */
 export const useFichaje = () => {
     const [checking, setChecking] = useState(true);
@@ -15,6 +18,17 @@ export const useFichaje = () => {
     const [currentTurno, setCurrentTurno] = useState<TurnoInfo | null>(null);
     const [todayFichajes, setTodayFichajes] = useState<any[]>([]);
     const [missingExit, setMissingExit] = useState<Fichaje | null>(null);
+
+    const loadStatus = useCallback(async () => {
+        try {
+            const status = await fichajeService.getCurrent();
+            setHasActiveEntry(status.hasActiveEntry);
+            setMissingExit(status.missingExit ?? null);
+            setCurrentTurno(status.turno ?? null);
+        } catch (error) {
+            console.error('Error checking fichaje status:', error);
+        }
+    }, []);
 
     const loadTodayFichajes = useCallback(async () => {
         try {
@@ -32,21 +46,27 @@ export const useFichaje = () => {
         }
     }, []);
 
+    /** Re-reads status and today's records (after a clock-in, an adjustment or coming back to the tab). */
+    const reloadToday = useCallback(async () => {
+        await Promise.allSettled([loadStatus(), loadTodayFichajes()]);
+    }, [loadStatus, loadTodayFichajes]);
+
     useEffect(() => {
         (async () => {
-            try {
-                const status = await fichajeService.getCurrent();
-                setHasActiveEntry(status.hasActiveEntry);
-                setMissingExit(status.missingExit ?? null);
-                if (status.turno) setCurrentTurno(status.turno);
-                await loadTodayFichajes();
-            } catch (error) {
-                console.error('Error checking fichaje status:', error);
-            } finally {
-                setChecking(false);
-            }
+            await reloadToday();
+            setChecking(false);
         })();
-    }, [loadTodayFichajes]);
+    }, [reloadToday]);
+
+    useEffect(() => {
+        const refresh = () => { if (document.visibilityState === 'visible') void reloadToday(); };
+        document.addEventListener('visibilitychange', refresh);
+        window.addEventListener('focus', refresh);
+        return () => {
+            document.removeEventListener('visibilitychange', refresh);
+            window.removeEventListener('focus', refresh);
+        };
+    }, [reloadToday]);
 
     const toggleFichaje = useCallback(async (workMode: WorkMode = 'OFFICE') => {
         setSubmitting(true);
@@ -58,7 +78,7 @@ export const useFichaje = () => {
             if (result.turno) setCurrentTurno(result.turno);
             else if (tipo === FichajeTipo.SALIDA) setCurrentTurno(null);
 
-            await loadTodayFichajes();
+            await reloadToday();
 
             haptic('impact');
             if (tipo === FichajeTipo.ENTRADA) {
@@ -73,10 +93,12 @@ export const useFichaje = () => {
             console.error('Error creating fichaje:', error);
             haptic('error');
             toast.error(error.response?.data?.error || 'Error al registrar fichaje');
+            // Si el estado local estaba desfasado (p.ej. ya fichó desde la app), corregirlo
+            await reloadToday();
         } finally {
             setSubmitting(false);
         }
-    }, [hasActiveEntry, loadTodayFichajes]);
+    }, [hasActiveEntry, reloadToday]);
 
-    return { checking, submitting, hasActiveEntry, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday: loadTodayFichajes };
+    return { checking, submitting, hasActiveEntry, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday };
 };

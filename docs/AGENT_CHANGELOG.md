@@ -3,6 +3,18 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (8) — Auditoría de fichajes: fechas, estado en vivo y ajustes por día
+
+| Área | Cambio |
+|------|--------|
+| Calendario web | `toISODate()` usaba `toISOString()` (UTC): en España el día local a medianoche caía en el día anterior, así que el calendario marcaba otro día y el panel enseñaba fichajes que no eran. Nuevo `toLocalISODate`/`parseDateOnly` en `utils/dateUtils.ts` y aplicado a calendario, vacaciones, equipos, turnos, filtros de fechas y fichaje manual |
+| Ajustes | `AdjustFichajeModal` enviaba `...T09:00:00Z` (UTC): un ajuste a las 09:00 se guardaba a las 11:00. Ahora usa la hora local del navegador y muestra la hora local del fichaje. `calculateNaturalDays` cuenta días de calendario (no horas), sin fallar en el cambio de hora |
+| Estado en vivo | `useFichaje` relee estado e historial al volver a la pestaña (`visibilitychange`/`focus`) y tras un error; así un fichaje hecho desde la app no deja el botón web desfasado. En Android, `HomeScreen` refresca en `ON_RESUME` |
+| Gestión por día | El panel del día del calendario web permite fichar entrada/salida si es hoy, pedir la salida de una entrada abierta y ajustar cada fichaje. En Android el día seleccionado ya permitía ajustar; se añade “Solicitar salida” (ADD_EXIT) y un acceso “Fichar ahora” para hoy |
+| Backend | `missingExit` se calcula con el último fichaje real (una salida posterior ya no genera una solicitud fantasma); bloqueo por usuario al crear fichajes (evita entradas duplicadas); los errores de GPS ya no se silencian por un `catch` genérico; el 500 registra usuario/tipo/código para diagnosticar |
+
+Verificación: `tsc` y `npm run build` verdes; app Android `testDebugUnitTest` + `assembleDebug` (pendiente de confirmar en esta entrada); sintaxis del backend.
+
 ## 2026-10-20 (7) — El enlace de reset ya no se rompe al cargar (y App Links)
 
 | Área | Cambio |

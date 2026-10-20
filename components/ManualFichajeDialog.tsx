@@ -3,6 +3,7 @@ import { X, PlusCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fichajeService } from '../services/api';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { toLocalISODate } from '../utils/dateUtils';
 
 export interface ManualUser { id: string; name: string }
 
@@ -15,7 +16,7 @@ interface Props {
     onSaved: () => void;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => toLocalISODate();
 
 /** Manager / admin adds an ENTRADA or SALIDA for someone (e.g. a forgotten exit). A reason is required and audited. */
 export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUsers, onSaved }) => {

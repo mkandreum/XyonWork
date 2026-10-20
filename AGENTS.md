@@ -58,6 +58,10 @@ Legal, security, backups and roadmap live in `docs/compliance/` (start with
 ## Current change log
 
 See `docs/AGENT_CHANGELOG.md`. Latest session:
+- Time-tracking audit: local-date helpers (the web calendar marked the previous day in
+  Spain), local-time adjustment modal, live status refresh (web focus / Android resume),
+  per-day manage panel (clock today, request missing exit) and backend hardening
+  (missing exit, per-user lock, GPS errors no longer swallowed).
 - Password-reset link no longer breaks on load: `boot.js` is stamped with the build
   version (no reload loop) and the reset page keeps the token in `history.state`;
   `boot.js` never auto-reloads `/reset-password`.

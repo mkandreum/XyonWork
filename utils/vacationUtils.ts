@@ -51,8 +51,10 @@ export const isMedicalHoursSubtype = (subtype?: string): boolean => {
 
 /** Calendar days between two dates, both inclusive (weekends count). */
 export const calculateNaturalDays = (start: Date, end: Date): number => {
-    const diffDays = Math.ceil(Math.abs(end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
-    return diffDays + 1;
+    // Normaliza a días de calendario: la diferencia en ms falla al cambiar la hora (23/25 h)
+    const a = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+    const b = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+    return Math.abs(Math.round((b - a) / 86400000)) + 1;
 };
 
 /** Working days between two dates, both inclusive (Saturdays and Sundays excluded). */

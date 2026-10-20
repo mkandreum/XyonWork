@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
 
 interface DateRangePickerProps {
     startDate: string;
@@ -40,13 +41,13 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ startDate, end
     };
 
     const handleDateClick = (date: Date) => {
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = toLocalISODate(date);
 
         if (selectingStart) {
             onChange(dateStr, dateStr);
             setSelectingStart(false);
         } else {
-            const start = new Date(startDate);
+            const start = parseDateOnly(startDate);
             if (date < start) {
                 onChange(dateStr, startDate);
             } else {
@@ -58,18 +59,18 @@ export const DateRangePicker: React.FC<DateRangePickerProps> = ({ startDate, end
 
     const isInRange = (date: Date | null) => {
         if (!date || !startDate || !endDate) return false;
-        const dateStr = date.toISOString().split('T')[0];
+        const dateStr = toLocalISODate(date);
         return dateStr >= startDate && dateStr <= endDate;
     };
 
     const isStartDate = (date: Date | null) => {
         if (!date || !startDate) return false;
-        return date.toISOString().split('T')[0] === startDate;
+        return toLocalISODate(date) === startDate;
     };
 
     const isEndDate = (date: Date | null) => {
         if (!date || !endDate) return false;
-        return date.toISOString().split('T')[0] === endDate;
+        return toLocalISODate(date) === endDate;
     };
 
     const isWeekend = (date: Date | null) => {
