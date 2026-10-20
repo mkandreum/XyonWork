@@ -1,5 +1,5 @@
 # Servicio de copias de seguridad de XyonWork (ver xyon-backup.sh y docs/compliance/06-backup-dr.md)
-FROM alpine:3.20
+FROM alpine:3.24
 
 # postgresql15-client = misma versión mayor que el servidor (postgres:15-alpine)
 RUN apk add --no-cache postgresql15-client restic curl ca-certificates tzdata
