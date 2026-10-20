@@ -5,6 +5,10 @@
  * modules are on and how many active employees the company may have. XYON_MAX_USERS and
  * XYON_MAX_ADMINS override the plan's limits (0 = no limit). See docs/compliance/18-planes.md.
  *
+ * Without XYON_PLAN (instances deployed before plans existed) everything stays on: the default is
+ * `empresa`, so updating the code never takes a module away from a running company. New customers
+ * get their plan explicitly from deploy/new-tenant.cjs.
+ *
  * Changing plan never deletes data: a module that is switched off only stops answering
  * (403 PLAN_REQUIRED) and is hidden in the web and the app; switching it back on shows everything again.
  */
@@ -56,6 +60,9 @@ const FEATURE_NAMES = {
     widgets: 'Diseño del inicio (widgets)'
 };
 
+const DEFAULT_PLAN = 'empresa';
+let warnedUnknown = false;
+
 const limitFromEnv = (name, fallback) => {
     const raw = process.env[name];
     if (raw === undefined || raw === '') return fallback;
@@ -64,8 +71,12 @@ const limitFromEnv = (name, fallback) => {
 };
 
 function currentPlan() {
-    const code = String(process.env.XYON_PLAN || 'profesional').trim().toLowerCase();
-    const key = PLANS[code] ? code : 'profesional';
+    const code = String(process.env.XYON_PLAN || DEFAULT_PLAN).trim().toLowerCase();
+    if (!PLANS[code] && !warnedUnknown) {
+        warnedUnknown = true;
+        console.warn(`[PLAN] XYON_PLAN="${process.env.XYON_PLAN}" is not valid (basico | profesional | empresa): using ${DEFAULT_PLAN}.`);
+    }
+    const key = PLANS[code] ? code : DEFAULT_PLAN;
     const base = PLANS[key];
     return {
         code: key,

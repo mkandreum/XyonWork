@@ -51,7 +51,7 @@ ubicación de oficina y los avisos dentro de la app (sin Firebase) están en tod
 | `XYON_MAX_USERS` | Sustituye el límite de empleados activos del plan (`0` = sin límite). Útil para packs (p. ej. Esencial con 15). |
 | `XYON_MAX_ADMINS` | Sustituye el límite de administradores (`0` = sin límite). |
 
-Un valor no válido se ignora y se usa el del plan. Un `XYON_PLAN` desconocido equivale a `profesional`.
+Un valor no válido se ignora y se usa el del plan. Si `XYON_PLAN` no está definida o es desconocida, se usa `empresa` (todo activo): así actualizar el código nunca quita un módulo a una instancia que ya estaba funcionando. `deploy/new-tenant.cjs` siempre escribe el plan explícitamente.
 
 ## Qué pasa al llegar al límite o bajar de plan
 
