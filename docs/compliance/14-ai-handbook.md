@@ -194,6 +194,9 @@ dinámica y onboarding de empresa.
 - Fase 1 (2026-10-19): fuentes y avatares sin terceros, `AuditLog` append-only, baja de
   usuario sin borrado, arranque de PostgreSQL sin `trust` por red, `Permissions-Policy`,
   política de contraseñas unificada.
+- 2026-10-20 (2): multiempresa (código/URL/QR), MFA y sesiones, altas pendientes de asignar,
+  Oficina/Casa, historial e integridad del registro de jornada, export cifrado y mis datos,
+  borradores legales, alta de clientes, CI, app sin conexión y avisos sin Firebase.
 - 2026-10-20: backups cifrados con restic (servicio `backup`), nóminas con contraseña y
   ficheros privados cifrados (ADR-020/021), informes PDF/CSV por rango (ADR-022), correos con
   la marca de la empresa.
@@ -203,19 +206,11 @@ dinámica y onboarding de empresa.
 - Migraciones automáticas con backup previo.
 - Documentación de compliance en `docs/compliance/`.
 
-### No implementado
-- Multiempresa en Android.
-- Coolify automation.
-- Backups cifrados/offsite.
-- MFA/revocación.
-- Auditoría inmutable.
-- Derechos/export/borrado.
-- Registro de jornada completo.
-- DPIA/DPA/avisos.
-- Self-host fonts/avatares.
-- QR/onboarding.
-- Data Safety Play.
-- Pentest/certificaciones.
+### No implementado (ver 19-auditoria-final.md §4)
+- Firma de DPA, datos societarios, DPIA del cliente, Data Safety en Play Console.
+- Verificación de email, contraseñas filtradas, antivirus de subidas, Play Integrity, pinning.
+- Cierre mensual con acuse, purga al vencer la retención, rol de representantes.
+- Automatización por API de Coolify; pentest externo.
 
 ## 9. Mapa de código
 
