@@ -13,7 +13,7 @@ por sesión; no borrar las anteriores.
 | Gestión por día | El panel del día del calendario web permite fichar entrada/salida si es hoy, pedir la salida de una entrada abierta y ajustar cada fichaje. En Android el día seleccionado ya permitía ajustar; se añade “Solicitar salida” (ADD_EXIT) y un acceso “Fichar ahora” para hoy |
 | Backend | `missingExit` se calcula con el último fichaje real (una salida posterior ya no genera una solicitud fantasma); bloqueo por usuario al crear fichajes (evita entradas duplicadas); los errores de GPS ya no se silencian por un `catch` genérico; el 500 registra usuario/tipo/código para diagnosticar |
 
-Verificación: `tsc` y `npm run build` verdes; app Android `testDebugUnitTest` + `assembleDebug` (pendiente de confirmar en esta entrada); sintaxis del backend.
+Verificación: `tsc` y `npm run build` verdes; app Android `testDebugUnitTest` (46 tests) y `assembleDebug` verdes; sintaxis del backend.
 
 ## 2026-10-20 (7) — El enlace de reset ya no se rompe al cargar (y App Links)
 
