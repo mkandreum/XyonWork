@@ -304,11 +304,11 @@ exports.forgotPassword = async (req, res) => {
         // Dominio real de la app: FRONTEND_URL o, si no esta definido, el de la peticion
         const resetLink = buildAppLink(req, '/reset-password', { token: resetToken, email });
 
-        try {
-            await sendPasswordResetEmail(user.email, resetLink, { baseUrl: getAppBaseUrl(req) });
-        } catch (mailErr) {
-            console.error('Password reset email failed:', mailErr.message);
-        }
+        // El correo se envía en segundo plano: la respuesta no puede depender del SMTP
+        // (misma respuesta exista o no el usuario, así tampoco se filtra por tiempos)
+        const baseUrl = getAppBaseUrl(req);
+        sendPasswordResetEmail(user.email, resetLink, { baseUrl })
+            .catch((mailErr) => console.error('Password reset email failed:', mailErr.message));
 
         res.json({ message: 'If the email exists, a reset link has been sent.' });
     } catch (err) {

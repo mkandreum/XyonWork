@@ -3,6 +3,17 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (9) — Fichajes entre plataformas, turnos de noche y reset lento
+
+| Área | Cambio |
+|------|--------|
+| Secuencia | `createFichaje` validaba entrada/salida solo con los fichajes de *hoy*: un turno que cruza medianoche no podía fichar la salida. Ahora usa el último fichaje real (`isOpenEntry`: mismo día o ≤ `OPEN_ENTRY_MAX_HOURS`, 16 por defecto). `/fichajes/current` aplica la misma regla; `missingExit` queda para entradas más antiguas |
+| Web ↔ app | Un estado desfasado (fichar en web y desfichar en la app) devuelve 409 `SEQUENCE_MISMATCH` con un mensaje claro y el estado real; web y app lo adoptan/releen en el acto |
+| Offline | Un fichaje offline reenviado tras perder la respuesta se reconoce (misma hora y tipo) y responde OK en vez de un rechazo con aviso falso |
+| Reset de contraseña | Sin timeouts SMTP (2 min conectar, 10 min socket) y con `verify()` previo, `/auth/forgot-password` podía tardar minutos. Timeouts de 8/8/20 s, sin `verify()` y envío en segundo plano |
+
+Verificación: 4 tests nuevos (`backend/test/fichajeOpenEntry.test.js`) en verde; `node --check`. No se pudo compilar Android en este equipo (Gradle: «Unable to establish loopback connection»).
+
 ## 2026-10-20 (8) — Auditoría de fichajes: fechas, estado en vivo y ajustes por día
 
 | Área | Cambio |

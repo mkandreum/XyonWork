@@ -9,6 +9,7 @@ const {
     getLastFichajeOfDay,
     getNextFichajeTipo,
     getTodayRange,
+    isOpenEntry,
     localDateKey
 } = require('../utils/fichajeUtils');
 const { selectClosestShift } = require('../services/shiftAssignmentService');
@@ -18,11 +19,12 @@ const { loadOverrideMap, applyOverrideToShift } = require('../services/scheduleO
 
 // Custom error class for validation errors
 class ValidationError extends Error {
-    constructor(message, code) {
+    constructor(message, code, extra) {
         super(message);
         this.name = 'ValidationError';
-        this.statusCode = 400;
+        this.statusCode = code === 'SEQUENCE_MISMATCH' ? 409 : 400;
         this.code = code;
+        this.extra = extra;
     }
 }
 
@@ -142,12 +144,32 @@ exports.createFichaje = async (req, res) => {
                 throw new ValidationError('Ya hay fichajes posteriores a este fichaje sin conexión: solicita un ajuste a tu responsable', 'OFFLINE_CONFLICT');
             }
 
-            // Validar secuencia
-            const lastFichaje = getLastFichajeOfDay(todayFichajes);
-            const expectedTipo = getNextFichajeTipo(lastFichaje);
+            // Reenvío de un fichaje offline cuya respuesta se perdió: ya está registrado, no es un error
+            if (offlineAt) {
+                const already = await tx.fichaje.findFirst({ where: { userId, tipo, timestamp: offlineAt } });
+                if (already) return { fichaje: already, department: user.department, gpsValidation, duplicate: true };
+            }
+
+            // Validar secuencia con el último fichaje REAL del empleado (no solo el de hoy):
+            // un turno de noche cierra su salida pasada la medianoche.
+            const lastFichaje = await tx.fichaje.findFirst({
+                where: { userId, timestamp: { lte: now } },
+                orderBy: { timestamp: 'desc' }
+            });
+            const open = isOpenEntry(lastFichaje, now);
+            const expectedTipo = open ? FichajeTipo.SALIDA : FichajeTipo.ENTRADA;
 
             if (tipo !== expectedTipo) {
-                throw new ValidationError(`Debes fichar ${expectedTipo === FichajeTipo.ENTRADA ? 'entrada' : 'salida'} primero`);
+                // El cliente tenía un estado desfasado (p. ej. fichó en otra plataforma): se le
+                // devuelve el estado real para que se resincronice en vez de un error ambiguo.
+                const hhmm = lastFichaje ? new Date(lastFichaje.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '';
+                throw new ValidationError(
+                    open
+                        ? `Ya tienes una entrada en curso desde las ${hhmm} (¿fichaste en otro dispositivo?). Hemos actualizado tu estado.`
+                        : `Tu jornada ya está cerrada${hhmm ? ` (última salida a las ${hhmm})` : ''}. Hemos actualizado tu estado.`,
+                    'SEQUENCE_MISMATCH',
+                    { status: { hasActiveEntry: open, currentFichaje: open ? lastFichaje : null } }
+                );
             }
 
             // Crear fichaje con coordenadas GPS
@@ -167,6 +189,14 @@ exports.createFichaje = async (req, res) => {
 
             return { fichaje, department: user.department, gpsValidation };
         });
+
+        if (result.duplicate) {
+            return res.json({
+                fichaje: result.fichaje,
+                status: { hasActiveEntry: tipo === FichajeTipo.ENTRADA, currentFichaje: tipo === FichajeTipo.ENTRADA ? result.fichaje : null },
+                turno: null, assignedShift: null, warning: null, gpsValidation: result.gpsValidation, duplicate: true
+            });
+        }
 
         // Determinar estado actual
         const hasActiveEntry = tipo === FichajeTipo.ENTRADA;
@@ -254,7 +284,7 @@ exports.createFichaje = async (req, res) => {
 
         // Handle specific validation errors
         if (error instanceof ValidationError) {
-            return res.status(error.statusCode).json({ error: error.message, ...(error.code ? { code: error.code } : {}) });
+            return res.status(error.statusCode).json({ error: error.message, ...(error.code ? { code: error.code } : {}), ...(error.extra || {}) });
         }
 
         res.status(500).json({ error: 'Error al crear fichaje. Por favor, inténtalo de nuevo.' });
@@ -269,22 +299,12 @@ exports.getCurrentFichaje = async (req, res) => {
     try {
         const userId = req.user.userId;
 
-        // Obtener fichajes del día actual usando fecha local consistente
-        const { today, tomorrow } = getTodayRange();
-
-        const todayFichajes = await prisma.fichaje.findMany({
-            where: {
-                userId,
-                timestamp: {
-                    gte: today,
-                    lt: tomorrow
-                }
-            },
+        // Último fichaje real: la misma regla que al fichar (incluye turnos que cruzan medianoche)
+        const lastFichaje = await prisma.fichaje.findFirst({
+            where: { userId },
             orderBy: { timestamp: 'desc' }
         });
-
-        const lastFichaje = todayFichajes[0] || null;
-        const hasActiveEntry = lastFichaje?.tipo === FichajeTipo.ENTRADA;
+        const hasActiveEntry = isOpenEntry(lastFichaje, new Date());
 
         let turnoInfo = null;
         if (hasActiveEntry) {
@@ -315,17 +335,8 @@ exports.getCurrentFichaje = async (req, res) => {
             }
         }
 
-        // Una entrada abierta de un día anterior (se olvidó fichar la salida). Se mira el
-        // último fichaje real del empleado: si hoy ya hay una salida, no falta nada (turno
-        // de noche que cruza medianoche) y no se ofrece una "salida" que ya existe.
-        const lastOverall = await prisma.fichaje.findFirst({
-            where: { userId },
-            orderBy: { timestamp: 'desc' },
-        });
-        const missingExit = lastOverall?.tipo === FichajeTipo.ENTRADA &&
-            localDateKey(lastOverall.timestamp) < localDateKey(new Date())
-            ? lastOverall
-            : null;
+        // Entrada demasiado antigua para ser una jornada en curso: salida olvidada
+        const missingExit = lastFichaje?.tipo === FichajeTipo.ENTRADA && !hasActiveEntry ? lastFichaje : null;
 
         res.json({
             hasActiveEntry,

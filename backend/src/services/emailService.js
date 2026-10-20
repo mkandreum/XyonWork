@@ -66,6 +66,11 @@ const getTransporter = async () => {
                 user: config.smtpUser,
                 pass: decryptedPassword,
             },
+            // Sin estos límites nodemailer espera 2 min a conectar y 10 min en el socket: un SMTP caído
+            // dejaba colgadas las peticiones (p. ej. el reset de contraseña)
+            connectionTimeout: 8000,
+            greetingTimeout: 8000,
+            socketTimeout: 20000,
             tls: {
                 rejectUnauthorized: process.env.SMTP_TLS_INSECURE !== 'true' // verificar certificado; SMTP_TLS_INSECURE=true solo para certs autofirmados
             }
@@ -74,16 +79,7 @@ const getTransporter = async () => {
         // Create transporter
         const transporter = nodemailer.createTransport(transportConfig);
 
-        // Verify connection logic (NON-BLOCKING)
-        try {
-            await transporter.verify();
-            console.log('✅ [DEBUG] SMTP Connection verified successfully');
-        } catch (verifyError) {
-            console.warn('⚠️ [DEBUG] SMTP Connection Verification Warning:', verifyError.message);
-            console.warn('⚠️ [DEBUG] Proceeding to return transporter anyway (Optimistic)');
-            // Do NOT return null here, let sendMail try its best
-        }
-
+        // Sin verify(): era una conexión SMTP extra por cada correo; sendMail ya informa del fallo
         return transporter;
     } catch (error) {
         console.error('Error configuring email transporter:', error);

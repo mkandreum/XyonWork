@@ -110,7 +110,14 @@ export const useFichaje = () => {
         } catch (error: any) {
             console.error('Error creating fichaje:', error);
             haptic('error');
-            toast.error(error.response?.data?.error || 'Error al registrar fichaje');
+            const data = error.response?.data;
+            // Estado desfasado (p. ej. fichó desde la app): se adopta el estado real del servidor
+            if (data?.code === 'SEQUENCE_MISMATCH' && data.status) {
+                setHasActiveEntry(!!data.status.hasActiveEntry);
+                toast(data.error, { icon: 'ℹ️', duration: 6000 });
+            } else {
+                toast.error(data?.error || 'Error al registrar fichaje');
+            }
             // Si el estado local estaba desfasado (p.ej. ya fichó desde la app), corregirlo
             await reloadToday();
         } finally {

@@ -389,7 +389,29 @@ function getTodayRange(referenceDate = new Date()) {
     return { today, tomorrow };
 }
 
+/**
+ * Horas máximas que una ENTRADA sin salida sigue considerándose "jornada en curso" al cruzar
+ * medianoche (turnos de noche). Pasado ese tiempo se trata como salida olvidada.
+ */
+function openEntryMaxHours() {
+    return Math.max(1, parseInt(process.env.OPEN_ENTRY_MAX_HOURS || '16', 10) || 16);
+}
+
+/**
+ * ¿El último fichaje es una entrada aún abierta? Sirve para todos los clientes (web, app):
+ * misma jornada, o un turno que cruza medianoche dentro del margen.
+ */
+function isOpenEntry(lastFichaje, now = new Date()) {
+    if (!lastFichaje || lastFichaje.tipo !== 'ENTRADA') return false;
+    const at = new Date(lastFichaje.timestamp);
+    if (localDateKey(at) === localDateKey(now)) return true;
+    const ageMs = new Date(now).getTime() - at.getTime();
+    return ageMs >= 0 && ageMs <= openEntryMaxHours() * 3600 * 1000;
+}
+
 module.exports = {
+    isOpenEntry,
+    openEntryMaxHours,
     localDateKey,
     calculateWorkedHours,
     isLateArrival,
