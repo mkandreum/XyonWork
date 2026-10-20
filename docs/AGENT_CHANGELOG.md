@@ -3,6 +3,17 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (6) — Enlace de reset siempre en el dominio del despliegue
+
+| Área | Cambio |
+|------|--------|
+| Reset de contraseña | El enlace del correo se construía con `FRONTEND_URL` y, si faltaba, con el dominio cableado `portalempleado.xyoncloud.win`, así que en instancias con otra URL el botón llevaba a un dominio ajeno. Nuevo `backend/src/utils/appUrl.js`: dominio de `FRONTEND_URL` desde el que se pide (o el primero de la lista) y, si no está definida, el dominio real de la petición (`X-Forwarded-Host`/`Host` + `X-Forwarded-Proto`); sin dominio cableado |
+| Enlaces de alta | `POST /admin/users/import` y `/bulk` usan el mismo resolvedor y le pasan la base a la plantilla (también para el logo) |
+| Seguridad | El host de la petición se valida (etiquetas DNS/IPv6, sin `@`, `/` ni CRLF). Sin dominio determinable el enlace queda relativo, nunca apunta a un tercero. `FRONTEND_URL` sigue teniendo prioridad porque no depende de cabeceras falsificables |
+| Docs | `.env.example` y `docs/API.md` explican la precedencia |
+
+Verificación: `node --check` en los ficheros tocados; 6 tests nuevos (`backend/test/appUrl.test.js`) verdes con `node --test`. `security.test.js` y `plan.test.js` no se pudieron ejecutar en este entorno por falta de `backend/node_modules` (fallo previo, no relacionado).
+
 ## 2026-10-20 (5) — Ajustes de fichaje y salida olvidada
 
 | Área | Cambio |

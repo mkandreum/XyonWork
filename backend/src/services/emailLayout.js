@@ -35,20 +35,23 @@ const escapeHtml = (value) => String(value == null ? '' : value).replace(/[&<>"'
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 
-const resolveLogoUrl = (logoUrl) => {
+const resolveLogoUrl = (logoUrl, baseUrl) => {
   if (!logoUrl) return null;
   if (/^https?:\/\//i.test(logoUrl)) return logoUrl;
-  const base = (process.env.FRONTEND_URL || 'https://portalempleado.xyoncloud.win')
+  // Dominio de la peticion (o FRONTEND_URL). Sin base conocida se omite el logo:
+  // mejor la cabecera sin imagen que un src relativo que el correo no puede cargar.
+  const base = String(baseUrl || process.env.FRONTEND_URL || '')
     .split(',')[0]
     .trim()
     .replace(/\/$/, '');
+  if (!base) return null;
   return `${base}${logoUrl.startsWith('/') ? '' : '/'}${logoUrl}`;
 };
 
 /**
  * Marca de la app (nombre de empresa + logo) desde GlobalSettings.
  */
-const getBranding = async () => {
+const getBranding = async ({ baseUrl } = {}) => {
   try {
     const settings = await prisma.globalSettings.findMany({
       where: { key: { in: ['companyName', 'logoUrl'] } },
@@ -57,7 +60,7 @@ const getBranding = async () => {
     const storedLogo = map.logoUrl && map.logoUrl !== '/default-logo.png' ? map.logoUrl : null;
     return {
       companyName: map.companyName || 'Xyon',
-      logoUrl: resolveLogoUrl(storedLogo),
+      logoUrl: resolveLogoUrl(storedLogo, baseUrl),
     };
   } catch (error) {
     console.warn('⚠️ [EMAIL] Could not load branding, using defaults:', error.message);

@@ -58,6 +58,9 @@ Legal, security, backups and roadmap live in `docs/compliance/` (start with
 ## Current change log
 
 See `docs/AGENT_CHANGELOG.md`. Latest session:
+- Password-reset/invite emails: links now use the deployment domain (FRONTEND_URL or the
+  request host); removed the hard-coded `portalempleado.xyoncloud.win` fallback
+  (`backend/src/utils/appUrl.js`).
 - Fixed Admin → Fichajes “Exportar” (dead button): downloads department monthly CSV.
 - Hardened Calendar “Informe” PDF: logo timeout/error fallback, signature guard, toasts,
   corrected signature canvas scaling.

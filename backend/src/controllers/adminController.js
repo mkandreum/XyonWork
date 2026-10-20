@@ -10,6 +10,7 @@ const { writeEncryptedExport } = require('../services/fullExport');
 const plan = require('../services/plan');
 const Joi = require('joi');
 const { encryptSMTPPassword } = require('../utils/encryptionUtils');
+const { getAppBaseUrl, getConfiguredAppUrl } = require('../utils/appUrl');
 
 const ensureDepartmentSetting = async (department) => {
     if (!department) return;
@@ -331,7 +332,9 @@ function parseCsv(text) {
  * Nucleo comun: valida filas, crea usuarios con contrasena aleatoria NO revelada y envia enlace de alta.
  * @returns {Promise<{results: Array, summary: Object}>}
  */
-async function processUserImport(rows, { dryRun, sendInvites }) {
+async function processUserImport(rows, { dryRun, sendInvites, appBaseUrl }) {
+    // Dominio real de la app para el enlace de alta (FRONTEND_URL o el de la peticion)
+    const baseUrl = appBaseUrl || getConfiguredAppUrl();
     const results = [];
     const seen = new Set();
     // Sin avatar por defecto la interfaz muestra las iniciales (no se envia el nombre a terceros)
@@ -376,9 +379,9 @@ async function processUserImport(rows, { dryRun, sendInvites }) {
             entry.userId = user.id;
             if (sendInvites) {
                 try {
-                    const frontendUrl = (process.env.FRONTEND_URL || 'https://portalempleado.xyoncloud.win').split(',')[0].trim();
-                    const link = `${frontendUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
-                    entry.inviteSent = (await sendPasswordResetEmail(user.email, link, { invite: true })) === true;
+                    if (!baseUrl) throw new Error('No se pudo determinar el dominio de la app para el enlace de alta');
+                    const link = `${baseUrl}/reset-password?token=${resetToken}&email=${encodeURIComponent(user.email)}`;
+                    entry.inviteSent = (await sendPasswordResetEmail(user.email, link, { invite: true, baseUrl })) === true;
                 } catch (mailErr) {
                     console.error('Invite email failed:', mailErr.message);
                 }
@@ -421,7 +424,7 @@ exports.importUsersSafe = async (req, res) => {
         const opts = Array.isArray(req.body) ? {} : req.body;
         const dryRun = opts.dryRun === true;
         const sendInvites = opts.sendInvites !== false;
-        const { results, summary } = await processUserImport(rows, { dryRun, sendInvites });
+        const { results, summary } = await processUserImport(rows, { dryRun, sendInvites, appBaseUrl: getAppBaseUrl(req) });
         if (!dryRun) {
             await logAudit(req.user.userId, AUDIT_ACTIONS.USER_CREATED, 'USER', 'bulk-import', { created: summary.created, total: summary.total }, req);
         }
@@ -440,7 +443,7 @@ exports.importUsers = async (req, res) => {
     try {
         const { rows, error } = extractImportRows(req.body);
         if (error) return res.status(400).json({ error });
-        const { results, summary } = await processUserImport(rows, { dryRun: false, sendInvites: true });
+        const { results, summary } = await processUserImport(rows, { dryRun: false, sendInvites: true, appBaseUrl: getAppBaseUrl(req) });
         await logAudit(req.user.userId, AUDIT_ACTIONS.USER_CREATED, 'USER', 'bulk-import', { created: summary.created, total: summary.total }, req);
         res.json({
             message: 'Import completed',
