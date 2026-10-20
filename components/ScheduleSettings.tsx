@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { scheduleService, adminService } from '../services/api';
 import { shiftService } from '../services/shiftService';
+import { usePlan } from '../hooks/usePlan';
 import { DepartmentSchedule, DayScheduleOverride, DepartmentShift } from '../types';
 import { Clock, Plus, Edit2, CheckCircle, Trash2, Save, X, Calendar, ChevronDown, ChevronUp, Sun } from 'lucide-react';
 import { LoadingState } from './PageState';
@@ -22,6 +23,8 @@ export const ScheduleSettings: React.FC = () => {
     const [schedules, setSchedules] = useState<DepartmentSchedule[]>([]);
     const [departments, setDepartments] = useState<string[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const { has } = usePlan();
+    const shiftsEnabled = has('shifts');
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formData, setFormData] = useState<Partial<DepartmentSchedule>>({});
     const [isCreating, setIsCreating] = useState(false);
@@ -153,7 +156,8 @@ export const ScheduleSettings: React.FC = () => {
 
             // Sync editingShifts for this department
             // Get current ones from DB to compare what was deleted
-            const originalShifts = shifts.filter(s => s.department === formData.department);
+            // Turnos asignables: módulo del plan Empresa
+            const originalShifts = shiftsEnabled ? shifts.filter(s => s.department === formData.department) : [];
 
             // Delete removed
             for (const orig of originalShifts) {
@@ -163,7 +167,7 @@ export const ScheduleSettings: React.FC = () => {
             }
 
             // Create or update
-            for (const shift of editingShifts) {
+            for (const shift of shiftsEnabled ? editingShifts : []) {
                 if (shift.id && !shift.id.startsWith('temp-')) {
                     await shiftService.update(shift.id, shift);
                 } else {
@@ -375,8 +379,8 @@ export const ScheduleSettings: React.FC = () => {
                             </div>
                         </div>
 
-                        {/* Turnos Adicionales */}
-                        <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
+                        {/* Turnos Adicionales (plan Empresa) */}
+                        <div hidden={!shiftsEnabled} className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-700">
                             <div className="flex justify-between items-center mb-4">
                                 <div>
                                     <h5 className="font-semibold text-slate-900 dark:text-white">Turnos Asignables</h5>

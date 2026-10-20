@@ -234,10 +234,29 @@ export const userService = {
     }
 };
 
+/** True when the server refused because the contracted plan does not include the module. */
+export const isPlanRequired = (e: any) => e?.response?.status === 403 && e?.response?.data?.code === 'PLAN_REQUIRED';
+
+/** Lists of a module the plan does not include come back empty instead of breaking the page. */
+const emptyIfNotInPlan = async <T,>(req: Promise<{ data: T }>, empty: T): Promise<T> => {
+    try {
+        return (await req).data;
+    } catch (e) {
+        if (isPlanRequired(e)) return empty;
+        throw e;
+    }
+};
+
+export type PlanFeature = 'payroll' | 'managers' | 'adjustments' | 'lateNotices' | 'push' | 'shifts' | 'import' | 'emailTemplates' | 'widgets';
+export interface PlanInfo { code: 'basico' | 'profesional' | 'empresa'; label: string; maxUsers: number; maxAdmins: number; features: PlanFeature[]; usedUsers: number }
+
+export const planService = {
+    get: async (): Promise<PlanInfo> => (await api.get<PlanInfo>('/plan')).data,
+};
+
 export const payrollService = {
     getAll: async () => {
-        const response = await api.get<Payroll[]>('/payrolls');
-        return response.data;
+        return emptyIfNotInPlan(api.get<Payroll[]>('/payrolls'), []);
     },
     uploadSigned: async (id: string, signedPdfUrl: string) => {
         const response = await api.put<Payroll>(`/payrolls/${id}/signed`, { signedPdfUrl });
@@ -526,12 +545,10 @@ export const adminService = {
 
 export const managerService = {
     getTeamVacations: async (): Promise<VacationRequest[]> => {
-        const res = await api.get('/manager/team-vacations');
-        return res.data;
+        return emptyIfNotInPlan(api.get('/manager/team-vacations'), []);
     },
     getTeamMembers: async (): Promise<User[]> => {
-        const res = await api.get('/manager/team-members');
-        return res.data;
+        return emptyIfNotInPlan(api.get('/manager/team-members'), []);
     },
     approveVacation: async (id: string): Promise<VacationRequest> => {
         const res = await api.patch(`/manager/vacations/${id}/approve`);
@@ -622,12 +639,10 @@ export const scheduleService = {
 
 export const lateNotificationService = {
     getAll: async () => {
-        const response = await api.get<LateArrivalNotification[]>('/late-notifications');
-        return response.data;
+        return emptyIfNotInPlan(api.get<LateArrivalNotification[]>('/late-notifications'), []);
     },
     getSent: async () => {
-        const response = await api.get<LateArrivalNotification[]>('/late-notifications/sent');
-        return response.data;
+        return emptyIfNotInPlan(api.get<LateArrivalNotification[]>('/late-notifications/sent'), []);
     },
     send: async (data: { userId: string; fichajeId: string; fecha: string }) => {
         const response = await api.post<LateArrivalNotification>('/late-notifications', data);
@@ -649,16 +664,13 @@ export const fichajeAdjustmentService = {
         return response.data;
     },
     getMyRequests: async () => {
-        const response = await api.get<FichajeAdjustment[]>('/fichaje-adjustments');
-        return response.data;
+        return emptyIfNotInPlan(api.get<FichajeAdjustment[]>('/fichaje-adjustments'), []);
     },
     getPending: async () => {
-        const response = await api.get<FichajeAdjustment[]>('/fichaje-adjustments/pending');
-        return response.data;
+        return emptyIfNotInPlan(api.get<FichajeAdjustment[]>('/fichaje-adjustments/pending'), []);
     },
     getAll: async () => {
-        const response = await api.get<FichajeAdjustment[]>('/fichaje-adjustments/all');
-        return response.data;
+        return emptyIfNotInPlan(api.get<FichajeAdjustment[]>('/fichaje-adjustments/all'), []);
     },
     approve: async (id: string) => {
         const response = await api.patch<FichajeAdjustment>(`/fichaje-adjustments/${id}/approve`);

@@ -8,10 +8,12 @@ import toast from 'react-hot-toast';
 import { haptic } from '../../utils/haptics';
 import { LoadingState } from '../../components/PageState';
 import { Avatar } from '../../components/Avatar';
+import { usePlan } from '../../hooks/usePlan';
 import { AssignUserDialog } from '../../components/AssignUserDialog';
 
 export const AdminUsers: React.FC = () => {
     const [users, setUsers] = useState<User[]>([]);
+    const { plan, has } = usePlan();
     const [isLoading, setIsLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [searchParams] = useSearchParams();
@@ -205,7 +207,14 @@ export const AdminUsers: React.FC = () => {
     return (
         <div className="space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 animate-slide-up">
-                <h1 className="page-title">Gestión de Usuarios</h1>
+                <div>
+                    <h1 className="page-title">Gestión de Usuarios</h1>
+                    {plan && (
+                        <p className="text-sm text-slate-500 dark:text-slate-400">
+                            Plan {plan.label} · {plan.usedUsers}{plan.maxUsers ? ` de ${plan.maxUsers}` : ''} empleados activos
+                        </p>
+                    )}
+                </div>
                 <div className="flex gap-2">
                     <button
                         onClick={() => setIsDeptModalOpen(true)}
@@ -463,7 +472,7 @@ export const AdminUsers: React.FC = () => {
                                         onChange={e => setFormData({ ...formData, role: e.target.value as any })}
                                     >
                                         <option value="EMPLOYEE">Empleado</option>
-                                        <option value="MANAGER">Manager</option>
+                                        {(has('managers') || formData.role === 'MANAGER') && <option value="MANAGER">Manager</option>}
                                         <option value="ADMIN">Administrador</option>
                                     </select>
                                 </div>

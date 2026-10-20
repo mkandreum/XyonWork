@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
     LayoutDashboard,
     FileText,
@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { notificationService } from '../services/api';
+import { notificationService, PlanFeature } from '../services/api';
+import { usePlan } from './usePlan';
 
 export interface NavItem {
     path: string;
@@ -42,6 +43,15 @@ const ADMIN_ITEMS: NavItem[] = [
     { path: '/admin/news', label: 'Noticias', icon: Newspaper },
     { path: '/admin/settings', label: 'Ajustes', icon: Settings },
 ];
+
+/** Sections that belong to a plan module (hidden when the contracted plan does not include it). */
+export const PATH_FEATURE: Record<string, PlanFeature> = {
+    '/payroll': 'payroll',
+    '/admin/payrolls': 'payroll',
+    '/manager/team': 'managers',
+    '/manager/fichajes': 'managers',
+    '/admin/content-layout': 'widgets',
+};
 
 const VACATION_TITLES = new Set([
     'solicitud aprobada',
@@ -87,9 +97,12 @@ export function useNavItems() {
     const [pendingDots, setPendingDots] = useState<Set<string>>(new Set());
     const [unread, setUnread] = useState<any[]>([]);
 
-    const items: NavItem[] = role === 'ADMIN'
+    const { plan } = usePlan();
+
+    const items: NavItem[] = useMemo(() => (role === 'ADMIN'
         ? ADMIN_ITEMS
-        : role === 'MANAGER' ? [...EMPLOYEE_ITEMS, ...MANAGER_ITEMS] : EMPLOYEE_ITEMS;
+        : role === 'MANAGER' ? [...EMPLOYEE_ITEMS, ...MANAGER_ITEMS] : EMPLOYEE_ITEMS)
+        .filter(item => !plan || !PATH_FEATURE[item.path] || plan.features.includes(PATH_FEATURE[item.path])), [role, plan]);
 
     useEffect(() => {
         if (!role) {

@@ -3,6 +3,18 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (3) — Planes en el producto
+
+`XYON_PLAN` (basico | profesional | empresa) activa módulos y límites; guía en `docs/compliance/18-planes.md`.
+
+| Área | Cambio |
+|------|--------|
+| Backend | `services/plan.js`, `GET /api/plan`, `requireFeature()` en rutas de nóminas, responsables, ajustes, avisos, push, turnos, importación, plantillas y widgets; límite de empleados activos en registro/alta/importación/reactivación; límite de admins; sin responsables las vacaciones van a RRHH |
+| Web | `usePlan`, `PlanGate`, menú y paleta filtrados, pestañas/botones ocultos, listas vacías ante `PLAN_REQUIRED`, contador de plazas en Usuarios |
+| App | `PlanViewModel` (`GET /plan`): pestaña Nóminas y herramientas de admin según plan |
+
+Verificación: backend 13 unitarias; E2E con `XYON_PLAN=basico` (nóminas y plantillas 403, alta de responsable 403, límite de plazas 403, vacaciones OK); tsc; Android compila + unitarias.
+
 ## 2026-10-20 (2) — Fases 3 a 9, auditoría final
 
 | Área | Cambio |

@@ -35,6 +35,9 @@ services:
       - GEO_RETENTION_DAYS=${GEO_RETENTION_DAYS:-30}
       # Plan contratado: basico | profesional | empresa (docs/compliance/18-planes.md)
       - XYON_PLAN=${XYON_PLAN:-profesional}
+      # Opcional: sustituyen los límites del plan (0 = sin límite)
+      - XYON_MAX_USERS=${XYON_MAX_USERS:-}
+      - XYON_MAX_ADMINS=${XYON_MAX_ADMINS:-}
     security_opt:
       - no-new-privileges:true
     cap_drop:

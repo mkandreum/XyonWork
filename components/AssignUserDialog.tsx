@@ -5,6 +5,7 @@ import { adminService } from '../services/api';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { haptic } from '../utils/haptics';
 import { User } from '../types';
+import { usePlan } from '../hooks/usePlan';
 
 /**
  * Completes a self sign-up: HR assigns department, job title and role
@@ -15,6 +16,7 @@ export const AssignUserDialog: React.FC<{ user: User | null; departments: string
     const [newDepartment, setNewDepartment] = useState('');
     const [position, setPosition] = useState('');
     const [role, setRole] = useState<'EMPLOYEE' | 'MANAGER'>('EMPLOYEE');
+    const { has } = usePlan();
     const [busy, setBusy] = useState(false);
     useEscapeKey(!!user && !busy, onClose);
 
@@ -77,7 +79,7 @@ export const AssignUserDialog: React.FC<{ user: User | null; departments: string
                         <label htmlFor="assign-position" className="label">Puesto</label>
                         <input id="assign-position" className="field" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="Ej. Técnico de soporte" maxLength={100} />
                     </div>
-                    <fieldset>
+                    <fieldset hidden={!has('managers')}>
                         <legend className="label">Rol</legend>
                         <div className="flex gap-1 p-1 rounded-full border-thick border-ink dark:border-slate-700">
                             {([['EMPLOYEE', 'Empleado'], ['MANAGER', 'Responsable del dpto.']] as const).map(([value, label]) => (

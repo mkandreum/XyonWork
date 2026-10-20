@@ -9,7 +9,7 @@ interface DayDetailPanelProps {
     badgeDetail?: string;
     stats?: FichajeDayStats;
     adjustments: FichajeAdjustment[];
-    onAdjust: (fichaje: Fichaje) => void;
+    onAdjust?: (fichaje: Fichaje) => void;
     onClose: () => void;
 }
 
@@ -75,7 +75,7 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({ date, badgeLabel
                                 <span className="flex-1 text-sm font-medium text-slate-700 dark:text-slate-300">{f.tipo === 'ENTRADA' ? 'Entrada' : 'Salida'}</span>
                                 <span className="font-mono font-semibold text-sm tabular-nums text-slate-900 dark:text-white">{formatTime(f.timestamp)}</span>
                                 {style && <span className={`px-2 py-0.5 rounded-full text-2xs font-medium ${style.className}`}>{style.label}</span>}
-                                {(!request || request.status !== FichajeAdjustmentStatus.PENDING) && (
+                                {onAdjust && (!request || request.status !== FichajeAdjustmentStatus.PENDING) && (
                                     <button
                                         onClick={() => onAdjust(f)}
                                         aria-label={`Solicitar ajuste del fichaje de ${formatTime(f.timestamp)}`}

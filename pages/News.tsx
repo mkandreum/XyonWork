@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { newsService, lateNotificationService } from '../services/api';
+import { usePlan } from '../hooks/usePlan';
 import { NewsItem, LateArrivalNotification } from '../types';
 import { Calendar, Tag, X, AlertTriangle, CheckCircle, Clock } from 'lucide-react';
 
@@ -9,6 +10,7 @@ export const NewsPage: React.FC = () => {
   // State for sub-tabs and data
   const { user } = useAuth() as any;
   const [activeTab, setActiveTab] = useState<'news' | 'attendance'>('news');
+  const { has } = usePlan();
   // Removed attendanceSubTab state
   const [news, setNews] = useState<NewsItem[]>([]);
   const [warnings, setWarnings] = useState<LateArrivalNotification[]>([]);
@@ -134,7 +136,7 @@ export const NewsPage: React.FC = () => {
         </div>
 
         {/* Tabs */}
-        <div className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-control self-start transition-colors animate-slide-up delay-75">
+        <div hidden={!has('lateNotices')} className="flex bg-slate-100 dark:bg-slate-800 p-1 rounded-control self-start transition-colors animate-slide-up delay-75">
           <button
             onClick={() => setActiveTab('news')}
             className={`px-4 py-2 text-sm font-medium rounded-md transition-all ${activeTab === 'news'
