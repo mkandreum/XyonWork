@@ -7,6 +7,7 @@ const rateLimit = require('express-rate-limit');
 const { ipKeyGenerator } = rateLimit;
 const { getRealIp } = require('./utils/requestInfo');
 const { getTodayRange } = require('./utils/fichajeUtils');
+const { buildAssetLinks } = require('./utils/appLinks');
 const { notifyUser } = require('./services/notificationService');
 require('dotenv').config();
 
@@ -203,6 +204,19 @@ app.get('/push-sw.js', (req, res) => {
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
     res.sendFile(path.join(__dirname, '../public/push-sw.js'));
+});
+
+// Android App Links: asociacion del dominio con la app (abre el reset de contraseña en
+// la app). Requiere ANDROID_APP_CERT_SHA256; sin configurar devuelve 404 y el enlace
+// sigue abriendose en el navegador.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+    const assetLinks = buildAssetLinks();
+    if (!assetLinks) {
+        console.warn('[app-links] ANDROID_APP_CERT_SHA256 no configurado: los enlaces se abren en el navegador');
+        return res.status(404).json({ error: 'App Links no configurados' });
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300');
+    res.json(assetLinks);
 });
 
 // Static files (build from frontend) with aggressive caching for hashed assets

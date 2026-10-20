@@ -23,6 +23,10 @@ services:
       - ADMIN_EMAIL=${ADMIN_EMAIL:-admin@xyonempleados.com}
       - ADMIN_INITIAL_PASSWORD=${ADMIN_INITIAL_PASSWORD:-}
       - FRONTEND_URL=${FRONTEND_URL:-}
+      # Android App Links: huella SHA-256 del keystore de release (Play Console → App integrity).
+      # Sin ella, los enlaces de reset del correo se abren en el navegador.
+      - ANDROID_APP_PACKAGE=${ANDROID_APP_PACKAGE:-com.xyon.empleados}
+      - ANDROID_APP_CERT_SHA256=${ANDROID_APP_CERT_SHA256:-}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}

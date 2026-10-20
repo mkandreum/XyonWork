@@ -3,6 +3,17 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (7) — El enlace de reset ya no se rompe al cargar (y App Links)
+
+| Área | Cambio |
+|------|--------|
+| Bug reset | `public/boot.js` comparaba un `ASSET_VERSION` **cableado** (`1773138926`) con `/api/version`, que cambia en cada build: la página se recargaba sola y `ResetPassword` ya había borrado el `?token=` del address bar, así que el enlace acababa en “Enlace roto” o en un bucle de recargas |
+| Versión | `scripts/stamp-boot.js` (nuevo `postbuild`) sella `dist/boot.js` con la misma versión de `backend/version.json`; CI falla si falta el placeholder. `public/boot.js` conserva `__BUILD_VERSION__` |
+| Token | `boot.js` no recarga en `/reset-password` (el token de un solo uso vive en la URL) y `ResetPassword` conserva token/email en `history.state` al limpiar la URL, de modo que una recarga no rompe el enlace |
+| App Links | `GET /.well-known/assetlinks.json` en el backend (`ANDROID_APP_CERT_SHA256`, `ANDROID_APP_PACKAGE`) y filtro de App Link en la app para `https://work.xyoncloud.win/reset-password`; sin huella configurada el enlace sigue abriéndose en el navegador |
+
+Verificación: `npm run build` (tsc + vite + postbuild) y `dist/boot.js` sellado; `node --test` del backend (4 tests nuevos de assetlinks); app Android `assembleDebug` y 46 tests JVM en verde, incluido `DeepLinksTest`. Reproducido en navegador contra `work.xyoncloud.win`: antes acababa en “Enlace roto” tras la recarga automática.
+
 ## 2026-10-20 (6) — Enlace de reset siempre en el dominio del despliegue
 
 | Área | Cambio |

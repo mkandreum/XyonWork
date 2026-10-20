@@ -20,6 +20,7 @@ Base: `https://<host>/api`. JSON salvo subidas (multipart). Cabecera de auth: `A
 | Metodo | Ruta | Notas |
 |---|---|---|
 | GET | /health, /version | |
+| GET | /.well-known/assetlinks.json | App Links de Android; 404 si no hay `ANDROID_APP_CERT_SHA256` |
 | POST | /auth/register | requiere `invitationCode` |
 | POST | /auth/login | |
 | POST | /auth/forgot-password `{email}` | respuesta generica |
