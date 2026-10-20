@@ -3,6 +3,19 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (12) — Calendario rediseñado (gestión de fichajes) y enlaces directos
+
+| Área | Cambio |
+|------|--------|
+| Calendario | Celdas con las horas del día, aviso de incidencia sin resolver (sin ajuste pedido), horas extra en naranja, ausencias/vacaciones/sin fichar con su color, hoy con aro y horas en directo (la entrada abierta cuenta hasta ahora). Leyenda con contadores del mes y resumen: horas totales vs programadas con barra, días trabajados y media/día. Mismo estilo XyonWork (lima, lila, sol, coral, azul) |
+| Detalle del día | Sesiones entrada→salida con duración, estado del ajuste («Esperando aprobación del responsable») y total frente a las horas previstas. En móvil es una hoja inferior (portal a `body`, por encima de la barra); en escritorio, el panel lateral |
+| Utilidades | `utils/calendarDay.ts` (horas previstas del horario, horas en directo, parejas entrada/salida, incidencias) |
+| Fallo | `AuthProvider` cargaba la sesión en un `useEffect`: `ProtectedRoute` veía «sin usuario» en el primer render y redirigía a `/login` y de ahí a Inicio, así que recargar `/calendar` (o abrir un enlace directo) acababa siempre en Inicio. Ahora la sesión se lee en el primer render |
+
+Pendiente: los turnos de noche (entrada un día, salida al siguiente) siguen contando 0 h en el cálculo diario del backend (`calculateWorkedHours` solo empareja dentro del mismo día).
+
+Verificación: `tsc` verde; comprobado en navegador con una API de pruebas (escritorio y móvil).
+
 ## 2026-10-20 (11) — Hotfix: 500 al fichar (bloqueo por usuario)
 
 `createFichaje` tomaba el bloqueo por usuario con `$queryRaw` sobre `pg_advisory_xact_lock`, que devuelve `void`: Prisma lanza «Failed to deserialize column of type 'void'» y **todos** los fichajes (web y app) respondían 500. Ahora usa `$executeRaw`. El bloqueo se introdujo en el commit `6ebefce` (entrada 8).

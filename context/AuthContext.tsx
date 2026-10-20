@@ -18,19 +18,26 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  // The stored session is read on the very first render: if it were loaded in an effect,
+  // ProtectedRoute would see "no user" first and bounce a reload or deep link (/calendar,
+  // a notification link...) to /login, and from there to Home.
+  const [user, setUser] = useState<User | null>(() => {
+    // Session = HttpOnly cookie (expiry kept in localStorage) or a legacy token until it expires
+    try {
+      const storedUser = authService.getCurrentUser();
+      return storedUser && hasLiveSession() ? storedUser : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    // Session = HttpOnly cookie (expiry kept in localStorage) or a legacy token until it expires
-    const storedUser = authService.getCurrentUser();
-    if (storedUser && hasLiveSession()) {
-      setUser(storedUser);
-    } else if (storedUser) {
+    if (!user && authService.getCurrentUser()) {
       console.warn('Stored session is expired, clearing it');
       authService.logout();
     }
-    setIsLoading(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const login = async (email: string, password: string) => {

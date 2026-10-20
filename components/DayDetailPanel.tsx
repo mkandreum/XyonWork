@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Pencil, Clock } from 'lucide-react';
+import { X, Pencil, Clock, AlertTriangle, ArrowRight } from 'lucide-react';
 import { Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, FichajeDayStats } from '../types';
+import { formatHoursMinutes, pairFichajes } from '../utils/calendarDay';
 
 interface DayDetailPanelProps {
     date: Date;
@@ -9,6 +10,10 @@ interface DayDetailPanelProps {
     badgeDetail?: string;
     stats?: FichajeDayStats;
     adjustments: FichajeAdjustment[];
+    /** Hours worked that day (an open entry counts up to now when the day is today). */
+    workedHours?: number;
+    /** Hours the schedule expects for that day. */
+    expectedHours?: number;
     onAdjust?: (fichaje: Fichaje) => void;
     /** Open entry without exit: ask a manager to add the exit. */
     onRequestExit?: (entry: Fichaje) => void;
@@ -21,29 +26,51 @@ const formatTime = (timestamp: string) =>
     new Date(timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 
 const ADJUSTMENT_STYLE: Record<string, { label: string; className: string }> = {
-    [FichajeAdjustmentStatus.PENDING]: { label: 'Ajuste pendiente', className: 'bg-warning-soft text-warning-ink dark:bg-amber-900/30 dark:text-amber-300' },
-    [FichajeAdjustmentStatus.APPROVED]: { label: 'Ajuste aprobado', className: 'bg-success-soft text-success-ink dark:bg-green-900/30 dark:text-green-300' },
-    [FichajeAdjustmentStatus.REJECTED]: { label: 'Ajuste rechazado', className: 'bg-danger-soft text-danger-ink dark:bg-red-900/30 dark:text-red-300' },
+    [FichajeAdjustmentStatus.PENDING]: { label: 'Esperando aprobación del responsable', className: 'bg-sun-soft text-sun-ink dark:bg-amber-900/30 dark:text-amber-300' },
+    [FichajeAdjustmentStatus.APPROVED]: { label: 'Ajuste aprobado', className: 'bg-lime-soft text-lime-ink dark:bg-green-900/30 dark:text-green-300' },
+    [FichajeAdjustmentStatus.REJECTED]: { label: 'Ajuste rechazado', className: 'bg-coral-soft text-coral-ink dark:bg-red-900/30 dark:text-red-300' },
 };
 
-/** Details of the selected calendar day: status, clock records and adjustment requests. */
+/** A clock time that can be adjusted (pencil) when the plan allows requests. */
+const TimeButton: React.FC<{ fichaje: Fichaje; request?: FichajeAdjustment; onAdjust?: (f: Fichaje) => void }> = ({ fichaje, request, onAdjust }) => {
+    const canAdjust = !!onAdjust && (!request || request.status !== FichajeAdjustmentStatus.PENDING);
+    const time = formatTime(fichaje.timestamp);
+    if (!canAdjust) {
+        return <span className="font-display font-black text-lg tabular-nums text-ink dark:text-white">{time}</span>;
+    }
+    return (
+        <button
+            type="button"
+            onClick={() => onAdjust!(fichaje)}
+            aria-label={`Solicitar ajuste del fichaje de ${time}`}
+            title="Solicitar ajuste"
+            className="press group inline-flex items-center gap-1.5 rounded-control px-2 py-1 -mx-2 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+        >
+            <span className="font-display font-black text-lg tabular-nums text-ink dark:text-white">{time}</span>
+            <Pencil size={13} className="text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
+        </button>
+    );
+};
+
+/** Details of the selected calendar day: status, entry/exit sessions, adjustment requests and the total. */
 export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
-    date, badgeLabel, badgeDetail, stats, adjustments, onAdjust, onRequestExit, dayAction, onClose,
+    date, badgeLabel, badgeDetail, stats, adjustments, workedHours, expectedHours, onAdjust, onRequestExit, dayAction, onClose,
 }) => {
     const fichajes = stats?.fichajes ?? [];
-    const openEntry = fichajes.length % 2 === 1 && fichajes[fichajes.length - 1]?.tipo === 'ENTRADA'
-        ? fichajes[fichajes.length - 1] : null;
+    const pairs = pairFichajes(fichajes);
+    const openEntry = pairs.length > 0 && !pairs[pairs.length - 1].salida ? pairs[pairs.length - 1].entrada : null;
     const issues = [
         stats?.isLate && 'Entrada tarde',
         stats?.isEarlyDeparture && 'Salida temprana',
         stats && fichajes.length > 0 && !stats.isComplete && 'Registro incompleto',
     ].filter(Boolean) as string[];
+    const total = workedHours ?? stats?.horasTrabajadas ?? 0;
 
     return (
         <section className="card p-4 sm:p-5 animate-fade-in" aria-label="Detalle del día">
             <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                    <h3 className="text-lg font-semibold text-slate-900 dark:text-white capitalize">
+                    <h3 className="font-display font-black text-lg sm:text-xl tracking-tight uppercase text-ink dark:text-white">
                         {date.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}
                     </h3>
                     {badgeLabel && (
@@ -52,7 +79,7 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                         </p>
                     )}
                 </div>
-                <button onClick={onClose} aria-label="Cerrar detalle" className="p-2 -m-2 rounded-control text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
+                <button onClick={onClose} aria-label="Cerrar detalle" className="press w-10 h-10 -m-1 grid place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800">
                     <X size={18} />
                 </button>
             </div>
@@ -60,7 +87,9 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
             {issues.length > 0 && (
                 <ul className="mt-3 flex flex-wrap gap-2">
                     {issues.map(issue => (
-                        <li key={issue} className="px-2.5 py-1 rounded-full text-xs font-medium bg-warning-soft text-warning-ink dark:bg-amber-900/30 dark:text-amber-300">{issue}</li>
+                        <li key={issue} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-sun-soft text-sun-ink dark:bg-amber-900/30 dark:text-amber-300">
+                            <AlertTriangle size={12} aria-hidden="true" />{issue}
+                        </li>
                     ))}
                 </ul>
             )}
@@ -72,27 +101,30 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                 </p>
             )}
 
-            {fichajes.length > 0 ? (
-                <ul className="mt-4 divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-control overflow-hidden">
-                    {fichajes.map(f => {
-                        const request = adjustments.find(a => a.fichajeId === f.id);
+            {pairs.length > 0 ? (
+                <ul className="mt-4 flex flex-col gap-2">
+                    {pairs.map(p => {
+                        const reqIn = adjustments.find(a => a.fichajeId === p.entrada.id);
+                        const reqOut = p.salida ? adjustments.find(a => a.fichajeId === p.salida!.id) : undefined;
+                        const request = reqIn || reqOut;
                         const style = request ? ADJUSTMENT_STYLE[request.status] : undefined;
+                        const pending = request?.status === FichajeAdjustmentStatus.PENDING;
                         return (
-                            <li key={f.id} className="flex items-center gap-3 px-3 py-2.5">
-                                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${f.tipo === 'ENTRADA' ? 'bg-blue-500' : 'bg-success'}`} aria-hidden="true" />
-                                <span className="flex-1 text-sm font-medium text-slate-700 dark:text-slate-300">{f.tipo === 'ENTRADA' ? 'Entrada' : 'Salida'}</span>
-                                <span className="font-mono font-semibold text-sm tabular-nums text-slate-900 dark:text-white">{formatTime(f.timestamp)}</span>
-                                {style && <span className={`px-2 py-0.5 rounded-full text-2xs font-medium ${style.className}`}>{style.label}</span>}
-                                {onAdjust && (!request || request.status !== FichajeAdjustmentStatus.PENDING) && (
-                                    <button
-                                        onClick={() => onAdjust(f)}
-                                        aria-label={`Solicitar ajuste del fichaje de ${formatTime(f.timestamp)}`}
-                                        title="Solicitar ajuste"
-                                        className="p-2 rounded-control text-slate-600 dark:text-slate-400 hover:bg-blue-50 hover:text-blue-700 dark:hover:bg-blue-900/30 dark:hover:text-blue-400 transition-colors"
-                                    >
-                                        <Pencil size={14} />
-                                    </button>
-                                )}
+                            <li
+                                key={p.entrada.id}
+                                className={`rounded-control border-l-4 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 ${pending ? 'border-sun' : p.salida ? 'border-lime' : 'border-blue-600'}`}
+                            >
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                    <TimeButton fichaje={p.entrada} request={reqIn} onAdjust={onAdjust} />
+                                    <ArrowRight size={14} className="text-slate-400" aria-hidden="true" />
+                                    {p.salida
+                                        ? <TimeButton fichaje={p.salida} request={reqOut} onAdjust={onAdjust} />
+                                        : <span className="inline-flex items-center gap-1.5 text-sm font-bold text-blue-600 dark:text-blue-400"><span className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" aria-hidden="true" />En curso</span>}
+                                    <span className="ml-auto px-2 py-0.5 rounded-full text-xs font-bold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 tabular-nums">
+                                        {formatHoursMinutes(p.hours)}
+                                    </span>
+                                </div>
+                                {style && <p className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${style.className}`}>{style.label}</p>}
                             </li>
                         );
                     })}
@@ -114,8 +146,14 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
 
             {dayAction && <div className="mt-3">{dayAction}</div>}
 
-            {stats && fichajes.length > 0 && (
-                <p className="mt-3 text-sm text-slate-600 dark:text-slate-400">Horas trabajadas: <span className="font-semibold text-slate-900 dark:text-white">{stats.horasTrabajadas}h</span></p>
+            {(pairs.length > 0 || (expectedHours ?? 0) > 0) && (
+                <div className="mt-3 flex items-center justify-between gap-3 rounded-control bg-lime text-ink px-4 py-3">
+                    <span className="font-extrabold">Total</span>
+                    <span className="text-right">
+                        <span className="font-display font-black text-xl tabular-nums">{formatHoursMinutes(total) || '0h'}</span>
+                        {(expectedHours ?? 0) > 0 && <span className="block text-xs font-semibold text-ink/70">de {formatHoursMinutes(expectedHours!)} previstas</span>}
+                    </span>
+                </div>
             )}
         </section>
     );

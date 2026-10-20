@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import SignatureModal from '../components/SignatureModal';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, CheckCircle2, AlertTriangle, Clock, MapPin, Search, Plane } from 'lucide-react';
-import { StatCard } from '../components/StatCard';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, AlertTriangle, AlertCircle, Clock, Plane, Radio, TrendingUp, Coffee, RefreshCw } from 'lucide-react';
+import { CalendarMonthSummary } from '../components/CalendarMonthSummary';
 import { BlobIcon } from '../components/Shapes';
 import { fichajeService, vacationService, fichajeAdjustmentService, scheduleService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +20,9 @@ import { downloadAttendanceReport } from '../utils/attendanceReport';
 import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
 import { usePlan } from '../hooks/usePlan';
 import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
+import { expectedHoursFor, formatHM, hasUnresolvedIssue, isOvertime, workedHours } from '../utils/calendarDay';
+import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 
 function isBetween(target: Date, start: Date, end: Date) {
   const t = target.getTime();
@@ -58,6 +62,12 @@ export const CalendarPage: React.FC = () => {
   const [fichajeDays, setFichajeDays] = useState<Record<string, FichajeDayStats>>({});
   const [vacations, setVacations] = useState<VacationRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  // Minute tick: today's open entry counts up to now
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(t);
+  }, []);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [downloading, setDownloading] = useState(false);
   const [myRecordOpen, setMyRecordOpen] = useState(false);
@@ -106,7 +116,14 @@ export const CalendarPage: React.FC = () => {
       setVacations(vacs);
       setAdjustments(myAdjustments);
 
-      // Load employee's own shift assignments for cuadrante view
+      // Department schedule: scheduled hours of the month (everyone) and cuadrante view (employees)
+      try {
+        const schedules = await scheduleService.get(user.department || 'General');
+        if (Array.isArray(schedules)) setDepartmentSchedules(schedules);
+        else setDepartmentSchedules(schedules ? [schedules] : []);
+      } catch { setDepartmentSchedules([]); }
+
+      // Employee's own shift assignments for the cuadrante view
       if (!isManagerOrAdmin) {
         try {
           const shifts = await userShiftAssignmentService.getUserShifts(
@@ -116,12 +133,6 @@ export const CalendarPage: React.FC = () => {
           );
           setMyShiftAssignments(shifts);
         } catch { setMyShiftAssignments([]); }
-
-        try {
-          const schedules = await scheduleService.get(user.department || 'General');
-          if (Array.isArray(schedules)) setDepartmentSchedules(schedules);
-          else setDepartmentSchedules([schedules]);
-        } catch { setDepartmentSchedules([]); }
       }
     } catch (error) {
       console.error('Error loading calendar data:', error);
@@ -237,10 +248,10 @@ export const CalendarPage: React.FC = () => {
 
     const goodDay = stats.isComplete && !stats.isLate && !stats.isEarlyDeparture;
     if (goodDay) {
-      return { color: 'bg-lime', textColor: 'text-ink', label: `Fichado correcto · ${stats.horasTrabajadas}h`, shortLabel: '✓', detail: `${stats.horasTrabajadas}h` };
+      return { color: 'bg-lime', textColor: 'text-ink', label: 'Fichado correcto', shortLabel: '✓' };
     }
 
-    return { color: 'bg-sun', textColor: 'text-ink', label: 'Incidencia', shortLabel: '!', detail: `${stats.horasTrabajadas}h` };
+    return { color: 'bg-sun', textColor: 'text-ink', label: 'Incidencia', shortLabel: '!' };
   };
 
   const selectedBadge = selectedDay ? getDayBadge(selectedDay) : null;
@@ -270,15 +281,64 @@ export const CalendarPage: React.FC = () => {
     </div>
   ) : null;
 
-  const monthStats = Object.values(fichajeDays);
-  const okDays = monthStats.filter(s => s.isComplete && !s.isLate && !s.isEarlyDeparture).length;
-  const incidentDays = monthStats.filter(s => s.isLate || s.isEarlyDeparture).length;
-  const hours = monthStats.reduce((acc, s) => acc + s.horasTrabajadas, 0);
-  const vacationCount = vacations.filter(v => {
-    if (v.status !== 'APPROVED') return false;
-    const start = parseDateOnly(v.startDate);
-    return start.getMonth() === currentMonth.getMonth() && start.getFullYear() === currentMonth.getFullYear();
-  }).length;
+  // ── Day model: worked/scheduled hours, overtime, unresolved issues, absence ──
+  const todayIso = toLocalISODate(now);
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const mainSchedule = departmentSchedules[0] ?? null;
+  const absenceFor = (date: Date) => vacations.find(v =>
+    v.status === 'APPROVED' && isBetween(date, parseDateOnly(v.startDate), parseDateOnly(v.endDate)));
+
+  const dayInfo = (date: Date) => {
+    const iso = toLocalISODate(date);
+    const stats = fichajeDays[iso];
+    const isToday = iso === todayIso;
+    const absence = absenceFor(date);
+    const worked = workedHours(stats, now, isToday);
+    const expected = absence ? 0 : expectedHoursFor(date, stats, mainSchedule);
+    const hasRecords = !!stats && stats.fichajes.length > 0;
+    return {
+      iso, stats, isToday, absence, worked, expected, hasRecords,
+      live: isToday && hasRecords && stats!.fichajes[stats!.fichajes.length - 1].tipo === 'ENTRADA',
+      issue: hasUnresolvedIssue(stats, adjustments, isToday),
+      overtime: isOvertime(worked, expected),
+      missed: !hasRecords && !absence && expected > 0 && date < startOfToday,
+    };
+  };
+
+  const month = (() => {
+    const m = { worked: 0, scheduled: 0, daysWorked: 0, workingDays: 0, overtimeHours: 0, overtimeDays: 0, issues: 0, vacationDays: 0, absenceDays: 0, missedDays: 0, live: false };
+    days.filter(d => d.getMonth() === currentMonth.getMonth()).forEach(d => {
+      const i = dayInfo(d);
+      m.worked += i.worked;
+      m.scheduled += i.expected;
+      if (i.expected > 0) m.workingDays++;
+      if (i.hasRecords) m.daysWorked++;
+      if (i.overtime) { m.overtimeDays++; m.overtimeHours += i.worked - i.expected; }
+      if (i.issue) m.issues++;
+      if (i.absence) { if (i.absence.type === 'VACATION') m.vacationDays++; else m.absenceDays++; }
+      if (i.missed) m.missedDays++;
+      if (i.live) m.live = true;
+    });
+    return m;
+  })();
+
+  const legend: { icon: React.ComponentType<{ size?: number; strokeWidth?: number }>; tone: string; label: string; count?: number }[] = [
+    { icon: Clock, tone: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300', label: 'Trabajado', count: month.daysWorked },
+    ...(month.live ? [{ icon: Radio, tone: 'bg-lime text-ink', label: 'Fichando ahora' }] : []),
+    { icon: TrendingUp, tone: 'bg-sun-soft text-sun-ink dark:bg-amber-900/30 dark:text-amber-300', label: 'Horas extra', count: month.overtimeDays },
+    { icon: AlertTriangle, tone: 'bg-sun text-ink', label: 'Incidencias sin resolver', count: month.issues },
+    { icon: AlertCircle, tone: 'bg-coral-soft text-coral-ink dark:bg-red-900/30 dark:text-red-300', label: 'Sin fichar', count: month.missedDays },
+    { icon: Plane, tone: 'bg-blue-600 text-white', label: 'Vacaciones', count: month.vacationDays },
+    { icon: Coffee, tone: 'bg-lilac-soft text-lilac-ink dark:bg-lilac/20 dark:text-lilac', label: 'Otras ausencias', count: month.absenceDays },
+  ];
+
+  const isDesktop = useMediaQuery('(min-width: 1024px)');
+  const closeDay = () => setSelectedDay(null);
+  useEscapeKey(!!selectedDay, closeDay);
+  const goToday = () => {
+    setCurrentMonth(new Date(now.getFullYear(), now.getMonth(), 1));
+    setSelectedDay(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  };
 
   const views: { id: typeof view; label: string; show: boolean }[] = [
     { id: 'calendario', label: 'Mi calendario', show: true },
@@ -332,23 +392,29 @@ export const CalendarPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Month */}
             <section className="card p-4 sm:p-6 lg:col-span-7 animate-slide-up delay-75" aria-label={`Calendario de ${monthLabel}`}>
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between gap-2 mb-4">
                 <button aria-label="Mes anterior" onClick={prevMonth} className="press w-11 h-11 grid place-items-center rounded-full border-thick border-ink dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
                   <ChevronLeft size={20} aria-hidden="true" />
                 </button>
-                <h2 className="font-display font-black text-2xl tracking-tight first-letter:uppercase text-ink dark:text-white">{monthLabel}</h2>
-                <button aria-label="Mes siguiente" onClick={nextMonth} className="press w-11 h-11 grid place-items-center rounded-full border-thick border-ink dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
-                  <ChevronRight size={20} aria-hidden="true" />
-                </button>
+                <h2 className="font-display font-black text-lg sm:text-xl tracking-tight text-center first-letter:uppercase text-ink dark:text-white">{monthLabel}</h2>
+                <div className="flex items-center gap-1.5">
+                  <button onClick={goToday} className="press hidden sm:inline-flex h-11 items-center px-3 rounded-full text-sm font-extrabold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">Hoy</button>
+                  <button aria-label="Actualizar" onClick={() => loadData(currentMonth)} disabled={loading} className="press hidden sm:grid w-11 h-11 place-items-center rounded-full text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50">
+                    <RefreshCw size={16} className={loading ? 'animate-spin' : ''} aria-hidden="true" />
+                  </button>
+                  <button aria-label="Mes siguiente" onClick={nextMonth} className="press w-11 h-11 grid place-items-center rounded-full border-thick border-ink dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
+                    <ChevronRight size={20} aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-7 mb-1">
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5">
                 {weekdayLabels.map(l => (
                   <div key={l} className="py-1 text-center text-xs font-extrabold text-slate-500 dark:text-slate-400">{l.charAt(0)}</div>
                 ))}
               </div>
 
-              {loading ? (
+              {loading && Object.keys(fichajeDays).length === 0 ? (
                 <div className="h-[340px] grid place-items-center">
                   <div className="flex flex-col items-center gap-2 text-slate-500">
                     <Clock className="animate-spin text-blue-600" size={28} aria-hidden="true" />
@@ -356,67 +422,98 @@ export const CalendarPage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-7 gap-y-1">
+                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
                   {days.map((d, i) => {
-                    const isToday = toLocalISODate(d) === toLocalISODate(new Date());
                     const inMonth = d.getMonth() === currentMonth.getMonth();
-                    const isSelected = !!selectedDay && toLocalISODate(d) === toLocalISODate(selectedDay);
-                    const badge = inMonth ? getDayBadge(d) : null;
+                    if (!inMonth) return <div key={i} aria-hidden="true" />;
+                    const info = dayInfo(d);
+                    const badge = getDayBadge(d);
+                    const isSelected = !!selectedDay && info.iso === toLocalISODate(selectedDay);
+                    const isVacation = info.absence?.type === 'VACATION';
+                    const isWeekend = d.getDay() === 0 || d.getDay() === 6;
+                    // Flat state colours, same palette as the app: lilac absence · blue vacation · coral missed
+                    const surface = isSelected
+                      ? 'bg-blue-600 border-blue-600 text-white'
+                      : info.absence
+                        ? isVacation ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800 text-ink dark:text-white' : 'bg-lilac-soft border-lilac dark:bg-lilac/15 dark:border-lilac/40 text-ink dark:text-white'
+                        : info.missed
+                          ? 'bg-coral-soft border-coral/40 dark:bg-red-900/20 dark:border-red-800/50 text-ink dark:text-white'
+                          : isWeekend
+                            ? 'bg-slate-50 border-slate-100 dark:bg-slate-900/40 dark:border-slate-800 text-slate-500 dark:text-slate-400'
+                            : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 text-ink dark:text-slate-100 hover:border-blue-300';
+                    const hoursLabel = info.hasRecords ? formatHM(info.worked) : info.absence ? (isVacation ? 'Vac.' : 'Aus.') : '';
                     return (
-                      <div key={i} className="relative flex justify-center">
-                        {/* Absence range band behind consecutive days */}
-                        {badge?.range && (
-                          <span aria-hidden="true" className={`absolute top-1.5 bottom-1.5 ${badge.range.isStart ? 'left-1/2 right-0' : badge.range.isEnd ? 'left-0 right-1/2' : 'inset-x-0'} ${badge.color} opacity-25`} />
-                        )}
-                        <button
-                          onClick={() => setSelectedDay(d)}
-                          aria-label={`${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${badge ? ` — ${badge.label}` : ''}`}
-                          aria-pressed={isSelected}
-                          className={`relative z-10 w-full max-w-[3.5rem] aspect-square rounded-full flex flex-col items-center justify-center transition-[background-color,transform] duration-300 ease-spring active:scale-90
-                            ${!inMonth ? 'opacity-25' : ''}
-                            ${isSelected ? 'bg-blue-600 text-white' : isToday ? 'bg-lime/40 text-ink dark:text-white' : 'hover:bg-slate-100 dark:hover:bg-slate-800 text-ink dark:text-slate-100'}`}
-                        >
-                          <span className={`text-sm sm:text-base leading-none ${isSelected || isToday ? 'font-black' : 'font-semibold'}`}>{d.getDate()}</span>
-                          <span className="mt-1 h-1.5 flex gap-0.5">
-                            {badge && <span className={`w-1.5 h-1.5 rounded-full ${isSelected && badge.color === 'bg-blue-600' ? 'bg-white' : badge.color}`} />}
-                          </span>
-                        </button>
-                      </div>
+                      <button
+                        key={i}
+                        onClick={() => setSelectedDay(d)}
+                        aria-label={`${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${badge ? ` — ${badge.label}` : ''}${info.issue ? ' — incidencia sin resolver' : ''}`}
+                        aria-pressed={isSelected}
+                        className={`press relative rounded-control border min-h-[3.6rem] sm:min-h-[4.5rem] p-1.5 sm:p-2 flex flex-col justify-between text-left transition-colors duration-200
+                          ${surface} ${info.isToday ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900' : ''}`}
+                      >
+                        <span className="flex items-start justify-between gap-1">
+                          <span className={`text-sm sm:text-base leading-none ${info.isToday || isSelected ? 'font-black' : 'font-semibold'}`}>{d.getDate()}</span>
+                          {info.issue && <AlertTriangle size={14} className={isSelected ? 'text-sun' : 'text-warning'} aria-hidden="true" />}
+                          {info.live && !info.issue && <span className="w-2 h-2 mt-0.5 rounded-full bg-lime ring-2 ring-lime/40 animate-pulse" aria-hidden="true" />}
+                        </span>
+                        <span className={`text-[0.7rem] sm:text-xs font-extrabold tabular-nums leading-none ${isSelected ? (info.overtime ? 'text-sun' : 'text-white') : info.overtime ? 'text-warning' : 'text-slate-600 dark:text-slate-300'}`}>
+                          {hoursLabel}
+                        </span>
+                      </button>
                     );
                   })}
                 </div>
               )}
 
-              {/* Compact legend */}
-              <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {[['bg-lime', 'Correcto'], ['bg-sun', 'Incidencia'], ['bg-coral', 'Sin fichar'], ['bg-blue-600', 'Vacaciones'], ['bg-lilac', 'Otras ausencias']].map(([c, l]) => (
-                  <li key={l} className="flex items-center gap-1.5"><span className={`w-2.5 h-2.5 rounded-full ${c}`} aria-hidden="true" />{l}</li>
+              {/* Legend with the month's counts */}
+              <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                {legend.map(({ icon: Icon, tone, label, count }) => (
+                  <li key={label} className="flex items-center gap-2.5">
+                    <span className={`w-8 h-8 rounded-control grid place-items-center shrink-0 ${tone}`} aria-hidden="true"><Icon size={15} strokeWidth={2.4} /></span>
+                    <span className="leading-tight">{label}{count !== undefined ? ` (${count})` : ''}</span>
+                  </li>
                 ))}
               </ul>
             </section>
 
             {/* Side: month summary + selected day */}
             <div className="lg:col-span-5 flex flex-col gap-4">
-              <div className="grid grid-cols-2 gap-3">
-                <StatCard icon={CheckCircle2} tone="lime" label="Días correctos" value={okDays} delay="delay-100" />
-                <StatCard icon={AlertTriangle} tone="sun" label="Incidencias" value={incidentDays} delay="delay-150" />
-                <StatCard icon={Clock} tone="lilac" label="Horas trabajadas" value={hours.toFixed(1)} delay="delay-200" />
-                <StatCard icon={Plane} tone="blue" label="Vacaciones" value={vacationCount} delay="delay-300" />
-              </div>
+              <CalendarMonthSummary
+                workedHours={month.worked}
+                scheduledHours={month.scheduled}
+                daysWorked={month.daysWorked}
+                workingDays={month.workingDays}
+                overtimeHours={month.overtimeHours}
+              />
 
-              {selectedDay ? (
-                <DayDetailPanel
-                  date={selectedDay}
-                  badgeLabel={selectedBadge?.label}
-                  badgeDetail={selectedBadge?.detail}
-                  stats={fichajeDays[toLocalISODate(selectedDay)]}
-                  adjustments={adjustments}
-                  onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
-                  onRequestExit={has('adjustments') ? setRequestExitFor : undefined}
-                  dayAction={dayAction}
-                  onClose={() => setSelectedDay(null)}
-                />
-              ) : (
+              {selectedDay ? (() => {
+                const dayPanel = (
+                  <DayDetailPanel
+                    date={selectedDay}
+                    badgeLabel={selectedBadge?.label}
+                    badgeDetail={selectedBadge?.detail}
+                    stats={fichajeDays[toLocalISODate(selectedDay)]}
+                    adjustments={adjustments}
+                    workedHours={dayInfo(selectedDay).worked}
+                    expectedHours={dayInfo(selectedDay).expected}
+                    onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
+                    onRequestExit={has('adjustments') ? setRequestExitFor : undefined}
+                    dayAction={dayAction}
+                    onClose={closeDay}
+                  />
+                );
+                // Desktop: panel in the side column. Phones: bottom sheet in a portal, so it sits
+                // above the floating navbar (the page content has its own stacking context).
+                return isDesktop ? dayPanel : createPortal(
+                  <div className="fixed inset-0 z-modal flex items-end">
+                    <button type="button" aria-label="Cerrar detalle" tabIndex={-1} onClick={closeDay} className="absolute inset-0 bg-ink/50" />
+                    <div className="relative w-full max-h-[88vh] overflow-y-auto overscroll-contain rounded-t-modal pb-[env(safe-area-inset-bottom)] animate-slide-up">
+                      {dayPanel}
+                    </div>
+                  </div>,
+                  document.body,
+                );
+              })() : (
                 <div className="card p-5 flex items-center gap-4 animate-slide-up delay-300">
                   <BlobIcon icon={<CalendarIcon size={22} />} color="#C9B6FF" size={56} />
                   <p className="text-sm text-slate-600 dark:text-slate-300">
