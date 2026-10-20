@@ -3,6 +3,26 @@
 Registro de cambios hechos por asistentes, decisiones y verificaciones. Añadir una entrada
 por sesión; no borrar las anteriores.
 
+## 2026-10-20 (2) — Fases 3 a 9, auditoría final
+
+| Área | Cambio |
+|------|--------|
+| Multiempresa | `/api/public/instance`; Ajustes → App móvil (QR + código); app: conectar por código/dominio/URL/QR |
+| Identidad | MFA TOTP obligatorio para ADMIN, `tokenVersion`, cookie HttpOnly + CSRF, límite por cuenta |
+| Altas | Registro sin departamento; aviso a admins; `POST /admin/users/:id/assign` |
+| Jornada | Oficina/Casa (`workMode`), `FichajeHistory`, cadena de hashes + `/admin/fichajes/integrity`, `TZ=Europe/Madrid`, fichajes sin conexión (`source`), Mi registro |
+| Derechos | `/users/me/export`; export completo `.xyonbackup` + `scripts/restore-export.js` |
+| Legal | `docs/legal/` (borradores), `/privacidad`, `/cookies`, `/eliminar-cuenta`, ubicación borrada a 30 días |
+| Seguridad | CSP `script-src 'self'` (`/boot.js`), justificantes médicos solo RRHH, auditoría de lecturas/informes, dumps de migración cifrados, rotación de logs |
+| Operación | `deploy/new-tenant.cjs`, runbook 17, CI (Actions + Trivy + Dependabot), pruebas backend |
+| App | Sin conexión (caché inmediata, cola de fichajes), avisos sin Firebase (WorkManager), informes PDF/CSV, mis datos, MFA, Oficina/Casa |
+
+Verificación: tsc + build; backend 8 unitarias; E2E nóminas 18, identidad 33, jornada 14, export 6,
+registro/asignación, sin conexión; Android 42 unitarias + lint; revisión visual (MFA obligatorio,
+códigos de recuperación —fallo encontrado y corregido—, App móvil, Copias y exportación, Completar
+alta, Oficina/Casa, informes PDF, CSP estricta sin violaciones).
+No probado: Docker real (servicios backup/db), app en dispositivo físico, API de Coolify.
+
 ## 2026-10-20 — Backups, nóminas protegidas, informes y correos
 
 Todo fusionado en `main` (local, sin push). Decisiones ADR-020 a ADR-022 en `docs/compliance/16-decision-log.md`.
