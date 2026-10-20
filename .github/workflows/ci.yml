@@ -13,7 +13,7 @@ jobs:
     name: Web (tipos, build, dependencias)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -34,7 +34,7 @@ jobs:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
       TZ: Europe/Madrid
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -51,7 +51,7 @@ jobs:
     name: Scripts de despliegue y copias
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Sintaxis sh de backup y docker-compose
         run: |
           sh -n backup/xyon-backup.sh
@@ -61,7 +61,7 @@ jobs:
     name: Escaneo de vulnerabilidades (Trivy)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: aquasecurity/trivy-action@v0.36.0
         with:
           # Pin explicito: el default de la accion (antes v0.65.0) dejo de tener binarios
