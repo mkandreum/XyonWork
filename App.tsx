@@ -82,6 +82,9 @@ const AppRoutes = () => {
             <Route path="/register" element={isAuthenticated ? <Navigate to="/" /> : <RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/privacidad" element={<PrivacyPage />} />
+            <Route path="/cookies" element={<CookiesPage />} />
+            <Route path="/eliminar-cuenta" element={<DeleteAccountPage />} />
 
             {/* Admin Routes */}
             <Route path="/admin" element={
@@ -201,6 +204,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
 import { PayrollUnlockDialog } from './components/PayrollUnlockDialog';
 import { MfaSettings } from './components/MfaSettings';
+import { PrivacyPage, CookiesPage, DeleteAccountPage } from './pages/Legal';
 
 function App() {
     return (
