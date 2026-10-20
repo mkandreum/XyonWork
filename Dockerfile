@@ -13,7 +13,7 @@ FROM node:20-alpine
 WORKDIR /app
 
 # curl: health checks · su-exec: drop root · postgresql-client: pg_dump backups before automatic migrations
-RUN apk add --no-cache curl su-exec postgresql-client
+RUN apk add --no-cache curl su-exec postgresql-client tzdata
 
 # Copy Prisma schema FIRST (needed by postinstall hook)
 COPY backend/prisma ./prisma
@@ -40,6 +40,9 @@ RUN mkdir -p uploads/public/logos uploads/public/avatars uploads/public/news upl
 
 # Runtime user is non-root (node). The compose command chowns the volume then drops privileges via su-exec.
 RUN chown -R node:node /app
+
+# Spanish local time for schedules and day grouping (overridable with TZ, e.g. Atlantic/Canary)
+ENV TZ=Europe/Madrid
 
 # Declare volume for persistent storage
 VOLUME ["/app/uploads"]

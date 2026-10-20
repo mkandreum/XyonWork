@@ -13,6 +13,7 @@ import { DayDetailPanel } from '../components/DayDetailPanel';
 import { userShiftAssignmentService } from '../services/userShiftAssignmentService';
 import { toast } from 'react-hot-toast';
 import { downloadAttendanceReport } from '../utils/attendanceReport';
+import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
 
 function toISODate(date: Date) {
   return date.toISOString().split('T')[0];
@@ -57,6 +58,7 @@ export const CalendarPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedDay, setSelectedDay] = useState<Date | null>(null);
   const [downloading, setDownloading] = useState(false);
+  const [myRecordOpen, setMyRecordOpen] = useState(false);
   const generatingRef = useRef(false);
   const [showSignatureModal, setShowSignatureModal] = useState(false);
   const [adjustments, setAdjustments] = useState<FichajeAdjustment[]>([]);
@@ -266,11 +268,14 @@ export const CalendarPage: React.FC = () => {
             ))}
           </div>
           {view === 'calendario' && (
-            <button onClick={handleDownloadClick} disabled={downloading} className="btn-secondary">
+            <button onClick={handleDownloadClick} disabled={downloading} className="btn-secondary" title="Informe mensual firmado">
               {downloading ? <Clock className="animate-spin" size={18} aria-hidden="true" /> : <Download size={18} aria-hidden="true" />}
               {downloading ? 'Generando…' : 'Informe'}
             </button>
           )}
+          <button onClick={() => setMyRecordOpen(true)} className="btn-secondary" title="Tu registro de jornada en PDF o CSV, del periodo que elijas">
+            <FileText size={18} aria-hidden="true" /> Mi registro
+          </button>
         </div>
       </header>
 
@@ -411,6 +416,7 @@ export const CalendarPage: React.FC = () => {
       {view === 'equipo' && isManagerOrAdmin && (
         <TeamCalendarView mode="both" />
       )}
+      <AttendanceReportDialog isOpen={myRecordOpen} onClose={() => setMyRecordOpen(false)} departments={[]} selfOnly />
     </div>
   );
 };

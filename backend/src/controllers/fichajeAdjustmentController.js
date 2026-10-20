@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { traceContext } = require('../services/fichajeTrace');
 const prisma = require('../lib/prisma');
 
 /**
@@ -223,7 +224,8 @@ exports.approve = async (req, res) => {
                 }
             });
 
-            // 2. Update the fichaje timestamp
+            // 2. Update the fichaje timestamp (trazado: quién aprueba y el motivo del empleado)
+            await traceContext(tx, managerId, `Ajuste aprobado: ${adjustment.reason || ''}`);
             await tx.fichaje.update({
                 where: { id: adjustment.fichajeId },
                 data: { timestamp: adjustment.requestedTimestamp }

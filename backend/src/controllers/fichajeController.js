@@ -8,7 +8,8 @@ const {
     validateFichajeSequence,
     getLastFichajeOfDay,
     getNextFichajeTipo,
-    getTodayRange
+    getTodayRange,
+    localDateKey
 } = require('../utils/fichajeUtils');
 const { selectClosestShift } = require('../services/shiftAssignmentService');
 const { validateFichajeLocation } = require('../utils/gpsUtils');
@@ -151,7 +152,7 @@ exports.createFichaje = async (req, res) => {
             });
 
             // Excepcion de horario del dia (usuario/departamento): ajusta o anula los turnos de hoy
-            const todayStr = new Date(result.fichaje.timestamp).toISOString().slice(0, 10);
+            const todayStr = localDateKey(result.fichaje.timestamp);
             const todayOverride = (await loadOverrideMap(result.department, userId, todayStr, todayStr)).get(todayStr);
             if (todayOverride) {
                 shifts = shifts.map(sh => applyOverrideToShift(sh, todayOverride)).filter(Boolean);
@@ -409,7 +410,7 @@ exports.getWeek = async (req, res) => {
         });
 
         const overrideMap = await loadOverrideMap(user.department, userId,
-            startOfWeek.toISOString().slice(0, 10), endOfWeek.toISOString().slice(0, 10));
+            localDateKey(startOfWeek), localDateKey(endOfWeek));
         const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
 
         res.json(grouped);
@@ -476,7 +477,7 @@ exports.getMonth = async (req, res) => {
         });
 
         const overrideMap = await loadOverrideMap(user.department, userId,
-            startOfMonth.toISOString().slice(0, 10), endOfMonth.toISOString().slice(0, 10));
+            localDateKey(startOfMonth), localDateKey(endOfMonth));
         const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
 
         res.json(grouped);
@@ -537,7 +538,7 @@ async function buildUserReport(user, start, end) {
     });
 
     const overrideMap = await loadOverrideMap(user.department, targetUserId,
-        start.toISOString().slice(0, 10), end.toISOString().slice(0, 10));
+        localDateKey(start), localDateKey(end));
     const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
     const fichajeMap = {};
     grouped.forEach(day => { fichajeMap[day.date] = day; });
@@ -547,7 +548,7 @@ async function buildUserReport(user, start, end) {
     const now = new Date();
 
     for (let date = new Date(start); date <= end; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
-        const dateKey = date.toISOString().split('T')[0];
+        const dateKey = localDateKey(date);
         const isWeekend = date.getDay() === 0 || date.getDay() === 6;
         const isFuture = date > now;
 
@@ -773,10 +774,6 @@ exports.getAttendanceReport = async (req, res) => {
     }
 };
 
-/** Local YYYY-MM-DD key (avoids the UTC off-by-one of toISOString at local midnight). */
-function localDateKey(date) {
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * GET /api/fichajes/department/:dept/month?year=YYYY&month=1-12
@@ -930,7 +927,7 @@ exports.getDepartmentWeek = async (req, res) => {
 
         // Agrupar por usuario
         const deptOverrides = await prisma.scheduleOverride.findMany({
-            where: { department: dept, date: { gte: startOfWeek.toISOString().slice(0, 10), lte: endOfWeek.toISOString().slice(0, 10) } }
+            where: { department: dept, date: { gte: localDateKey(startOfWeek), lte: localDateKey(endOfWeek) } }
         });
         const userFichajes = users.map(user => {
             const userFichajesData = fichajes.filter(f => f.userId === user.id);

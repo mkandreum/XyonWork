@@ -25,6 +25,8 @@ services:
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - VAPID_SUBJECT=${VAPID_SUBJECT:-}
       - REPORT_TIMEZONE=${REPORT_TIMEZONE:-Europe/Madrid}
+      # Hora local del servidor: retrasos, "hoy" y agrupación por día se calculan en esta zona
+      - TZ=${TZ:-Europe/Madrid}
     security_opt:
       - no-new-privileges:true
     cap_drop:
