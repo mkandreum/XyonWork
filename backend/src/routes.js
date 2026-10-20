@@ -84,8 +84,13 @@ router.get('/public/logo', async (req, res) => {
         const companySetting = await prisma.globalSettings.findUnique({
             where: { key: 'companyName' }
         });
+        // Contacto de privacidad: público por definición (aviso de privacidad y cookies)
+        const privacySetting = await prisma.globalSettings.findUnique({
+            where: { key: 'privacyEmail' }
+        });
 
         res.json({
+            privacyEmail: privacySetting?.value || null,
             logoUrl: logoSetting?.value || '/default-logo.png',
             adminLogoUrl: adminLogoSetting?.value || '/default-logo.png',
             companyName: companySetting?.value || 'XyonEmpleados'

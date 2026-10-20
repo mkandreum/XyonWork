@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 
 interface GlobalSettings {
     companyName?: string;
+    privacyEmail?: string | null;
     logoUrl?: string;
     adminLogoUrl?: string;
     departments?: string[];

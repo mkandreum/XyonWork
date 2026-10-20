@@ -440,6 +440,24 @@ Promise.all([
             console.error('🔐 [files] sweep failed:', e.message);
         }
     });
+    // Minimización: la ubicación de los fichajes se borra a los GEO_RETENTION_DAYS (30 por defecto);
+    // el registro de jornada (horas) se conserva 4 años. Una vez al arrancar y cada 24 h.
+    const purgeGeo = async () => {
+        try {
+            const days = Math.max(1, parseInt(process.env.GEO_RETENTION_DAYS || '30', 10) || 30);
+            const prisma = require('./lib/prisma');
+            const r = await prisma.fichaje.updateMany({
+                where: { timestamp: { lt: new Date(Date.now() - days * 86400000) }, OR: [{ latitude: { not: null } }, { longitude: { not: null } }, { accuracy: { not: null } }] },
+                data: { latitude: null, longitude: null, accuracy: null },
+            });
+            if (r.count) console.log(`📍 [geo] ubicación eliminada de ${r.count} fichajes de más de ${days} días`);
+        } catch (e) {
+            console.error('📍 [geo] retention failed:', e.message);
+        }
+    };
+    setTimeout(purgeGeo, 60 * 1000);
+    setInterval(purgeGeo, 24 * 60 * 60 * 1000);
+
     if (!process.env.ENCRYPTION_KEY) {
         console.warn('[SECURITY] ENCRYPTION_KEY not set: private files are encrypted with a key derived from JWT_SECRET. Set ENCRYPTION_KEY and keep it in the backup secrets.');
     }

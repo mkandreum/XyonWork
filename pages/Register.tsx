@@ -84,6 +84,11 @@ export const RegisterPage: React.FC = () => {
                     </p>
                 )}
 
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Tu empresa tratará tus datos para gestionar tu relación laboral y el registro de jornada.
+                    Consulta el <Link to="/privacidad" className="font-bold underline">aviso de privacidad</Link> y la <Link to="/cookies" className="font-bold underline">política de cookies</Link>.
+                </p>
+
                 <div className="pt-2">
                     <PillButton type="submit" loading={isLoading} loadingText="Creando cuenta…">Crear cuenta</PillButton>
                 </div>

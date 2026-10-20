@@ -28,6 +28,8 @@ services:
       # Hora local del servidor: retrasos, "hoy" y agrupación por día se calculan en esta zona
       - TZ=${TZ:-Europe/Madrid}
       - MFA_REQUIRED_FOR_ADMIN=${MFA_REQUIRED_FOR_ADMIN:-true}
+      # Días que se guarda la ubicación de un fichaje en oficina (minimización RGPD)
+      - GEO_RETENTION_DAYS=${GEO_RETENTION_DAYS:-30}
       # Plan contratado: basico | profesional | empresa (docs/compliance/18-planes.md)
       - XYON_PLAN=${XYON_PLAN:-profesional}
     security_opt:

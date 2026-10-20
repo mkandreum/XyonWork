@@ -104,6 +104,18 @@ export const AdminSettings: React.FC = () => {
                                     className="field"
                                 />
                             </div>
+                            <div>
+                                <label className="label" htmlFor="privacyEmail">Email de contacto de privacidad / DPD</label>
+                                <input
+                                    id="privacyEmail"
+                                    type="email"
+                                    value={settings.privacyEmail || ''}
+                                    onChange={(e) => setSetting('privacyEmail', e.target.value)}
+                                    placeholder="privacidad@tuempresa.com"
+                                    className="field"
+                                />
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Aparece en el aviso de privacidad (/privacidad) para que la plantilla ejerza sus derechos.</p>
+                            </div>
                             <ImageUploadField label="Logo del portal" value={settings.logoUrl} upload={uploadService.uploadLogo} onChange={(url) => setSetting('logoUrl', url)} errorMessage="Error al subir el logo" />
                             <ImageUploadField label="Logo del login" value={settings.loginLogoUrl} upload={uploadService.uploadLogo} onChange={(url) => setSetting('loginLogoUrl', url)} errorMessage="Error al subir el logo" />
                             <ImageUploadField label="Avatar por defecto" shape="round" value={settings.defaultAvatarUrl} upload={uploadService.uploadAvatar} onChange={(url) => setSetting('defaultAvatarUrl', url)} errorMessage="Error al subir el avatar" />
