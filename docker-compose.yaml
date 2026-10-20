@@ -33,8 +33,9 @@ services:
       - MFA_REQUIRED_FOR_ADMIN=${MFA_REQUIRED_FOR_ADMIN:-true}
       # Días que se guarda la ubicación de un fichaje en oficina (minimización RGPD)
       - GEO_RETENTION_DAYS=${GEO_RETENTION_DAYS:-30}
-      # Plan contratado: basico | profesional | empresa (docs/compliance/18-planes.md)
-      - XYON_PLAN=${XYON_PLAN:-profesional}
+      # Plan contratado: basico | profesional | empresa (docs/compliance/18-planes.md).
+      # Sin definir = empresa (todo activo), para no quitar nada a instancias ya desplegadas.
+      - XYON_PLAN=${XYON_PLAN:-empresa}
       # Opcional: sustituyen los límites del plan (0 = sin límite)
       - XYON_MAX_USERS=${XYON_MAX_USERS:-}
       - XYON_MAX_ADMINS=${XYON_MAX_ADMINS:-}

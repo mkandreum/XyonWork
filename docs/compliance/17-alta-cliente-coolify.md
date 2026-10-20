@@ -67,3 +67,27 @@ node deploy/new-tenant.cjs acme --company "Acme Logística S.L." --plan profesio
 La API de Coolify cambia entre versiones; no se ha automatizado sin poder probarla contra el
 servidor real. El script deja todo listo para pegar; automatizar los pasos 2.1–2.5 con
 `COOLIFY_URL` + token es el siguiente paso cuando haya acceso de prueba.
+
+## Actualizar una instancia que ya está desplegada
+
+Pasos para no romper una empresa en producción al desplegar una versión nueva (probado contra una
+base de datos con el esquema antiguo y solo las variables antiguas):
+
+1. **Copia antes de nada**: Coolify → Backups de la base de datos, o `pg_dump`. La migración
+   automática ya hace su propia copia cifrada si `pg_dump` está en la imagen (lo está).
+2. **No hace falta añadir variables nuevas** para que arranque. Sin `XYON_PLAN` se usa `empresa`
+   (todo activo y sin límites): actualizar el código no quita ningún módulo.
+3. **Recomendado** añadir `ENCRYPTION_KEY` (`openssl rand -base64 32`) y `BACKUP_PASSWORD`, y guardarlas
+   en el gestor de secretos. Poner `ENCRYPTION_KEY` más tarde es seguro: los ficheros cifrados con la
+   clave anterior se siguen leyendo.
+4. **Si el repositorio se renombró en GitHub** (`XyonEmpleados` → `XyonWork`): GitHub redirige el
+   nombre antiguo, pero actualiza la URL en Coolify (Source → repositorio) para que el despliegue
+   automático siga funcionando.
+5. **No renombrar** `POSTGRES_DB`, el volumen ni el servicio de base de datos: aunque la marca cambie,
+   esos nombres siguen siendo `xyonempleados_*` para no perder datos.
+6. **Qué notará la empresa tras actualizar**: el administrador tendrá que activar la verificación en
+   dos pasos en su primer acceso (obligatoria para ADMIN; `MFA_REQUIRED_FOR_ADMIN=false` la desactiva
+   mientras se prepara). Los empleados no notan nada. La app Android antigua sigue funcionando: el
+   `applicationId` no ha cambiado.
+7. **Comprobar**: `GET /api/health` responde `ok`, el login funciona y Admin → Usuarios muestra el
+   plan «Empresa».

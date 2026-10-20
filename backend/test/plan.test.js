@@ -12,9 +12,10 @@ const withEnv = (vars, fn) => {
     }
 };
 
-test('plan defaults to profesional and ignores unknown values', () => {
-    withEnv({ XYON_PLAN: undefined }, () => assert.strictEqual(plan.currentPlan().code, 'profesional'));
-    withEnv({ XYON_PLAN: 'gratis' }, () => assert.strictEqual(plan.currentPlan().code, 'profesional'));
+test('plan defaults to empresa (nothing is taken from running instances) and ignores unknown values', () => {
+    withEnv({ XYON_PLAN: undefined }, () => assert.strictEqual(plan.currentPlan().code, 'empresa'));
+    withEnv({ XYON_PLAN: 'gratis' }, () => assert.strictEqual(plan.currentPlan().code, 'empresa'));
+    withEnv({ XYON_PLAN: 'basico' }, () => assert.strictEqual(plan.currentPlan().code, 'basico'));
     withEnv({ XYON_PLAN: ' EMPRESA ' }, () => assert.strictEqual(plan.currentPlan().code, 'empresa'));
 });
 
