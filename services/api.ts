@@ -224,6 +224,8 @@ export const userService = {
         const response = await api.put<User>('/users/profile', data);
         return response.data;
     },
+    /** All my personal data as JSON (GDPR access/portability). */
+    exportMyData: async () => (await api.get('/users/me/export', { responseType: 'blob' })).data as Blob,
     changePassword: async (currentPassword: string, newPassword: string) => {
         const response = await api.post('/users/change-password', { currentPassword, newPassword });
         // Changing the password closes other sessions and returns a new one for this browser
@@ -444,6 +446,9 @@ export const adminService = {
     revokeSessions: async (id: string) => (await api.post(`/admin/users/${id}/revoke-sessions`)).data,
     assignUser: async (id: string, data: { department: string; position: string; role: 'EMPLOYEE' | 'MANAGER' }) =>
         (await api.post(`/admin/users/${id}/assign`, data)).data,
+    /** Encrypted full export (.xyonbackup): DB + files, password re-check, audited. */
+    exportAll: async (password: string, passphrase: string) =>
+        (await api.post('/admin/export', { password, passphrase }, { responseType: 'blob', timeout: 0 })).data as Blob,
     /** Time-tracking hash chain check (deletions/alterations outside the app). */
     fichajeIntegrity: async () =>
         (await api.get<{ users: number; records: number; ok: boolean; tracedDeletions: number; problems: { userId: string; fichajeId: string; problem: string }[] }>('/admin/fichajes/integrity')).data,

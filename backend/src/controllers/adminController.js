@@ -6,6 +6,7 @@ const { updateUserBalanceLogic } = require('./benefitsController');
 const { sendTemplateEmail, sendPasswordResetEmail } = require('../services/emailService');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const { publicUser } = require('../services/session');
+const { writeEncryptedExport } = require('../services/fullExport');
 const Joi = require('joi');
 const { encryptSMTPPassword } = require('../utils/encryptionUtils');
 
@@ -883,6 +884,42 @@ exports.assignUser = async (req, res) => {
     } catch (error) {
         console.error('Assign user error:', error);
         res.status(500).json({ error: 'No se pudo asignar' });
+    }
+};
+
+/**
+ * POST /api/admin/export { password, passphrase } — export completo cifrado (.xyonbackup) de la BD
+ * y los ficheros, para migrar o restaurar en otro servidor. Solo ADMIN (con MFA), pide la contraseña
+ * de la cuenta y queda auditado. La frase no se guarda: sin ella el fichero no se puede abrir.
+ */
+exports.exportAll = async (req, res) => {
+    const { password, passphrase } = req.body || {};
+    try {
+        if (typeof passphrase !== 'string' || passphrase.length < 12 || passphrase.length > 256) {
+            return res.status(400).json({ error: 'La frase de cifrado debe tener al menos 12 caracteres' });
+        }
+        const admin = await prisma.user.findUnique({ where: { id: req.user.userId }, select: { password: true } });
+        if (typeof password !== 'string' || !admin || !(await bcrypt.compare(password, admin.password))) {
+            await logAudit(req.user.userId, AUDIT_ACTIONS.EXPORT_FAILED, 'SYSTEM', 'export', {}, req);
+            return res.status(403).json({ error: 'Contraseña incorrecta', code: 'WRONG_PASSWORD' });
+        }
+    } catch (error) {
+        console.error('Export auth error:', error);
+        return res.status(500).json({ error: 'No se pudo iniciar el export' });
+    }
+
+    await logAudit(req.user.userId, AUDIT_ACTIONS.EXPORT_FULL, 'SYSTEM', 'export', {}, req);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Content-Disposition', `attachment; filename="xyonempleados-export-${stamp}.xyonbackup"`);
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        await writeEncryptedExport(passphrase, res, { exportedBy: req.user.userId });
+        res.end();
+    } catch (error) {
+        console.error('Export error:', error.message);
+        // Las cabeceras ya se enviaron: cortar la descarga para que el fichero quede incompleto (GCM lo detecta)
+        res.destroy(error);
     }
 };
 

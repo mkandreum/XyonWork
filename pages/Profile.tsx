@@ -224,6 +224,25 @@ export const ProfilePage: React.FC = () => {
                         <MfaSettings />
                         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                             <div>
+                                <p className="font-medium text-slate-800 dark:text-slate-200">Tus datos</p>
+                                <p className="text-sm text-slate-500 dark:text-slate-400">Descarga una copia de todos tus datos personales (perfil, fichajes, ausencias, nóminas…).</p>
+                            </div>
+                            <button type="button" className="btn-secondary" onClick={async () => {
+                                try {
+                                    const blob = await userService.exportMyData();
+                                    const url = URL.createObjectURL(blob);
+                                    const a = document.createElement('a');
+                                    a.href = url;
+                                    a.download = `mis-datos-${new Date().toISOString().slice(0, 10)}.json`;
+                                    a.click();
+                                    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+                                } catch {
+                                    showAlert('No se pudieron descargar tus datos', 'error');
+                                }
+                            }}>Descargar mis datos</button>
+                        </div>
+                        <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                            <div>
                                 <p className="font-medium text-slate-800 dark:text-slate-200">Sesiones abiertas</p>
                                 <p className="text-sm text-slate-500 dark:text-slate-400">Cierra la sesión en todos tus dispositivos (móvil, otros navegadores).</p>
                             </div>

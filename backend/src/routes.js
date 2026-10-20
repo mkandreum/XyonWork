@@ -167,6 +167,7 @@ router.post('/admin/users/import', isAdmin, adminController.importUsersSafe);
 router.patch('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.post('/admin/users/:id/revoke-sessions', isAdmin, adminController.revokeSessions);
 router.post('/admin/users/:id/assign', isAdmin, adminController.assignUser);
+router.post('/admin/export', isAdmin, authLimiter, adminController.exportAll);
 router.post('/admin/users/:id/mfa/reset', isAdmin, adminController.resetMfa);
 router.put('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.get('/admin/vacations', isAdmin, adminController.getAllVacations);
@@ -203,6 +204,7 @@ router.delete('/admin/payrolls/:id', isAdmin, adminController.deletePayroll);
 
 // User
 router.get('/users/profile', authController.getProfile);
+router.get('/users/me/export', authController.exportMyData);
 router.get('/auth/mfa/status', authController.mfaStatus);
 router.post('/auth/mfa/setup', authController.mfaSetup);
 router.post('/auth/mfa/enable', authLimiter, authController.mfaEnable);
