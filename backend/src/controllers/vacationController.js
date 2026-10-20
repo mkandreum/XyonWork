@@ -4,6 +4,7 @@ const { isOwnedPrivateFileUrl } = require('../utils/safeUrl');
 const { createNotification } = require('./notificationController');
 const { sendTemplateEmail } = require('../services/emailService');
 const { notifyDepartmentManagers, notifyAllAdmins } = require('../services/notificationService');
+const { hasFeature } = require('../services/plan');
 
 // Get all vacations for the requesting user
 exports.getAllVacations = async (req, res) => {
@@ -65,8 +66,9 @@ exports.createVacation = async (req, res) => {
 
         // Determine initial status based on role
         let initialStatus = 'PENDING_MANAGER'; // Default for EMPLOYEE
-        if (user.role === 'MANAGER') {
-            initialStatus = 'PENDING_ADMIN'; // Managers skip Manager approval
+        if (user.role === 'MANAGER' || !hasFeature('managers')) {
+            // Managers skip Manager approval; without the "managers" module (plan Esencial) RRHH approves directly
+            initialStatus = 'PENDING_ADMIN';
         } else if (user.role === 'ADMIN') {
             initialStatus = 'APPROVED'; // Admins auto-approve (optional, could also be PENDING_ADMIN)
         }

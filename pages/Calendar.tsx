@@ -14,6 +14,7 @@ import { userShiftAssignmentService } from '../services/userShiftAssignmentServi
 import { toast } from 'react-hot-toast';
 import { downloadAttendanceReport } from '../utils/attendanceReport';
 import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
+import { usePlan } from '../hooks/usePlan';
 
 function toISODate(date: Date) {
   return date.toISOString().split('T')[0];
@@ -52,6 +53,7 @@ const SHIFT_COLORS = [
 export const CalendarPage: React.FC = () => {
   const { user } = useAuth() as any;
   const { settings } = useSettings();
+  const { has } = usePlan();
   const [currentMonth, setCurrentMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [fichajeDays, setFichajeDays] = useState<Record<string, FichajeDayStats>>({});
   const [vacations, setVacations] = useState<VacationRequest[]>([]);
@@ -370,7 +372,7 @@ export const CalendarPage: React.FC = () => {
                   badgeDetail={selectedBadge?.detail}
                   stats={fichajeDays[toISODate(selectedDay)]}
                   adjustments={adjustments}
-                  onAdjust={setAdjustingFichaje}
+                  onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
                   onClose={() => setSelectedDay(null)}
                 />
               ) : (

@@ -155,6 +155,10 @@ exports.register = async (req, res) => {
             return res.status(400).json({ error: 'El email ya está registrado' });
         }
 
+        // Límite de empleados activos del plan contratado (XYON_PLAN)
+        const seatBlock = await require('../services/plan').checkSeats();
+        if (seatBlock) return res.status(403).json(seatBlock);
+
         const hashedPassword = await bcrypt.hash(password, 12);
 
         // Get default avatar from settings

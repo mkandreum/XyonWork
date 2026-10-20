@@ -8,6 +8,7 @@ import { ImageUploadField } from '../../components/ImageUploadField';
 import { Tabs, TabItem } from '../../components/Tabs';
 import { Mail, User, Key, Clock, Smartphone, Archive } from 'lucide-react';
 import { ExportPanel } from '../../components/ExportPanel';
+import { usePlan } from '../../hooks/usePlan';
 import { AppConnectPanel } from '../../components/AppConnectPanel';
 import { LoadingState } from '../../components/PageState';
 
@@ -50,6 +51,7 @@ const SaveBar: React.FC<{ saving: boolean; label: string }> = ({ saving, label }
 export const AdminSettings: React.FC = () => {
     const [settings, setSettings] = useState<{ [key: string]: string }>({});
     const [activeTab, setActiveTab] = useState<SettingsTab>('general');
+    const { has } = usePlan();
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -86,7 +88,7 @@ export const AdminSettings: React.FC = () => {
         <div className="space-y-6">
             <h1 className="page-title animate-slide-up">Configuración global</h1>
 
-            <Tabs<SettingsTab> tabs={TABS} active={activeTab} onChange={setActiveTab} label="Secciones de configuración" />
+            <Tabs<SettingsTab> tabs={TABS.filter(t => t.id !== 'email-templates' || has('emailTemplates'))} active={activeTab} onChange={setActiveTab} label="Secciones de configuración" />
 
             <div className="card p-4 sm:p-6 animate-slide-up delay-75">
                 {activeTab === 'general' && (
@@ -150,7 +152,7 @@ export const AdminSettings: React.FC = () => {
                 )}
 
                 {activeTab === 'invites' && <InviteCodesPanel />}
-                {activeTab === 'email-templates' && <EmailTemplatesPanel />}
+                {activeTab === 'email-templates' && has('emailTemplates') && <EmailTemplatesPanel />}
                 {activeTab === 'schedules' && <ScheduleSettings />}
                 {activeTab === 'app' && <AppConnectPanel />}
                 {activeTab === 'backups' && <ExportPanel />}

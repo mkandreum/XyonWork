@@ -4,7 +4,8 @@ import { Search, CornerDownLeft, Gift, CalendarHeart, LayoutGrid, User, UserRoun
 import { adminService } from '../services/api';
 import type { LucideIcon } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { useNavItems } from '../hooks/useNavItems';
+import { useNavItems, PATH_FEATURE } from '../hooks/useNavItems';
+import { usePlan } from '../hooks/usePlan';
 
 interface Command { path: string; label: string; icon: LucideIcon; group: string }
 
@@ -24,6 +25,7 @@ export const CommandPalette: React.FC = () => {
     const navigate = useNavigate();
     const { user } = useAuth() as any;
     const { items } = useNavItems();
+    const { plan, has } = usePlan();
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [active, setActive] = useState(0);
@@ -46,9 +48,9 @@ export const CommandPalette: React.FC = () => {
 
     const commands = useMemo<Command[]>(() => {
         const base = items.map(i => ({ ...i, group: 'Secciones' }));
-        const extra = user?.role === 'ADMIN' ? ADMIN_EXTRA : [];
+        const extra = user?.role === 'ADMIN' ? ADMIN_EXTRA.filter(c => !PATH_FEATURE[c.path] || has(PATH_FEATURE[c.path])) : [];
         return [...base, ...extra, { path: '/profile', label: 'Mi perfil', icon: User, group: 'Cuenta' }];
-    }, [items, user?.role]);
+    }, [items, user?.role, plan]);
 
     const results = useMemo(() => {
         const q = normalize(query.trim());

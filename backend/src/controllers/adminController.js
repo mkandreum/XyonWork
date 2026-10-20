@@ -7,6 +7,7 @@ const { sendTemplateEmail, sendPasswordResetEmail } = require('../services/email
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const { publicUser } = require('../services/session');
 const { writeEncryptedExport } = require('../services/fullExport');
+const plan = require('../services/plan');
 const Joi = require('joi');
 const { encryptSMTPPassword } = require('../utils/encryptionUtils');
 
@@ -75,6 +76,8 @@ exports.createUser = async (req, res) => {
         if (existingUser) {
             return res.status(400).json({ error: 'User already exists' });
         }
+        const planBlock = (await plan.checkSeats()) || (await plan.checkRole(role || 'EMPLOYEE'));
+        if (planBlock) return res.status(403).json(planBlock);
 
         const hashedPassword = await bcrypt.hash(password, 12);
 
@@ -125,6 +128,11 @@ exports.updateUser = async (req, res) => {
                 }
             }
         }
+        const before = await prisma.user.findUnique({ where: { id }, select: { role: true, active: true } });
+        if (!before) return res.status(404).json({ error: 'Usuario no encontrado' });
+        const planBlock = (role ? await plan.checkRole(role, before.role) : null)
+            || (active === true && !before.active ? await plan.checkSeats() : null);
+        if (planBlock) return res.status(403).json(planBlock);
         const updateData = { name, email, role, department, position };
         if (typeof active === 'boolean') {
             if (!active) {
@@ -260,6 +268,11 @@ exports.setUserActive = async (req, res) => {
             }
         }
 
+        if (active && !target.active) {
+            const planBlock = (await plan.checkSeats()) || (target.role === 'ADMIN' ? await plan.checkAdminSeat() : null);
+            if (planBlock) return res.status(403).json(planBlock);
+        }
+
         const user = await prisma.user.update({
             where: { id },
             // Reactivar a alguien dado de baja anula la baja (tendra que fijar contrasena con "olvide mi contrasena")
@@ -336,6 +349,8 @@ async function processUserImport(rows, { dryRun, sendInvites }) {
         if (await prisma.user.findUnique({ where: { email: value.email }, select: { id: true } })) {
             entry.status = 'SKIPPED'; entry.error = 'El usuario ya existe'; continue;
         }
+        const planBlock = (await plan.checkSeats()) || (await plan.checkRole(value.role || 'EMPLOYEE'));
+        if (planBlock) { entry.error = planBlock.error; continue; }
         if (dryRun) { entry.status = 'WOULD_CREATE'; continue; }
 
         try {
@@ -865,6 +880,8 @@ exports.assignUser = async (req, res) => {
         const target = await prisma.user.findUnique({ where: { id }, select: { role: true } });
         if (!target) return res.status(404).json({ error: 'Usuario no encontrado' });
         if (target.role === 'ADMIN') return res.status(400).json({ error: 'Los administradores no se asignan desde aquí' });
+        const planBlock = await plan.checkRole(role, target.role);
+        if (planBlock) return res.status(403).json(planBlock);
 
         const user = await prisma.user.update({
             where: { id },

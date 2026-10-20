@@ -1,4 +1,5 @@
 const express = require('express');
+const { requireFeature, planSummary } = require('./services/plan');
 const router = express.Router();
 const { authenticateToken } = require('./middleware/auth');
 const authController = require('./controllers/authController');
@@ -132,14 +133,19 @@ router.get('/public/instance', async (req, res) => {
 
 // Protected Routes (AUTH REQUIRED)
 router.use(authenticateToken);
+
+// Plan contratado (XYON_PLAN): módulos y límites de esta instancia
+router.get('/plan', async (req, res) => {
+    try { res.json(await planSummary()); } catch (e) { res.status(500).json({ error: 'Failed to fetch plan' }); }
+});
 // Calendario de empresa: solo con sesión (antes eran públicos)
 router.get('/events', contentController.getAllEvents);
 router.get('/holidays/next', contentController.getNextHoliday);
 
 // Push Notifications (requires auth)
-router.get('/push/public-key', pushController.getVapidPublicKey);
-router.post('/push/subscriptions', pushController.saveSubscription);
-router.delete('/push/subscriptions', pushController.deleteSubscription);
+router.get('/push/public-key', requireFeature('push'), pushController.getVapidPublicKey);
+router.post('/push/subscriptions', requireFeature('push'), pushController.saveSubscription);
+router.delete('/push/subscriptions', requireFeature('push'), pushController.deleteSubscription);
 
 // Stats Routes
 router.get('/admin/stats', isAdmin, statsController.getAdminStats);
@@ -147,7 +153,7 @@ router.get('/admin/system/migrations', isAdmin, require('./controllers/systemCon
 
 // Upload Routes
 router.post('/upload/logo', isAdmin, uploadController.uploadLogo, uploadController.handleUpload);
-router.post('/upload/payroll', isAdmin, uploadController.uploadPayroll, uploadController.handleUpload);
+router.post('/upload/payroll', isAdmin, requireFeature('payroll'), uploadController.uploadPayroll, uploadController.handleUpload);
 router.post('/upload/justification', uploadController.uploadJustification, uploadController.handleUpload);
 router.post('/upload/avatar', uploadController.uploadAvatar, uploadController.handleUpload);
 router.post('/upload/news', isAdmin, uploadController.uploadNewsImage, uploadController.handleUpload);
@@ -168,8 +174,8 @@ router.get('/admin/users', isAdmin, adminController.getUsers);
 router.post('/admin/users', isAdmin, validate(adminCreateUserSchema), adminController.createUser);
 router.put('/admin/users/:id', isAdmin, validate(adminUpdateUserSchema), adminController.updateUser);
 router.delete('/admin/users/:id', isAdmin, adminController.deleteUser);
-router.post('/admin/users/bulk', isAdmin, adminController.importUsers);
-router.post('/admin/users/import', isAdmin, adminController.importUsersSafe);
+router.post('/admin/users/bulk', isAdmin, requireFeature('import'), adminController.importUsers);
+router.post('/admin/users/import', isAdmin, requireFeature('import'), adminController.importUsersSafe);
 router.patch('/admin/users/:id/active', isAdmin, adminController.setUserActive);
 router.post('/admin/users/:id/revoke-sessions', isAdmin, adminController.revokeSessions);
 router.post('/admin/users/:id/assign', isAdmin, adminController.assignUser);
@@ -192,20 +198,20 @@ router.post('/admin/office-locations/:department', isAdmin, adminController.setO
 router.delete('/admin/office-locations/:department', isAdmin, adminController.deleteOfficeLocation);
 
 // Admin - Email Templates
-router.get('/admin/email-templates', isAdmin, emailTemplateController.getAll);
-router.get('/admin/email-templates/:id', isAdmin, emailTemplateController.getById);
-router.put('/admin/email-templates/:id', isAdmin, emailTemplateController.update);
-router.post('/admin/email-templates/preview', isAdmin, emailTemplateController.preview);
+router.get('/admin/email-templates', isAdmin, requireFeature('emailTemplates'), emailTemplateController.getAll);
+router.get('/admin/email-templates/:id', isAdmin, requireFeature('emailTemplates'), emailTemplateController.getById);
+router.put('/admin/email-templates/:id', isAdmin, requireFeature('emailTemplates'), emailTemplateController.update);
+router.post('/admin/email-templates/preview', isAdmin, requireFeature('emailTemplates'), emailTemplateController.preview);
 
 // Admin Content Management
 router.post('/admin/news', isAdmin, contentController.createNews);
 router.put('/admin/news/:id', isAdmin, contentController.updateNews);
 router.delete('/admin/news/:id', isAdmin, contentController.deleteNews);
-router.post('/admin/payrolls', isAdmin, contentController.createPayroll);
+router.post('/admin/payrolls', isAdmin, requireFeature('payroll'), contentController.createPayroll);
 router.post('/admin/events', isAdmin, contentController.createEvent);
 router.delete('/admin/events/:id', isAdmin, contentController.deleteEvent);
-router.get('/admin/payrolls', isAdmin, adminController.getAllPayrolls);
-router.delete('/admin/payrolls/:id', isAdmin, adminController.deletePayroll);
+router.get('/admin/payrolls', isAdmin, requireFeature('payroll'), adminController.getAllPayrolls);
+router.delete('/admin/payrolls/:id', isAdmin, requireFeature('payroll'), adminController.deletePayroll);
 
 
 // User
@@ -220,10 +226,10 @@ router.put('/users/profile', validate(updateProfileSchema), authController.updat
 router.post('/users/change-password', validate(changePasswordSchema), authController.changePassword);
 
 // Payrolls
-router.get('/payrolls', payrollController.getAllPayrolls);
-router.put('/payrolls/:id/signed', payrollController.uploadSignedPayroll);
-router.get('/payrolls/:id/download', payrollController.downloadPayroll);
-router.post('/payrolls/unlock', authLimiter, payrollController.unlockPayrolls);
+router.get('/payrolls', requireFeature('payroll'), payrollController.getAllPayrolls);
+router.put('/payrolls/:id/signed', requireFeature('payroll'), payrollController.uploadSignedPayroll);
+router.get('/payrolls/:id/download', requireFeature('payroll'), payrollController.downloadPayroll);
+router.post('/payrolls/unlock', requireFeature('payroll'), authLimiter, payrollController.unlockPayrolls);
 
 // Vacations
 router.get('/vacations', vacationController.getAllVacations);
@@ -233,8 +239,8 @@ router.get('/vacations/overlap', vacationController.getOverlap);
 router.delete('/vacations/:id', vacationController.cancelVacation);
 
 // Manager routes (protected - requires MANAGER role)
-router.get('/manager/team-vacations', isManagerOrAdmin, vacationController.getTeamVacations);
-router.get('/manager/team-members', isManagerOrAdmin, async (req, res) => {
+router.get('/manager/team-vacations', isManagerOrAdmin, requireFeature('managers'), vacationController.getTeamVacations);
+router.get('/manager/team-members', isManagerOrAdmin, requireFeature('managers'), async (req, res) => {
     try {
         const prisma = require('./lib/prisma');
         const department = req.user.department;
@@ -248,8 +254,8 @@ router.get('/manager/team-members', isManagerOrAdmin, async (req, res) => {
         res.status(500).json({ error: 'Error al obtener miembros del equipo' });
     }
 });
-router.patch('/manager/vacations/:id/approve', isManagerOrAdmin, vacationController.managerApproveVacation);
-router.patch('/manager/vacations/:id/reject', isManagerOrAdmin, vacationController.managerRejectVacation);
+router.patch('/manager/vacations/:id/approve', isManagerOrAdmin, requireFeature('managers'), vacationController.managerApproveVacation);
+router.patch('/manager/vacations/:id/reject', isManagerOrAdmin, requireFeature('managers'), vacationController.managerRejectVacation);
 
 // News
 router.get('/news', commonController.getAllNews);
@@ -292,22 +298,22 @@ router.delete('/schedule-overrides/:id', isManagerOrAdmin, scheduleController.de
 router.get('/team/week', isManagerOrAdmin, teamController.getTeamWeek);
 
 // Late Arrival Notifications Routes
-router.post('/late-notifications', lateNotificationController.createLateNotification);
-router.get('/late-notifications', lateNotificationController.getLateNotifications);
-router.get('/late-notifications/sent', lateNotificationController.getSentNotifications);
-router.post('/late-notifications/:id/justify', lateNotificationController.justifyLateArrival);
-router.put('/late-notifications/:id/read', lateNotificationController.markAsRead);
+router.post('/late-notifications', requireFeature('lateNotices'), lateNotificationController.createLateNotification);
+router.get('/late-notifications', requireFeature('lateNotices'), lateNotificationController.getLateNotifications);
+router.get('/late-notifications/sent', requireFeature('lateNotices'), lateNotificationController.getSentNotifications);
+router.post('/late-notifications/:id/justify', requireFeature('lateNotices'), lateNotificationController.justifyLateArrival);
+router.put('/late-notifications/:id/read', requireFeature('lateNotices'), lateNotificationController.markAsRead);
 
 // Fichaje Adjustment Routes
-router.post('/fichaje-adjustments', fichajeAdjustmentController.create);
-router.get('/fichaje-adjustments', fichajeAdjustmentController.getMyRequests);
-router.get('/fichaje-adjustments/pending', isManagerOrAdmin, fichajeAdjustmentController.getPending);
-router.get('/fichaje-adjustments/all', isManagerOrAdmin, fichajeAdjustmentController.getAll);
-router.patch('/fichaje-adjustments/:id/approve', isManagerOrAdmin, fichajeAdjustmentController.approve);
-router.patch('/fichaje-adjustments/:id/reject', isManagerOrAdmin, fichajeAdjustmentController.reject);
+router.post('/fichaje-adjustments', requireFeature('adjustments'), fichajeAdjustmentController.create);
+router.get('/fichaje-adjustments', requireFeature('adjustments'), fichajeAdjustmentController.getMyRequests);
+router.get('/fichaje-adjustments/pending', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.getPending);
+router.get('/fichaje-adjustments/all', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.getAll);
+router.patch('/fichaje-adjustments/:id/approve', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.approve);
+router.patch('/fichaje-adjustments/:id/reject', requireFeature('adjustments'), isManagerOrAdmin, fichajeAdjustmentController.reject);
 
 // User Shift Assignment Routes
-router.post('/user-shift-assignments', isManagerOrAdmin, userShiftAssignmentController.assignShift);
+router.post('/user-shift-assignments', isManagerOrAdmin, requireFeature('shifts'), userShiftAssignmentController.assignShift);
 router.get('/user-shift-assignments', userShiftAssignmentController.getUserShifts);
 
 // DepartmentShift routes (admin manages shifts, managers/employees can read)
@@ -323,7 +329,7 @@ router.get('/department-shifts/:department', async (req, res) => {
 });
 
 // Create a new DepartmentShift (admin only)
-router.post('/department-shifts', isAdmin, async (req, res) => {
+router.post('/department-shifts', isAdmin, requireFeature('shifts'), async (req, res) => {
     try {
         const prisma = require('./lib/prisma');
         const { department, name, activeDays, horaEntrada, horaSalida, horaEntradaTarde, horaSalidaMañana, toleranciaMinutos, flexibleSchedule, scheduleOverrides } = req.body;
@@ -352,7 +358,7 @@ router.post('/department-shifts', isAdmin, async (req, res) => {
 });
 
 // Update a DepartmentShift (admin only)
-router.put('/department-shifts/:id', isAdmin, async (req, res) => {
+router.put('/department-shifts/:id', isAdmin, requireFeature('shifts'), async (req, res) => {
     try {
         const prisma = require('./lib/prisma');
         const { name, activeDays, horaEntrada, horaSalida, horaEntradaTarde, horaSalidaMañana, toleranciaMinutos, flexibleSchedule, scheduleOverrides } = req.body;
@@ -378,7 +384,7 @@ router.put('/department-shifts/:id', isAdmin, async (req, res) => {
 });
 
 // Delete a DepartmentShift (admin only)
-router.delete('/department-shifts/:id', isAdmin, async (req, res) => {
+router.delete('/department-shifts/:id', isAdmin, requireFeature('shifts'), async (req, res) => {
     try {
         const prisma = require('./lib/prisma');
         await prisma.departmentShift.delete({ where: { id: req.params.id } });
@@ -392,14 +398,14 @@ router.delete('/department-shifts/:id', isAdmin, async (req, res) => {
 // ─── Dashboard Layout CMS ────────────────────────────────────────────────────
 // NOTE: /widgets/:widgetId routes before /:id to avoid route parameter conflicts
 router.get('/dashboard-layouts/active', dashboardLayoutController.getActiveLayout);
-router.get('/dashboard-layouts', isAdmin, dashboardLayoutController.getLayouts);
-router.post('/dashboard-layouts', isAdmin, dashboardLayoutController.createLayout);
-router.put('/dashboard-layouts/widgets/:widgetId', isAdmin, dashboardLayoutController.updateWidget);
-router.delete('/dashboard-layouts/widgets/:widgetId', isAdmin, dashboardLayoutController.deleteWidget);
-router.put('/dashboard-layouts/:id', isAdmin, dashboardLayoutController.updateLayout);
-router.delete('/dashboard-layouts/:id', isAdmin, dashboardLayoutController.deleteLayout);
-router.post('/dashboard-layouts/:id/widgets', isAdmin, dashboardLayoutController.addWidget);
-router.put('/dashboard-layouts/:id/reorder', isAdmin, dashboardLayoutController.reorderWidgets);
+router.get('/dashboard-layouts', isAdmin, requireFeature('widgets'), dashboardLayoutController.getLayouts);
+router.post('/dashboard-layouts', isAdmin, requireFeature('widgets'), dashboardLayoutController.createLayout);
+router.put('/dashboard-layouts/widgets/:widgetId', isAdmin, requireFeature('widgets'), dashboardLayoutController.updateWidget);
+router.delete('/dashboard-layouts/widgets/:widgetId', isAdmin, requireFeature('widgets'), dashboardLayoutController.deleteWidget);
+router.put('/dashboard-layouts/:id', isAdmin, requireFeature('widgets'), dashboardLayoutController.updateLayout);
+router.delete('/dashboard-layouts/:id', isAdmin, requireFeature('widgets'), dashboardLayoutController.deleteLayout);
+router.post('/dashboard-layouts/:id/widgets', isAdmin, requireFeature('widgets'), dashboardLayoutController.addWidget);
+router.put('/dashboard-layouts/:id/reorder', isAdmin, requireFeature('widgets'), dashboardLayoutController.reorderWidgets);
 
 module.exports = router;
 

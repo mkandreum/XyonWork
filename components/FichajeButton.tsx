@@ -5,6 +5,7 @@ import { Fichaje, TurnoInfo, WorkMode } from '../types';
 import { AdjustFichajeModal } from './AdjustFichajeModal';
 import { useFichaje } from '../hooks/useFichaje';
 import { WorkModeSwitch } from './WorkModeSwitch';
+import { usePlan } from '../hooks/usePlan';
 import { COLORS, sparklePath, useDrift } from './Shapes';
 
 const formatTime = (timestamp: string) =>
@@ -71,7 +72,7 @@ const TurnoBadge: React.FC<{ turno: TurnoInfo }> = ({ turno }) => (
     </div>
 );
 
-const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust: (f: Fichaje) => void }> = ({ fichajes, onAdjust }) => {
+const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust?: (f: Fichaje) => void }> = ({ fichajes, onAdjust }) => {
     const entradas = fichajes.filter(f => f.tipo === 'ENTRADA').length;
     const salidas = fichajes.filter(f => f.tipo === 'SALIDA').length;
 
@@ -85,14 +86,14 @@ const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust: (f: Fichaje)
                             <span className={`w-3 h-3 rounded-full shrink-0 ${isEntrada ? 'bg-lime ring-2 ring-ink' : 'bg-coral ring-2 ring-ink'}`} aria-hidden="true" />
                             <span className="flex-1 min-w-0 text-sm font-bold">{isEntrada ? 'Entrada' : 'Salida'}{isEntrada && fichaje.workMode === 'REMOTE' && <span className="ml-2 chip bg-lilac text-ink">Casa</span>}</span>
                             <span className="text-sm font-black tabular-nums">{formatTime(fichaje.timestamp)}</span>
-                            <button
+                            {onAdjust && <button
                                 onClick={() => onAdjust(fichaje)}
                                 title="Solicitar ajuste"
                                 aria-label={`Solicitar ajuste del fichaje de ${formatTime(fichaje.timestamp)}`}
                                 className="press shrink-0 w-9 h-9 grid place-items-center rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-lime hover:text-ink transition-colors"
                             >
                                 <Pencil size={14} aria-hidden="true" />
-                            </button>
+                            </button>}
                         </li>
                     );
                 })}
@@ -120,6 +121,7 @@ export const FichajeButton: React.FC = () => {
     };
     const [showHistory, setShowHistory] = useState(false);
     const [adjustingFichaje, setAdjustingFichaje] = useState<Fichaje | null>(null);
+    const { has } = usePlan();
     const [pressed, setPressed] = useState(false);
     const [burstKey, setBurstKey] = useState(0);
     const [now, setNow] = useState(Date.now());
@@ -246,7 +248,7 @@ export const FichajeButton: React.FC = () => {
 
                         {showHistory && (
                             <div className="mt-2 animate-pop origin-top">
-                                <TodayFichajesPanel fichajes={todayFichajes} onAdjust={setAdjustingFichaje} />
+                                <TodayFichajesPanel fichajes={todayFichajes} onAdjust={has('adjustments') ? setAdjustingFichaje : undefined} />
                             </div>
                         )}
                     </div>

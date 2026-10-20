@@ -124,3 +124,4 @@ no se asume cumplimiento.
 | 2026-10-19 | 0.3 | Paquete movido al repo; plan revisado contra el código (ADR-014 a ADR-019); fase 1 implementada; hallazgos SEC-051 a SEC-054 |
 | 2026-10-20 | 0.4 | Backups (restic), nóminas con contraseña y cifradas, informes PDF/CSV, correos con marca; ADR-020 a ADR-022; SEC-055 a SEC-058 |
 | 2026-10-20 | 0.5 | Fases 3–9, auditoría final (19), copias explicadas (20), alta de clientes (17), docs/legal/ |
+| 2026-10-20 | 0.6 | Planes en el producto (18): `XYON_PLAN`, módulos, límites y cómo activarlos |

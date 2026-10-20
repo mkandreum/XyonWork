@@ -119,7 +119,7 @@ const AppRoutes = () => {
             } />
             <Route path="/admin/payrolls" element={
                 <AdminRoute>
-                    <AdminPayrolls />
+                    <PlanGate feature="payroll"><AdminPayrolls /></PlanGate>
                 </AdminRoute>
             } />
             <Route path="/admin/benefits" element={
@@ -135,7 +135,7 @@ const AppRoutes = () => {
 
             <Route path="/admin/content-layout" element={
                 <AdminRoute>
-                    <AdminContentLayout />
+                    <PlanGate feature="widgets"><AdminContentLayout /></PlanGate>
                 </AdminRoute>
             } />
 
@@ -147,7 +147,7 @@ const AppRoutes = () => {
             } />
             <Route path="/payroll" element={
                 <ProtectedRoute>
-                    <PayrollPage />
+                    <PlanGate feature="payroll"><PayrollPage /></PlanGate>
                 </ProtectedRoute>
             } />
             <Route path="/vacations" element={
@@ -174,17 +174,17 @@ const AppRoutes = () => {
             } />
             <Route path="/manager/team" element={
                 <ProtectedRoute>
-                    <TeamRequests />
+                    <PlanGate feature="managers"><TeamRequests /></PlanGate>
                 </ProtectedRoute>
             } />
             <Route path="/manager/calendar" element={
                 <ProtectedRoute>
-                    <TeamCalendar />
+                    <PlanGate feature="managers"><TeamCalendar /></PlanGate>
                 </ProtectedRoute>
             } />
             <Route path="/manager/fichajes" element={
                 <ProtectedRoute>
-                    <ManagerFichajes />
+                    <PlanGate feature="managers"><ManagerFichajes /></PlanGate>
                 </ProtectedRoute>
             } />
             <Route path="/manager/adjustments" element={
@@ -205,6 +205,7 @@ import { Toaster } from 'react-hot-toast';
 import { PayrollUnlockDialog } from './components/PayrollUnlockDialog';
 import { MfaSettings } from './components/MfaSettings';
 import { PrivacyPage, CookiesPage, DeleteAccountPage } from './pages/Legal';
+import { PlanGate } from './components/PlanGate';
 
 function App() {
     return (
