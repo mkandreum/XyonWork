@@ -12,7 +12,7 @@
  *     release: '6.0',
  *     store: { get: async () => savedKey, set: async (key) => save(key), instanceId: async () => id },
  *     metrics: async () => ({ users: {...}, push: {...}, backups: {...} }),   // optional heartbeat payload
- *     onActions: async (actions) => { /* e.g. actions.includes('backup') */ },
+ *     onActions: async (actions) => { console.log(actions); },  // e.g. 'backup'
  *   });
  *   app.use(monitor.expressErrorHandler());   // AFTER your routes
  *
