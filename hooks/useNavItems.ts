@@ -63,10 +63,13 @@ const VACATION_TITLES = new Set([
 const FICHAJE_TITLES = new Set([
     'aviso de llegada tarde',
     'aviso de fichaje',
-    'ajuste de fichaje aprobado',
-    'ajuste de fichaje rechazado',
     'recordatorio de fichaje',
 ]);
+
+/** Result of the employee's own adjustment request (leads to "Mi registro" in the calendar). */
+const ADJUSTMENT_RESULT_TITLES = new Set(['ajuste de fichaje aprobado', 'ajuste de fichaje rechazado']);
+/** New request waiting for a manager / admin (leads to the review page). */
+const ADJUSTMENT_PENDING_TITLE = 'nueva solicitud de ajuste de fichaje';
 
 /** Which nav sections an unread notification belongs to, so the item can show a dot. */
 export const mapUnreadToPaths = (title: string, message: string, role: string): string[] => {
@@ -76,6 +79,8 @@ export const mapUnreadToPaths = (title: string, message: string, role: string): 
     const requests = role === 'ADMIN' ? '/admin/vacations' : role === 'MANAGER' ? '/manager/team' : '/vacations';
     const fichajes = role === 'ADMIN' ? '/admin/fichajes' : role === 'MANAGER' ? '/manager/fichajes' : '/news';
 
+    if (normalizedTitle === ADJUSTMENT_PENDING_TITLE) return [role === 'ADMIN' ? '/admin/adjustments' : '/manager/adjustments'];
+    if (ADJUSTMENT_RESULT_TITLES.has(normalizedTitle)) return ['/calendar'];
     if (VACATION_TITLES.has(normalizedTitle)) return [requests];
     if (FICHAJE_TITLES.has(normalizedTitle)) return [fichajes];
 

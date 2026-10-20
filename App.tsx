@@ -23,6 +23,7 @@ const AdminEvents = lazy(() => import('./pages/admin/Events').then(m => ({ defau
 const AdminPayrolls = lazy(() => import('./pages/admin/Payrolls').then(m => ({ default: m.AdminPayrolls })));
 const AdminBenefits = lazy(() => import('./pages/admin/Benefits').then(m => ({ default: m.AdminBenefits })));
 const AdminFichajes = lazy(() => import('./pages/admin/Fichajes').then(m => ({ default: m.AdminFichajes })));
+const AdjustmentsPage = lazy(() => import('./pages/manager/Adjustments').then(m => ({ default: m.AdjustmentsPage })));
 const AdminContentLayout = lazy(() => import('./pages/admin/ContentLayout').then(m => ({ default: m.AdminContentLayout })));
 
 // Lazy load manager pages
@@ -189,10 +190,13 @@ const AppRoutes = () => {
             } />
             <Route path="/manager/adjustments" element={
                 <ProtectedRoute>
-                    <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl shadow-sm">
-                        <h2 className="text-xl font-bold">Ajustes de Fichaje</h2>
-                    </div>
+                    <PlanGate feature="adjustments"><AdjustmentsPage /></PlanGate>
                 </ProtectedRoute>
+            } />
+            <Route path="/admin/adjustments" element={
+                <AdminRoute>
+                    <PlanGate feature="adjustments"><AdjustmentsPage /></PlanGate>
+                </AdminRoute>
             } />
 
             <Route path="*" element={<Navigate to="/" replace />} />

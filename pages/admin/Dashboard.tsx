@@ -15,6 +15,7 @@ const TOOLS = [
     { to: '/admin/users', label: 'Usuarios', hint: 'Altas, roles y departamentos', icon: Users, tone: 'bg-lime' },
     { to: '/admin/vacations', label: 'Solicitudes', hint: 'Vacaciones y ausencias', icon: CalendarDays, tone: 'bg-lilac' },
     { to: '/admin/fichajes', label: 'Fichajes', hint: 'Registros, ajustes e informes', icon: Clock, tone: 'bg-sun' },
+    { to: '/admin/adjustments', label: 'Ajustes de fichaje', hint: 'Quién los pidió y aprobar', icon: Clock, tone: 'bg-sun' },
     { to: '/admin/payrolls', label: 'Nóminas', hint: 'Subir y gestionar PDFs', icon: FileText, tone: 'bg-coral' },
     { to: '/admin/news', label: 'Noticias', hint: 'Comunicados internos', icon: Newspaper, tone: 'bg-lime' },
     { to: '/admin/events', label: 'Eventos', hint: 'Calendario de empresa', icon: CalendarHeart, tone: 'bg-lilac' },
@@ -101,7 +102,7 @@ export const AdminDashboard: React.FC = () => {
                             </Link>
                         )}
                         {pendingAdjustments > 0 && (
-                            <Link to="/admin/fichajes" className="press inline-flex items-center gap-2 rounded-full bg-sun text-ink px-4 h-11 font-extrabold">
+                            <Link to="/admin/adjustments" className="press inline-flex items-center gap-2 rounded-full bg-sun text-ink px-4 h-11 font-extrabold">
                                 {pendingAdjustments} {pendingAdjustments === 1 ? 'ajuste de fichaje' : 'ajustes de fichaje'} <ArrowUpRight size={16} aria-hidden="true" />
                             </Link>
                         )}
