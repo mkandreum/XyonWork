@@ -522,3 +522,43 @@ exports.logoutAll = async (req, res) => {
     }
 };
 
+/**
+ * GET /api/users/me/export — todos mis datos en JSON (RGPD art. 15 acceso y art. 20 portabilidad).
+ * Incluye perfil, fichajes (con su historial de correcciones), ausencias, nóminas (datos, no PDFs:
+ * se descargan aparte con contraseña), notificaciones y accesos a mi cuenta.
+ */
+exports.exportMyData = async (req, res) => {
+    try {
+        const id = req.user.userId;
+        const [profile, fichajes, history, adjustments, vacations, payrolls, notifications, access] = await Promise.all([
+            prisma.user.findUnique({ where: { id } }),
+            prisma.fichaje.findMany({ where: { userId: id }, orderBy: { timestamp: 'asc' }, select: { id: true, tipo: true, timestamp: true, workMode: true, latitude: true, longitude: true, createdAt: true } }),
+            prisma.fichajeHistory.findMany({ where: { userId: id }, orderBy: { changedAt: 'asc' }, select: { fichajeId: true, operation: true, changedAt: true, reason: true } }),
+            prisma.fichajeAdjustment.findMany({ where: { userId: id }, orderBy: { createdAt: 'asc' }, select: { fichajeId: true, originalTimestamp: true, requestedTimestamp: true, reason: true, status: true, rejectionReason: true, createdAt: true } }),
+            prisma.vacationRequest.findMany({ where: { userId: id }, orderBy: { startDate: 'asc' } }),
+            prisma.payroll.findMany({ where: { userId: id }, orderBy: [{ year: 'asc' }], select: { month: true, year: true, amount: true, status: true, createdAt: true } }),
+            prisma.notification.findMany({ where: { userId: id }, orderBy: { date: 'asc' }, select: { title: true, message: true, read: true, date: true } }),
+            prisma.auditLog.findMany({ where: { actorId: id, action: { in: ['LOGIN_SUCCESS', 'LOGIN_FAILED', 'PASSWORD_CHANGED', 'PASSWORD_RESET', 'MFA_ENABLED', 'MFA_DISABLED', 'SESSIONS_REVOKED', 'PAYROLL_UNLOCK'] } }, orderBy: { createdAt: 'asc' }, select: { action: true, createdAt: true, ip: true } }),
+        ]);
+        await logAudit(id, AUDIT_ACTIONS.DATA_EXPORT, 'USER', id, {}, req);
+        res.setHeader('Content-Type', 'application/json; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="mis-datos-${new Date().toISOString().slice(0, 10)}.json"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(JSON.stringify({
+            exportedAt: new Date().toISOString(),
+            note: 'Copia de tus datos personales (RGPD arts. 15 y 20). Los PDF de nóminas se descargan desde Nóminas.',
+            profile: publicUser(profile),
+            fichajes,
+            correccionesDeFichajes: history,
+            solicitudesDeAjuste: adjustments,
+            ausencias: vacations.map(v => ({ type: v.type, subtype: v.subtype, startDate: v.startDate, endDate: v.endDate, days: v.days, hours: v.hours, status: v.status, createdAt: v.createdAt, hasJustification: !!v.justificationUrl })),
+            nominas: payrolls,
+            notificaciones: notifications,
+            accesosACuenta: access,
+        }, null, 2));
+    } catch (error) {
+        console.error('Export my data error:', error);
+        res.status(500).json({ error: 'No se pudieron exportar tus datos' });
+    }
+};
+
