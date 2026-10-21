@@ -1,23 +1,29 @@
-import { BlobIcon } from '../../components/Shapes';
-import { Building2 } from 'lucide-react';
-import React, { useState, useEffect, useCallback } from 'react';
-import { Clock, Users, Calendar, Download, AlertCircle, CheckCircle, XCircle, ShieldCheck, PlusCircle } from 'lucide-react';
-import { fichajeService, adminService } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Building2, Loader2, ShieldCheck } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { AttendanceReportDialog } from '../../components/AttendanceReportDialog';
-import { ManualFichajeDialog } from '../../components/ManualFichajeDialog';
-import { parseDateOnly } from '../../utils/dateUtils';
+import { adminService } from '../../services/api';
+import { BlobIcon } from '../../components/Shapes';
+import { TeamFichajesView } from '../../components/TeamFichajesView';
+
+const FALLBACK_DEPARTMENTS = ['IT', 'RRHH', 'Ventas', 'Marketing', 'Operaciones'];
 
 export const AdminFichajes: React.FC = () => {
-    const { user } = useAuth() as any;
-    const [selectedDepartment, setSelectedDepartment] = useState('');
-    const [selectedView, setSelectedView] = useState<'week' | 'month'>('week');
-    const [fichajes, setFichajes] = useState<any[]>([]);
-
-    const [loading, setLoading] = useState(false);
-    const [reportOpen, setReportOpen] = useState(false);
+    const [departments, setDepartments] = useState<string[]>([]);
+    const [department, setDepartment] = useState('');
     const [checkingIntegrity, setCheckingIntegrity] = useState(false);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                const settings = await adminService.getSettings();
+                const parsed = settings.DEPARTMENTS ? JSON.parse(settings.DEPARTMENTS) : null;
+                setDepartments(Array.isArray(parsed) && parsed.length ? parsed : FALLBACK_DEPARTMENTS);
+            } catch (error) {
+                console.error('Error loading departments:', error);
+                setDepartments(FALLBACK_DEPARTMENTS);
+            }
+        })();
+    }, []);
 
     const checkIntegrity = async () => {
         setCheckingIntegrity(true);
@@ -35,386 +41,61 @@ export const AdminFichajes: React.FC = () => {
             setCheckingIntegrity(false);
         }
     };
-    const [departments, setDepartments] = useState<string[]>([]);
 
-    useEffect(() => {
-        loadDepartments();
-    }, []);
-
-    const loadDepartments = async () => {
-        try {
-            const settings = await adminService.getSettings();
-            if (settings.DEPARTMENTS) {
-                try {
-                    const parsed = JSON.parse(settings.DEPARTMENTS);
-                    if (Array.isArray(parsed)) {
-                        setDepartments(parsed);
-                        return;
-                    }
-                } catch { /* fallback */ }
-            }
-            // Fallback just in case
-            setDepartments(['IT', 'RRHH', 'Ventas', 'Marketing', 'Operaciones']);
-        } catch (error) {
-            console.error('Error loading departments:', error);
-            setDepartments(['IT', 'RRHH', 'Ventas', 'Marketing', 'Operaciones']);
-        }
-    };
-
-    useEffect(() => {
-        if (selectedDepartment) {
-            loadFichajes();
-        }
-    }, [selectedDepartment, selectedView]);
-
-    const loadFichajes = async () => {
-        setLoading(true);
-        try {
-            const now = new Date();
-            const response = selectedView === 'week'
-                ? await fichajeService.getDepartmentWeek(selectedDepartment)
-                : await fichajeService.getDepartmentMonth(selectedDepartment, now.getFullYear(), now.getMonth() + 1);
-            console.log(`Department ${selectedView} response:`, response);
-
-            // El backend devuelve { department, schedule, users: [...] }
-            if (response && response.users) {
-                // Aplanar los datos para la tabla
-                const flatData: any[] = [];
-                response.users.forEach((userGroup: any) => {
-                    userGroup.fichajes.forEach((dayGroup: any) => {
-                        // Separar entradas y salidas
-                        const entradas = dayGroup.fichajes.filter((f: any) => f.tipo === 'ENTRADA');
-                        const salidas = dayGroup.fichajes.filter((f: any) => f.tipo === 'SALIDA');
-
-                        // Crear una fila por cada par entrada-salida
-                        const maxPairs = Math.max(entradas.length, salidas.length);
-
-                        for (let i = 0; i < maxPairs; i++) {
-                            // Check for notifications (show if any exists, regardless of read status)
-                            const entradaWarning = entradas[i]?.lateNotifications?.length > 0;
-                            const salidaWarning = salidas[i]?.lateNotifications?.length > 0;
-                            const hasWarning = entradaWarning || salidaWarning;
-
-                            flatData.push({
-                                userName: userGroup.user.name,
-                                date: dayGroup.date,
-                                pairIndex: i + 1, // Para identificar si es 1er turno, 2do turno, etc.
-                                entrada: entradas[i] ? new Date(entradas[i].timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '-',
-                                salida: salidas[i] ? new Date(salidas[i].timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '-',
-                                horasTrabajadas: i === maxPairs - 1 ? dayGroup.horasTrabajadas : null, // Solo mostrar total en la última fila
-                                isComplete: dayGroup.isComplete,
-                                isLate: entradas[i] ? dayGroup.isLate : false,
-                                isEarlyDeparture: salidas[i] ? dayGroup.isEarlyDeparture : false,
-                                hasWarning: hasWarning
-                            });
-                        }
-                    });
-                });
-                setFichajes(flatData);
-            } else {
-                setFichajes([]);
-            }
-        } catch (error) {
-            console.error('Error loading fichajes:', error);
-            toast.error('Error al cargar los fichajes');
-            setFichajes([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-
-
-    const [manualOpen, setManualOpen] = useState(false);
     const loadManualUsers = useCallback(async () => {
         const all = await adminService.getUsers();
         return (all as any[])
-            .filter(u => u.active !== false && (!selectedDepartment || u.department === selectedDepartment))
+            .filter(u => u.active !== false && (!department || u.department === department))
             .map(u => ({ id: u.id, name: u.department ? `${u.name} · ${u.department}` : u.name }));
-    }, [selectedDepartment]);
+    }, [department]);
 
-    const loadReportUsers = useCallback(async (department: string) => {
+    const loadReportUsers = useCallback(async (dept: string) => {
         const all = await adminService.getUsers();
-        return (all as any[]).filter(u => u.department === department).map(u => ({ id: u.id, name: u.name }));
+        return (all as any[]).filter(u => u.department === dept).map(u => ({ id: u.id, name: u.name }));
     }, []);
 
     return (
         <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-slide-up">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 animate-slide-up">
                 <div>
-                    <h1 className="page-title">Gestión de Fichajes</h1>
-                    <p className="text-slate-500 dark:text-slate-400">Administra horarios y visualiza fichajes por departamento</p>
+                    <h1 className="page-title">Gestión de fichajes</h1>
+                    <p className="page-subtitle">Revisa la jornada de cada departamento y corrige lo que haga falta. Todo cambio queda registrado con su motivo.</p>
                 </div>
-                <div className="flex flex-wrap gap-2">
                 <button
                     onClick={checkIntegrity}
                     disabled={checkingIntegrity}
-                    className="btn-secondary"
+                    className="btn-secondary self-start sm:self-auto"
                     title="Comprueba que ningún fichaje se ha borrado o alterado fuera de la aplicación"
                 >
-                    {checkingIntegrity ? <Clock className="animate-spin" size={18} /> : <ShieldCheck size={18} />}
+                    {checkingIntegrity ? <Loader2 className="animate-spin" size={18} aria-hidden="true" /> : <ShieldCheck size={18} aria-hidden="true" />}
                     <span>Verificar integridad</span>
                 </button>
-                <button
-                    onClick={() => setManualOpen(true)}
-                    className="btn-secondary"
-                    title="Añadir una entrada o salida olvidada de cualquier persona"
-                >
-                    <PlusCircle size={18} />
-                    <span>Añadir fichaje</span>
-                </button>
-                <button
-                    onClick={() => setReportOpen(true)}
-                    disabled={!departments.length}
-                    className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Informe en PDF o CSV por departamento o empleado"
-                >
-                    <Download size={18} />
-                    <span>Informes</span>
-                </button>
-                </div>
             </div>
 
-            {/* Filters */}
-            <div className="card p-6 animate-slide-up delay-75">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    <div>
-                        <label className="label mb-2">
-                            <Users size={16} className="inline mr-1" />
-                            Departamento
-                        </label>
-                        <select
-                            value={selectedDepartment}
-                            onChange={(e) => setSelectedDepartment(e.target.value)}
-                            className="field"
-                        >
-                            <option value="">Seleccionar departamento</option>
-                            {departments.map(dept => (
-                                <option key={dept} value={dept}>{dept}</option>
-                            ))}
-                        </select>
-                    </div>
-
-                    <div>
-                        <label className="label mb-2">
-                            <Calendar size={16} className="inline mr-1" />
-                            Vista
-                        </label>
-                        <select
-                            value={selectedView}
-                            onChange={(e) => setSelectedView(e.target.value as 'week' | 'month')}
-                            className="field"
-                        >
-                            <option value="week">Semana actual</option>
-                            <option value="month">Mes actual</option>
-                        </select>
-                    </div>
-                </div>
+            <div className="card p-5 animate-slide-up delay-75">
+                <label htmlFor="fichajes-dept" className="label">Departamento</label>
+                <select id="fichajes-dept" value={department} onChange={(e) => setDepartment(e.target.value)} className="field sm:max-w-xs">
+                    <option value="">Elige un departamento</option>
+                    {departments.map(dept => <option key={dept} value={dept}>{dept}</option>)}
+                </select>
             </div>
 
-            {!selectedDepartment && (
+            {department ? (
+                <TeamFichajesView
+                    key={department}
+                    department={department}
+                    departments={departments}
+                    isAdmin
+                    loadManualUsers={loadManualUsers}
+                    loadReportUsers={loadReportUsers}
+                />
+            ) : (
                 <div className="card p-8 flex flex-col items-center text-center gap-3 animate-slide-up delay-100">
                     <BlobIcon icon={<Building2 size={26} />} color="#C8F53C" size={72} />
                     <p className="font-display font-black text-xl tracking-tight text-ink dark:text-white">Elige un departamento</p>
-                    <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">Verás los fichajes de su equipo por semana o mes, las incidencias y podrás exportar el informe.</p>
+                    <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm">Verás los fichajes de su equipo por semana, las incidencias y podrás corregirlos o exportar el informe.</p>
                 </div>
             )}
-
-            {selectedDepartment && (
-                <>
-                    {/* Fichajes Table */}
-                    <div className="card overflow-hidden animate-slide-up delay-200">
-                        <div className="p-6 border-b border-slate-100 dark:border-slate-800 transition-colors">
-                            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                                Fichajes del Departamento - {selectedView === 'week' ? 'Semana Actual' : 'Mes Actual'}
-                            </h2>
-                        </div>
-
-                        {loading ? (
-                            <div className="p-12 text-center">
-                                <Clock className="animate-spin mx-auto text-blue-600 mb-4" size={48} />
-                                <p className="text-slate-500 dark:text-slate-400">Cargando fichajes...</p>
-                            </div>
-                        ) : fichajes.length === 0 ? (
-                            <div className="p-12 text-center">
-                                <Clock className="mx-auto text-slate-300 dark:text-slate-600 mb-4" size={48} />
-                                <p className="text-slate-500 dark:text-slate-400">No hay fichajes registrados</p>
-                            </div>
-                        ) : (
-                            <>
-                                {/* Desktop View */}
-                                <div className="hidden md:block overflow-x-auto">
-                                    <table className="w-full">
-                                        <thead className="bg-slate-50 dark:bg-slate-800 transition-colors">
-                                            <tr>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Empleado
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Fecha
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Turno
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Entrada
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Salida
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Horas Total
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Aviso
-                                                </th>
-                                                <th className="px-6 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                                                    Estado
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="stagger bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800 transition-colors">
-                                            {fichajes.map((fichaje: any, index: number) => (
-                                                <tr key={index} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white">
-                                                        {fichaje.userName || 'N/A'}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-                                                        {parseDateOnly(fichaje.date).toLocaleDateString('es-ES')}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-                                                        <span className={`px-2 py-1 text-xs font-medium rounded ${fichaje.pairIndex === 1
-                                                            ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
-                                                            : 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300'
-                                                            }`}>
-                                                            {fichaje.pairIndex === 1 ? 'Mañana' : 'Tarde'}
-                                                        </span>
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-                                                        {fichaje.entrada || '-'}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm text-slate-500 dark:text-slate-400">
-                                                        {fichaje.salida || '-'}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-700 dark:text-slate-300">
-                                                        {fichaje.horasTrabajadas ? `${fichaje.horasTrabajadas}h` : '-'}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        {fichaje.hasWarning && (
-                                                            <div className="flex items-center text-orange-700 dark:text-orange-400 gap-1" title="Aviso enviado por manager">
-                                                                <AlertCircle size={16} />
-                                                                <span className="text-xs font-medium">Enviado</span>
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="px-6 py-4 whitespace-nowrap">
-                                                        <div className="flex gap-2">
-                                                            {fichaje.isLate && (
-                                                                <span className="px-2 py-1 text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 rounded-full">
-                                                                    Tarde
-                                                                </span>
-                                                            )}
-                                                            {fichaje.isEarlyDeparture && (
-                                                                <span className="px-2 py-1 text-xs font-medium bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 rounded-full">
-                                                                    Salida anticipada
-                                                                </span>
-                                                            )}
-                                                            {fichaje.isComplete && !fichaje.isLate && !fichaje.isEarlyDeparture && (
-                                                                <span className="px-2 py-1 text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 rounded-full">
-                                                                    Correcto
-                                                                </span>
-                                                            )}
-                                                            {!fichaje.isComplete && !fichaje.isLate && !fichaje.isEarlyDeparture && (
-                                                                <span className="px-2 py-1 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 rounded-full">
-                                                                    Incompleto
-                                                                </span>
-                                                            )}
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-
-                                {/* Mobile Card View */}
-                                <div className="md:hidden grid grid-cols-1 gap-4 p-4 bg-slate-50 dark:bg-slate-950/50">
-                                    {fichajes.map((fichaje: any, index: number) => (
-                                        <div key={index} className="bg-white dark:bg-slate-900 rounded-control shadow-sm border border-slate-200 dark:border-slate-800 p-4 transition-colors">
-                                            <div className="flex justify-between items-start mb-3">
-                                                <div>
-                                                    <div className="font-semibold text-slate-900 dark:text-white">{fichaje.userName}</div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400">{parseDateOnly(fichaje.date).toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</div>
-                                                </div>
-                                                <span className={`px-2 py-1 text-xs font-medium rounded ${fichaje.pairIndex === 1
-                                                    ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'
-                                                    : 'bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300'
-                                                    }`}>
-                                                    {fichaje.pairIndex === 1 ? 'Mañana' : 'Tarde'}
-                                                </span>
-                                            </div>
-
-                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-3">
-                                                <div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Entrada</div>
-                                                    <div className="font-medium text-slate-900 dark:text-white">{fichaje.entrada}</div>
-                                                </div>
-                                                <div>
-                                                    <div className="text-xs text-slate-500 dark:text-slate-400 mb-1">Salida</div>
-                                                    <div className="font-medium text-slate-900 dark:text-white">{fichaje.salida}</div>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
-                                                <div className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                                                    {fichaje.horasTrabajadas ? `${fichaje.horasTrabajadas}h` : '-'}
-                                                </div>
-                                                <div className="flex flex-wrap gap-2 justify-end">
-                                                    {fichaje.hasWarning && (
-                                                        <span className="flex items-center gap-1 px-2 py-1 text-xs font-medium bg-orange-50 dark:bg-orange-900/20 text-orange-700 dark:text-orange-400 rounded-full border border-orange-100 dark:border-orange-900/30">
-                                                            <AlertCircle size={12} />
-                                                            Aviso
-                                                        </span>
-                                                    )}
-                                                    {fichaje.isLate && (
-                                                        <span className="px-2 py-1 text-xs font-medium bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300 rounded-full">
-                                                            Tarde
-                                                        </span>
-                                                    )}
-                                                    {fichaje.isEarlyDeparture && (
-                                                        <span className="px-2 py-1 text-xs font-medium bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-300 rounded-full">
-                                                            Salida anticipada
-                                                        </span>
-                                                    )}
-                                                    {fichaje.isComplete && !fichaje.isLate && !fichaje.isEarlyDeparture && (
-                                                        <span className="px-2 py-1 text-xs font-medium bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 rounded-full">
-                                                            Correcto
-                                                        </span>
-                                                    )}
-                                                    {!fichaje.isComplete && !fichaje.isLate && !fichaje.isEarlyDeparture && (
-                                                        <span className="px-2 py-1 text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-300 rounded-full">
-                                                            Incompleto
-                                                        </span>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-                            </>
-                        )}
-                    </div >
-                </>
-            )}
-            <ManualFichajeDialog isOpen={manualOpen} onClose={() => setManualOpen(false)} loadUsers={loadManualUsers} onSaved={() => { if (selectedDepartment) loadFichajes(); }} />
-            <AttendanceReportDialog
-                isOpen={reportOpen}
-                onClose={() => setReportOpen(false)}
-                departments={departments}
-                initialDepartment={selectedDepartment || undefined}
-                loadUsers={loadReportUsers}
-            />
-        </div >
+        </div>
     );
 };

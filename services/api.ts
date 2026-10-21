@@ -575,6 +575,16 @@ export const fichajeService = {
         const response = await api.post('/fichajes/manual', data);
         return response.data;
     },
+    /** Manager / admin: change the type or time of a punch (reason required, audited, employee notified). */
+    updateManual: async (id: string, data: { tipo?: 'ENTRADA' | 'SALIDA'; timestamp?: string; reason: string }) => {
+        const response = await api.put(`/fichajes/manual/${id}`, data);
+        return response.data;
+    },
+    /** Manager / admin: remove a wrong punch (reason required, kept in the traceable history). */
+    deleteManual: async (id: string, reason: string) => {
+        const response = await api.delete(`/fichajes/manual/${id}`, { data: { reason } });
+        return response.data;
+    },
     getCurrent: async () => {
         const response = await api.get<FichajeStatus>('/fichajes/current');
         return response.data;
@@ -609,12 +619,15 @@ export const fichajeService = {
         const response = await api.get<AttendanceReportData>('/fichajes/report', { params: { ...params, format: 'json' } });
         return response.data;
     },
-    getDepartmentWeek: async (department: string) => {
-        const response = await api.get(`/fichajes/department/${department}/week`);
+    /** weekStart: any YYYY-MM-DD of the wanted week (default: the current one). */
+    getDepartmentWeek: async (department: string, weekStart?: string) => {
+        const response = await api.get(`/fichajes/department/${encodeURIComponent(department)}/week`, {
+            params: weekStart ? { weekStart } : undefined,
+        });
         return response.data;
     },
     getDepartmentMonth: async (department: string, year: number, month: number) => {
-        const response = await api.get(`/fichajes/department/${department}/month`, {
+        const response = await api.get(`/fichajes/department/${encodeURIComponent(department)}/month`, {
             params: { year, month },
         });
         return response.data;

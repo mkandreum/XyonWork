@@ -205,6 +205,8 @@ export interface Fichaje {
   createdAt: string;
   /** OFFICE | REMOTE (teletrabajo). Older records have no value. */
   workMode?: WorkMode | null;
+  /** WEB | APP | APP_OFFLINE | MANUAL (added by a manager). Older records have no value. */
+  source?: string | null;
   latitude?: number;
   longitude?: number;
   accuracy?: number;
@@ -277,6 +279,12 @@ export interface FichajeDayStats {
   isComplete: boolean;
   isLate: boolean;
   isEarlyDeparture: boolean;
+  /** Ids of the punches that cause the incident (only those are highlighted). */
+  lateFichajeIds?: string[];
+  earlyFichajeIds?: string[];
+  validationMessage?: string;
+  /** The day holds a piece of a shift that crosses midnight. */
+  carriesNightShift?: boolean;
   turno?: TurnoInfo | null;
   daySchedule?: {
     horaEntrada: string;

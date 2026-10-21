@@ -35,11 +35,14 @@ export const useFichaje = () => {
     const [currentTurno, setCurrentTurno] = useState<TurnoInfo | null>(null);
     const [todayFichajes, setTodayFichajes] = useState<any[]>([]);
     const [missingExit, setMissingExit] = useState<Fichaje | null>(null);
+    // The open entry itself: a night shift started yesterday, so it is not in today's list
+    const [currentFichaje, setCurrentFichaje] = useState<Fichaje | null>(null);
 
     const loadStatus = useCallback(async () => {
         try {
             const status = await fichajeService.getCurrent();
             setHasActiveEntry(status.hasActiveEntry);
+            setCurrentFichaje(status.hasActiveEntry ? status.currentFichaje ?? null : null);
             setMissingExit(status.missingExit ?? null);
             setCurrentTurno(status.turno ?? null);
         } catch (error) {
@@ -93,6 +96,7 @@ export const useFichaje = () => {
             const result = await fichajeService.create(tipo, workMode, coords);
 
             setHasActiveEntry(result.status.hasActiveEntry);
+            setCurrentFichaje(result.status.hasActiveEntry ? result.status.currentFichaje ?? null : null);
             if (result.turno) setCurrentTurno(result.turno);
             else if (tipo === FichajeTipo.SALIDA) setCurrentTurno(null);
 
@@ -114,6 +118,7 @@ export const useFichaje = () => {
             // Estado desfasado (p. ej. fichó desde la app): se adopta el estado real del servidor
             if (data?.code === 'SEQUENCE_MISMATCH' && data.status) {
                 setHasActiveEntry(!!data.status.hasActiveEntry);
+                setCurrentFichaje(data.status.hasActiveEntry ? data.status.currentFichaje ?? null : null);
                 toast(data.error, { icon: 'ℹ️', duration: 6000 });
             } else {
                 toast.error(data?.error || 'Error al registrar fichaje');
@@ -125,5 +130,5 @@ export const useFichaje = () => {
         }
     }, [hasActiveEntry, reloadToday]);
 
-    return { checking, submitting, hasActiveEntry, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday };
+    return { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday };
 };

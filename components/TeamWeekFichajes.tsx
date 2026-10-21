@@ -1,160 +1,151 @@
 import React from 'react';
-import { Users } from 'lucide-react';
-import { LoadingState, EmptyState } from './PageState';
-import { TeamEmployeeWeek, summarizeDay } from '../hooks/useTeamWeek';
+import { Users, ChevronRight } from 'lucide-react';
+import { LoadingState, EmptyState, ErrorState } from './PageState';
+import { TeamEmployeeWeek, summarizeDay, isoDay } from '../hooks/useTeamWeek';
 
 const formatTime = (timestamp?: string) => {
-    if (!timestamp) return '-';
+    if (!timestamp) return '--:--';
     return new Date(timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 };
 
-type DaySummary = ReturnType<typeof summarizeDay>;
+export const formatHours = (h: number) => {
+    if (!h) return '0 h';
+    const whole = Math.floor(h);
+    const min = Math.round((h - whole) * 60);
+    return min ? `${whole} h ${String(min).padStart(2, '0')} min` : `${whole} h`;
+};
 
-export type SendWarning = (userId: string, fichajeId: string, fecha: string, userName: string) => void;
+/** 46:02 h — short enough for a stat tile. */
+export const formatHoursClock = (h: number) => {
+    const whole = Math.floor(h);
+    return `${whole}:${String(Math.round((h - whole) * 60)).padStart(2, '0')} h`;
+};
+
+type DaySummary = ReturnType<typeof summarizeDay>;
+type Tone = 'ok' | 'issue' | 'open' | 'live' | 'empty';
+
+/** How a day reads at a glance: incident (coral), missing exit (sun), shift running today (lilac), fine (lime). */
+const dayTone = (s: DaySummary, isToday: boolean): Tone => {
+    if (s.fichajes.length === 0) return 'empty';
+    if (s.hasIssues) return 'issue';
+    const closed = s.info ? s.info.isComplete : s.entradas.length === s.salidas.length;
+    if (closed) return 'ok';
+    return isToday ? 'live' : 'open';
+};
+
+const TONE_STYLE: Record<Tone, { box: string; label: string }> = {
+    ok: { box: 'bg-lime-soft border-lime-ink/30 dark:bg-lime/10 dark:border-lime/30', label: '' },
+    issue: { box: 'bg-coral-soft border-coral-ink/30 dark:bg-coral/15 dark:border-coral/40', label: 'Incidencia' },
+    open: { box: 'bg-sun-soft border-sun-ink/30 dark:bg-sun/15 dark:border-sun/40', label: 'Falta la salida' },
+    live: { box: 'bg-lilac-soft border-lilac-ink/30 dark:bg-lilac/15 dark:border-lilac/40', label: 'En curso' },
+    empty: { box: 'border-transparent', label: '' },
+};
+
+export type OpenDay = (employee: TeamEmployeeWeek, day: Date) => void;
 
 interface TeamWeekFichajesProps {
     weekData: TeamEmployeeWeek[];
     weekDays: Date[];
     loading: boolean;
-    onSendWarning: SendWarning;
+    error?: string | null;
+    onRetry?: () => void;
+    onOpenDay: OpenDay;
 }
 
-const warningTarget = (summary: DaySummary) => summary.entradas[0]?.id || summary.salidas[0]?.id;
-
-/** Rows of "entry -> exit" pairs for one day. `roomy` is the mobile card layout. */
-const SlotRows: React.FC<{ summary: DaySummary; roomy?: boolean }> = ({ summary, roomy }) => {
-    const { entradas, salidas } = summary;
-    const rows = Array.from({ length: Math.max(entradas.length, salidas.length) });
-
-    if (roomy) {
-        return (
-            <div className="space-y-2">
-                {rows.map((_, i) => (
-                    <div key={i} className="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-control border border-slate-200 dark:border-slate-600 shadow-soft text-sm">
-                        <div className="flex flex-col">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Entrada</span>
-                            <span className={`font-mono font-medium ${entradas[i]?.isLate ? 'text-danger dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>{formatTime(entradas[i]?.timestamp)}</span>
-                        </div>
-                        <div className="text-slate-400 dark:text-slate-500" aria-hidden="true">→</div>
-                        <div className="flex flex-col items-end">
-                            <span className="text-xs text-slate-500 dark:text-slate-400">Salida</span>
-                            <span className={`font-mono font-medium ${salidas[i]?.isEarlyDeparture ? 'text-danger dark:text-red-400' : 'text-slate-900 dark:text-white'}`}>{formatTime(salidas[i]?.timestamp)}</span>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        );
-    }
-
+/** The punches of a day as "entry – exit" lines; the one that caused an incident is bold coral. */
+const PairLines: React.FC<{ summary: DaySummary; max?: number }> = ({ summary, max = 3 }) => {
+    const shown = summary.pairs.slice(0, max);
+    const hidden = summary.pairs.length - shown.length;
     return (
-        <div className="flex flex-col gap-2">
-            {rows.map((_, i) => (
-                <div key={i} className="flex justify-between items-center text-xs bg-white/50 dark:bg-slate-800/50 rounded-control p-1.5 border border-black/5 dark:border-white/10">
-                    {entradas[i] && (
-                        <span className={`font-mono font-medium ${entradas[i].isLate ? 'text-danger-ink dark:text-red-400' : 'text-slate-700 dark:text-slate-300'}`}>
-                            {formatTime(entradas[i].timestamp)}
-                        </span>
-                    )}
-                    <span className="text-slate-400 dark:text-slate-500 mx-1" aria-hidden="true">→</span>
-                    {salidas[i] ? (
-                        <span className={`font-mono font-medium ${salidas[i].isEarlyDeparture ? 'text-danger-ink dark:text-red-400' : 'text-slate-700 dark:text-slate-300'}`}>
-                            {formatTime(salidas[i].timestamp)}
-                        </span>
-                    ) : (
-                        <span className="text-slate-500 font-mono">--:--</span>
-                    )}
-                </div>
+        <div className="space-y-0.5">
+            {shown.map((p, i) => (
+                <p key={i} className="font-mono text-xs tabular-nums text-ink dark:text-slate-100 whitespace-nowrap">
+                    <span className={p.entrada?.isLate ? 'font-black text-coral-ink dark:text-coral' : ''}>{p.entrada ? formatTime(p.entrada.timestamp) : '··:··'}</span>
+                    <span className="mx-1 text-slate-400" aria-hidden="true">–</span>
+                    <span className={p.salida?.isEarlyDeparture ? 'font-black text-coral-ink dark:text-coral' : ''}>{p.salida ? formatTime(p.salida.timestamp) : '--:--'}</span>
+                </p>
             ))}
+            {hidden > 0 && <p className="text-2xs font-bold text-slate-500">+{hidden} más</p>}
         </div>
     );
 };
 
-/** "Send warning" button, or the sent / read state once a warning exists for that day. */
-const WarningAction: React.FC<{ summary: DaySummary; employee: TeamEmployeeWeek; onSendWarning: SendWarning; roomy?: boolean }> = ({
-    summary, employee, onSendWarning, roomy,
-}) => (
-    <>
-        {summary.hasIssues && !summary.hasNotification && (
-            <button
-                onClick={() => onSendWarning(employee.userId, warningTarget(summary), summary.dayStr, employee.userName)}
-                className={roomy
-                    ? 'mt-3 w-full bg-danger hover:bg-red-700 text-white text-sm font-semibold py-2 rounded-control transition-colors shadow-soft'
-                    : 'mt-3 w-full bg-danger-soft hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 text-danger-ink dark:text-red-300 text-2xs font-semibold py-1.5 rounded-control transition-colors border border-red-200 dark:border-red-800'}
-            >
-                Enviar aviso
-            </button>
-        )}
+const describe = (employee: TeamEmployeeWeek, day: Date, s: DaySummary, tone: Tone) => {
+    const date = day.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    if (tone === 'empty') return `${employee.userName}, ${date}: sin fichajes. Abrir el día`;
+    return `${employee.userName}, ${date}: ${formatHours(s.hours)}${TONE_STYLE[tone].label ? `, ${TONE_STYLE[tone].label.toLowerCase()}` : ''}. Abrir el día`;
+};
 
-        {summary.hasNotification && (
-            <div className={`border-t border-black/5 dark:border-white/10 ${roomy ? 'mt-3 pt-3 text-center' : 'mt-2 pt-2'}`}>
-                {summary.notificationRead ? (
-                    <span className={`inline-flex items-center gap-1 font-medium text-success-ink dark:text-green-300 ${roomy ? 'text-xs' : 'text-2xs bg-success-soft/60 dark:bg-green-900/30 px-2 py-0.5 rounded-full'}`}>
-                        ✓ {roomy ? 'Aviso leído' : 'Leído'}
-                    </span>
-                ) : (
-                    <span className={`inline-flex items-center gap-1 font-medium text-warning-ink dark:text-orange-300 ${roomy ? 'text-xs' : 'text-2xs bg-warning-soft/60 dark:bg-orange-900/30 px-2 py-0.5 rounded-full'}`}>
-                        ⚠ {roomy ? 'Aviso enviado' : 'Enviado'}
-                    </span>
-                )}
-            </div>
-        )}
-    </>
-);
-
-export const TeamWeekFichajes: React.FC<TeamWeekFichajesProps> = ({ weekData, weekDays, loading, onSendWarning }) => {
+export const TeamWeekFichajes: React.FC<TeamWeekFichajesProps> = ({ weekData, weekDays, loading, error, onRetry, onOpenDay }) => {
     if (loading) return <div className="card"><LoadingState label="Cargando fichajes..." /></div>;
+    if (error) return <div className="card"><ErrorState message={error} onRetry={onRetry} /></div>;
     if (weekData.length === 0) {
         return (
             <div className="card">
-                <EmptyState icon={<Users size={40} />} title="No hay empleados en este departamento" />
+                <EmptyState icon={<Users size={40} />} title="No hay empleados en este departamento" hint="Cuando se asignen personas al departamento, sus fichajes aparecerán aquí." />
             </div>
         );
     }
 
+    const todayStr = isoDay(new Date());
+
     return (
         <>
             <div className="card hidden md:block overflow-hidden animate-slide-up delay-150">
-                <div className="p-6 border-b border-slate-100 dark:border-slate-800">
-                    <h2 className="text-lg font-semibold text-slate-900 dark:text-white">Vista semanal</h2>
-                </div>
                 <div className="overflow-x-auto">
-                    <table className="w-full">
-                        <thead className="bg-slate-50 dark:bg-slate-800">
+                    <table className="w-full border-separate border-spacing-0">
+                        <thead>
                             <tr>
-                                <th scope="col" className="px-6 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 sticky left-0 bg-slate-50 dark:bg-slate-800 z-10">Empleado</th>
-                                {weekDays.map((day, index) => (
-                                    <th scope="col" key={index} className="px-6 py-3 text-center text-xs font-medium">
-                                        <div className="text-slate-700 dark:text-slate-300 capitalize">{day.toLocaleDateString('es-ES', { weekday: 'short' })}</div>
-                                        <div className="text-slate-500 dark:text-slate-400">{day.getDate()}</div>
-                                    </th>
-                                ))}
+                                <th scope="col" className="sticky left-0 z-10 bg-white dark:bg-slate-900 min-w-[12rem]">Empleado</th>
+                                {weekDays.map(day => {
+                                    const isToday = isoDay(day) === todayStr;
+                                    const weekend = day.getDay() === 0 || day.getDay() === 6;
+                                    return (
+                                        <th scope="col" key={day.toISOString()} className="!px-2 text-center">
+                                            <div className={`inline-flex flex-col items-center rounded-full px-3 py-1 ${isToday ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : weekend ? 'text-slate-400' : ''}`}>
+                                                <span className="capitalize">{day.toLocaleDateString('es-ES', { weekday: 'short' })}</span>
+                                                <span className="font-black text-base leading-none">{day.getDate()}</span>
+                                            </div>
+                                        </th>
+                                    );
+                                })}
+                                <th scope="col" className="text-right">Total</th>
                             </tr>
                         </thead>
-                        <tbody className="stagger bg-white dark:bg-slate-900 divide-y divide-slate-200 dark:divide-slate-800">
-                            {weekData.map((employee, empIndex) => (
-                                <tr key={empIndex} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-slate-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 z-10 border-r border-slate-100 dark:border-slate-800">
-                                        {employee.userName || 'N/A'}
+                        <tbody>
+                            {weekData.map(employee => (
+                                <tr key={employee.userId}>
+                                    <td className="sticky left-0 z-10 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+                                        <p className="font-extrabold text-ink dark:text-white">{employee.userName}</p>
+                                        {employee.active === false ? <p className="text-xs text-slate-500">Desactivado</p> : employee.position ? <p className="text-xs text-slate-500">{employee.position}</p> : null}
                                     </td>
-                                    {weekDays.map((day, dayIndex) => {
+                                    {weekDays.map(day => {
                                         const summary = summarizeDay(employee, day);
+                                        const tone = dayTone(summary, isoDay(day) === todayStr);
+                                        const style = TONE_STYLE[tone];
                                         return (
-                                            <td key={dayIndex} className="px-3 py-4 text-center align-top">
-                                                {summary.fichajes.length > 0 ? (
-                                                    <div className={`rounded-control p-3 border ${summary.hasIssues
-                                                        ? 'bg-danger-soft/70 dark:bg-red-900/20 border-red-100 dark:border-red-900/30'
-                                                        : 'bg-success-soft/70 dark:bg-green-900/20 border-green-100 dark:border-green-900/30'}`}>
-                                                        <SlotRows summary={summary} />
-                                                        <WarningAction summary={summary} employee={employee} onSendWarning={onSendWarning} />
-                                                    </div>
-                                                ) : (
-                                                    <div className="h-full flex items-center justify-center" aria-label="Sin fichajes">
-                                                        <div className="w-1.5 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full" />
-                                                    </div>
-                                                )}
+                                            <td key={day.toISOString()} className="!px-1.5 !py-2 align-top border-t border-slate-200 dark:border-slate-800">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onOpenDay(employee, day)}
+                                                    aria-label={describe(employee, day, summary, tone)}
+                                                    className={`press w-full min-h-[4.25rem] rounded-control border-thick px-2.5 py-2 text-left transition-colors hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${style.box}`}
+                                                >
+                                                    {tone === 'empty' ? (
+                                                        <span className="block text-center text-slate-300 dark:text-slate-700" aria-hidden="true">—</span>
+                                                    ) : (
+                                                        <>
+                                                            <PairLines summary={summary} />
+                                                            <p className="mt-1 text-2xs font-extrabold text-slate-600 dark:text-slate-300">{formatHours(summary.hours)}{style.label && <span className="ml-1 text-coral-ink dark:text-slate-200">· {style.label}</span>}</p>
+                                                        </>
+                                                    )}
+                                                </button>
                                             </td>
                                         );
                                     })}
+                                    <td className="text-right align-middle border-t border-slate-200 dark:border-slate-800">
+                                        <span className="font-display font-black text-lg tracking-tight tabular-nums">{formatHours(employee.totalHours)}</span>
+                                    </td>
                                 </tr>
                             ))}
                         </tbody>
@@ -163,37 +154,40 @@ export const TeamWeekFichajes: React.FC<TeamWeekFichajesProps> = ({ weekData, we
             </div>
 
             <div className="md:hidden space-y-4 animate-slide-up delay-150">
-                {weekData.map((employee, index) => (
-                    <div key={index} className="card p-4">
-                        <h3 className="font-semibold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-                            <div className="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 flex items-center justify-center text-xs font-bold" aria-hidden="true">
-                                {employee.userName.charAt(0)}
-                            </div>
-                            {employee.userName}
-                        </h3>
-                        <div className="space-y-3">
-                            {weekDays.map((day, dayIndex) => {
+                {weekData.map(employee => (
+                    <section key={employee.userId} className="card p-4" aria-label={employee.userName}>
+                        <div className="flex items-center justify-between gap-3 mb-3">
+                            <h3 className="font-extrabold text-ink dark:text-white truncate">{employee.userName}</h3>
+                            <span className="chip bg-ink text-paper dark:bg-paper dark:text-ink shrink-0">{formatHours(employee.totalHours)}</span>
+                        </div>
+                        <ul className="space-y-2">
+                            {weekDays.map(day => {
                                 const summary = summarizeDay(employee, day);
-                                if (summary.fichajes.length === 0) return null;
+                                const tone = dayTone(summary, isoDay(day) === todayStr);
+                                if (tone === 'empty') return null;
+                                const style = TONE_STYLE[tone];
                                 return (
-                                    <div key={dayIndex} className={`p-4 rounded-card border ${summary.hasIssues
-                                        ? 'bg-danger-soft/70 dark:bg-red-900/20 border-red-100 dark:border-red-900/30'
-                                        : 'bg-slate-50 dark:bg-slate-800/50 border-slate-100 dark:border-slate-700'}`}>
-                                        <div className="flex justify-between items-start mb-3">
-                                            <span className="text-sm font-bold text-slate-700 dark:text-slate-300 capitalize">
-                                                {day.toLocaleDateString('es-ES', { weekday: 'long' })} <span className="text-slate-500 dark:text-slate-400 font-normal ml-1">{day.getDate()}</span>
+                                    <li key={day.toISOString()}>
+                                        <button type="button" onClick={() => onOpenDay(employee, day)} aria-label={describe(employee, day, summary, tone)}
+                                            className={`press w-full flex items-center gap-3 rounded-control border-thick px-3 py-2.5 text-left ${style.box}`}>
+                                            <span className="w-12 shrink-0 text-center leading-tight">
+                                                <span className="block text-2xs font-extrabold capitalize text-slate-600 dark:text-slate-300">{day.toLocaleDateString('es-ES', { weekday: 'short' })}</span>
+                                                <span className="block font-display font-black text-xl">{day.getDate()}</span>
                                             </span>
-                                            {summary.hasIssues && (
-                                                <span className="bg-danger-soft dark:bg-red-900/40 text-danger-ink dark:text-red-300 text-xs font-semibold px-2 py-0.5 rounded-full">Incidencia</span>
-                                            )}
-                                        </div>
-                                        <SlotRows summary={summary} roomy />
-                                        <WarningAction summary={summary} employee={employee} onSendWarning={onSendWarning} roomy />
-                                    </div>
+                                            <span className="flex-1 min-w-0">
+                                                <PairLines summary={summary} />
+                                                <span className="block mt-1 text-xs font-bold text-slate-600 dark:text-slate-300">{formatHours(summary.hours)}{style.label && ` · ${style.label}`}</span>
+                                            </span>
+                                            <ChevronRight size={18} className="shrink-0 text-slate-400" aria-hidden="true" />
+                                        </button>
+                                    </li>
                                 );
                             })}
-                        </div>
-                    </div>
+                        </ul>
+                        {weekDays.every(d => summarizeDay(employee, d).fichajes.length === 0) && (
+                            <p className="text-sm text-slate-500 dark:text-slate-400">Sin fichajes esta semana.</p>
+                        )}
+                    </section>
                 ))}
             </div>
         </>

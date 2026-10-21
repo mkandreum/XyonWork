@@ -14,12 +14,14 @@ interface Props {
     loadUsers: () => Promise<ManualUser[]>;
     /** Called after a successful save so the page can reload its table */
     onSaved: () => void;
+    /** Pre-fill from the day being managed (person, date, and the punch that is probably missing) */
+    initial?: { userId?: string; date?: string; tipo?: 'ENTRADA' | 'SALIDA' };
 }
 
 const today = () => toLocalISODate();
 
 /** Manager / admin adds an ENTRADA or SALIDA for someone (e.g. a forgotten exit). A reason is required and audited. */
-export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUsers, onSaved }) => {
+export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUsers, onSaved, initial }) => {
     const [users, setUsers] = useState<ManualUser[]>([]);
     const [userId, setUserId] = useState('');
     const [tipo, setTipo] = useState<'ENTRADA' | 'SALIDA'>('SALIDA');
@@ -33,8 +35,16 @@ export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUser
     useEffect(() => {
         if (!isOpen) return;
         setError(null);
-        loadUsers().then(list => { setUsers(list); setUserId(prev => prev || list[0]?.id || ''); }).catch(() => setUsers([]));
-    }, [isOpen, loadUsers]);
+        if (initial?.date) setDate(initial.date);
+        if (initial?.tipo) setTipo(initial.tipo);
+        loadUsers()
+            .then(list => {
+                setUsers(list);
+                setUserId(prev => (initial?.userId && list.some(u => u.id === initial.userId) ? initial.userId : (prev && list.some(u => u.id === prev) ? prev : list[0]?.id || '')));
+            })
+            .catch(() => { setUsers([]); setError('No se pudo cargar la lista de personas'); });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, loadUsers, initial?.userId, initial?.date, initial?.tipo]);
 
     if (!isOpen) return null;
 

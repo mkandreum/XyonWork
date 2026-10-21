@@ -111,7 +111,7 @@ const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust?: (f: Fichaje
  * between out/in states with a spring, plus a sparkle burst on success. Sits on a blue field.
  */
 export const FichajeButton: React.FC = () => {
-    const { checking, submitting, hasActiveEntry, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday } = useFichaje();
+    const { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday } = useFichaje();
     // Office / home: remembered per device; while clocked in it shows the mode of the open entry
     const [workMode, setWorkMode] = useState<WorkMode>(() => {
         try { return localStorage.getItem('workMode') === 'REMOTE' ? 'REMOTE' : 'OFFICE'; } catch { return 'OFFICE'; }
@@ -147,7 +147,8 @@ export const FichajeButton: React.FC = () => {
         return () => clearInterval(id);
     }, [hasActiveEntry]);
 
-    const lastEntry = [...todayFichajes].reverse().find((f: Fichaje) => f.tipo === 'ENTRADA');
+    // The open entry comes from the server status: after midnight it is not among today's records
+    const lastEntry = currentFichaje ?? [...todayFichajes].reverse().find((f: Fichaje) => f.tipo === 'ENTRADA');
     const shownMode: WorkMode = hasActiveEntry && lastEntry?.workMode ? lastEntry.workMode : workMode;
     const since = hasActiveEntry && lastEntry ? new Date(lastEntry.timestamp).getTime() : null;
     const elapsed = since ? Math.max(0, Math.floor((now - since) / 1000)) : 0;

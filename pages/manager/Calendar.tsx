@@ -9,13 +9,15 @@ const ManagerCalendarPage: React.FC = () => {
 		<div className="space-y-6">
 			<div className="flex gap-2 mb-4">
 				<button
-					className={`px-4 py-2 rounded-full font-semibold transition-colors ${view === 'personal' ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-white'}`}
+					aria-pressed={view === 'personal'}
+					className={`btn ${view === 'personal' ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'btn-secondary'}`}
 					onClick={() => setView('personal')}
 				>
 					Mi calendario/cuadrante
 				</button>
 				<button
-					className={`px-4 py-2 rounded-full font-semibold transition-colors ${view === 'team' ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-white'}`}
+					aria-pressed={view === 'team'}
+					className={`btn ${view === 'team' ? 'bg-ink text-paper dark:bg-paper dark:text-ink' : 'btn-secondary'}`}
 					onClick={() => setView('team')}
 				>
 					Calendario de equipo

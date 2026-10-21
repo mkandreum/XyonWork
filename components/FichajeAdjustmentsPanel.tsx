@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Clock, User, FileText, Calendar, Check, Loader2 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 import { fichajeAdjustmentService } from '../services/api';
 import { FichajeAdjustment, FichajeAdjustmentStatus } from '../types';
 import { haptic } from '../utils/haptics';
@@ -18,6 +19,7 @@ const ResolutionBadge: React.FC<{ status: string }> = ({ status }) => (
 
 /** Manager view: pending fichaje adjustment requests (approve / reject) and recent history. */
 export const FichajeAdjustmentsPanel: React.FC = () => {
+    const { user } = useAuth() as any;
     const [pendingRequests, setPendingRequests] = useState<FichajeAdjustment[]>([]);
     const [history, setHistory] = useState<FichajeAdjustment[]>([]);
     const [loading, setLoading] = useState(true);
@@ -46,30 +48,32 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
             await fichajeAdjustmentService.approve(id);
             haptic('success');
             await loadRequests();
-        } catch {
+        } catch (error: any) {
             haptic('error');
-            toast.error('Error al aprobar la solicitud');
+            // The server explains why (e.g. the day would no longer make sense): show that
+            toast.error(error?.response?.data?.error || 'No se pudo aprobar la solicitud');
+            await loadRequests();
         } finally {
             setProcessingId(null);
         }
     };
 
     const handleReject = async (id: string) => {
-        if (!rejectionReason) {
+        if (rejectionReason.trim().length < 3) {
             haptic('error');
-            toast.error('Por favor, indica un motivo para el rechazo');
+            toast.error('Indica el motivo del rechazo para que el empleado lo sepa');
             return;
         }
         try {
             setProcessingId(id);
-            await fichajeAdjustmentService.reject(id, rejectionReason);
+            await fichajeAdjustmentService.reject(id, rejectionReason.trim());
             haptic('double');
             setRejectingId(null);
             setRejectionReason('');
             await loadRequests();
-        } catch {
+        } catch (error: any) {
             haptic('error');
-            toast.error('Error al rechazar la solicitud');
+            toast.error(error?.response?.data?.error || 'No se pudo rechazar la solicitud');
         } finally {
             setProcessingId(null);
         }
@@ -85,7 +89,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
         <div className="space-y-8 animate-fade-in">
             <header>
                 <h2 className="page-title flex items-center gap-3">
-                    <Clock className="text-blue-600" size={28} aria-hidden="true" />
+                    <Clock size={28} aria-hidden="true" />
                     Ajustes de fichaje
                 </h2>
                 <p className="page-subtitle mt-1">Revisa y aprueba las correcciones de fichajes solicitadas por el equipo.</p>
@@ -94,7 +98,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
             <section aria-labelledby="pending-adjustments">
                 <h3 id="pending-adjustments" className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4 flex items-center gap-2">
                     Pendientes
-                    <span className="bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300 px-2.5 py-0.5 rounded-full text-xs font-bold">
+                    <span className="chip bg-lime text-ink">
                         {pendingRequests.length}
                     </span>
                 </h3>
@@ -108,7 +112,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                             <article key={request.id} className="card overflow-hidden p-5">
                                 <div className="flex flex-wrap items-start justify-between gap-4">
                                     <div className="flex gap-4 min-w-0">
-                                        <div className="w-12 h-12 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0" aria-hidden="true">
+                                        <div className="w-12 h-12 rounded-full bg-lilac-soft text-lilac-ink flex items-center justify-center shrink-0" aria-hidden="true">
                                             <User size={24} />
                                         </div>
                                         <div className="min-w-0">
@@ -131,9 +135,9 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                         </p>
                                     </div>
                                     <div className="space-y-1">
-                                        <p className="text-xs font-semibold text-blue-700 dark:text-blue-400">{request.kind === 'ADD_EXIT' ? 'Salida que pide añadir' : 'Ajuste solicitado'}</p>
+                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Salida que pide añadir' : 'Ajuste solicitado'}</p>
                                         <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
-                                            <Calendar size={14} className="text-blue-600" aria-hidden="true" />
+                                            <Calendar size={14} className="text-slate-500" aria-hidden="true" />
                                             {formatDateTime(request.requestedTimestamp)}
                                         </p>
                                     </div>
@@ -154,6 +158,8 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                                 value={rejectionReason}
                                                 onChange={e => setRejectionReason(e.target.value)}
                                                 className="field"
+                                                maxLength={300}
+                                                autoFocus
                                             />
                                             <div className="flex flex-col-reverse sm:flex-row gap-2">
                                                 <button type="button" className="btn-secondary flex-1" onClick={() => setRejectingId(null)}>Cancelar</button>
@@ -164,13 +170,19 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                         </div>
                                     ) : (
                                         <>
-                                            <button type="button" className="btn bg-green-700 text-white hover:bg-green-800" onClick={() => handleApprove(request.id)} disabled={processingId === request.id}>
-                                                {processingId === request.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
-                                                {processingId === request.id ? 'Aprobando...' : 'Aprobar'}
-                                            </button>
-                                            <button type="button" className="btn bg-danger-soft text-danger-ink hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 dark:text-red-300" onClick={() => { setRejectingId(request.id); setRejectionReason(''); }}>
-                                                Rechazar
-                                            </button>
+                                            {request.userId === user?.id && user?.role !== 'ADMIN' ? (
+                                                <p className="text-sm text-slate-500 dark:text-slate-400">Es tu propia solicitud: la resuelve un administrador.</p>
+                                            ) : (
+                                                <>
+                                                    <button type="button" className="btn-lime" onClick={() => handleApprove(request.id)} disabled={processingId === request.id}>
+                                                        {processingId === request.id ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
+                                                        {processingId === request.id ? 'Aprobando...' : 'Aprobar'}
+                                                    </button>
+                                                    <button type="button" className="btn-secondary" onClick={() => { setRejectingId(request.id); setRejectionReason(''); }}>
+                                                        Rechazar
+                                                    </button>
+                                                </>
+                                            )}
                                         </>
                                     )}
                                 </div>
@@ -191,7 +203,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                             <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800">
                                 <thead className="bg-slate-50 dark:bg-slate-800">
                                     <tr>
-                                        {['Empleado', 'Fecha original', 'Fecha ajustada', 'Resuelto por', 'Estado'].map(h => (
+                                        {['Empleado', 'Fecha original', 'Fecha ajustada', 'Resuelto por', 'Estado', 'Motivo del rechazo'].map(h => (
                                             <th key={h} scope="col" className="px-5 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400">{h}</th>
                                         ))}
                                     </tr>
@@ -210,6 +222,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{request.resolvedAt ? new Date(request.resolvedAt).toLocaleDateString() : ''}</div>
                                             </td>
                                             <td className="px-5 py-4"><ResolutionBadge status={request.status} /></td>
+                                            <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400 max-w-[16rem] break-words">{request.status === FichajeAdjustmentStatus.REJECTED ? request.rejectionReason || '—' : ''}</td>
                                         </tr>
                                     ))}
                                 </tbody>
@@ -238,11 +251,14 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                             <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{formatDateTime(request.originalTimestamp)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-xs text-blue-700 dark:text-blue-400 mb-1">Ajustado</p>
+                                            <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">Ajustado</p>
                                             <p className="text-xs font-bold text-slate-900 dark:text-white">{formatDateTime(request.requestedTimestamp)}</p>
                                         </div>
                                     </div>
 
+                                    {request.status === FichajeAdjustmentStatus.REJECTED && request.rejectionReason && (
+                                        <p className="mt-3 text-xs text-slate-600 dark:text-slate-400"><span className="font-bold">Motivo del rechazo:</span> {request.rejectionReason}</p>
+                                    )}
                                     <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-700/50 flex items-center gap-2">
                                         <Check size={14} className={`shrink-0 ${request.status === FichajeAdjustmentStatus.APPROVED ? 'text-success' : 'text-danger'}`} aria-hidden="true" />
                                         <p className="text-xs text-slate-500 dark:text-slate-400">
