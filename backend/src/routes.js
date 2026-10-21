@@ -14,6 +14,7 @@ const statsController = require('./controllers/statsController');
 const notificationController = require('./controllers/notificationController');
 const fichajeController = require('./controllers/fichajeController');
 const scheduleController = require('./controllers/scheduleController');
+const shiftController = require('./controllers/shiftController');
 const lateNotificationController = require('./controllers/lateNotificationController');
 const fichajeAdjustmentController = require('./controllers/fichajeAdjustmentController');
 const fileController = require('./controllers/fileController');
@@ -319,84 +320,10 @@ router.post('/user-shift-assignments', isManagerOrAdmin, requireFeature('shifts'
 router.get('/user-shift-assignments', userShiftAssignmentController.getUserShifts);
 
 // DepartmentShift routes (admin manages shifts, managers/employees can read)
-router.get('/department-shifts/:department', async (req, res) => {
-    try {
-        if (req.user.role !== 'ADMIN' && req.params.department !== req.user.department) {
-            return res.status(403).json({ error: 'No autorizado' });
-        }
-        const prisma = require('./lib/prisma');
-        const shifts = await prisma.departmentShift.findMany({ where: { department: req.params.department } });
-        res.json(shifts);
-    } catch (e) { res.status(500).json({ error: 'Error fetching shifts' }); }
-});
-
-// Create a new DepartmentShift (admin only)
-router.post('/department-shifts', isAdmin, requireFeature('shifts'), async (req, res) => {
-    try {
-        const prisma = require('./lib/prisma');
-        const { department, name, activeDays, horaEntrada, horaSalida, horaEntradaTarde, horaSalidaMañana, toleranciaMinutos, flexibleSchedule, scheduleOverrides } = req.body;
-        if (!department || !name || !horaEntrada || !horaSalida) {
-            return res.status(400).json({ error: 'Departamento, nombre, hora de entrada y salida son obligatorios' });
-        }
-        const shift = await prisma.departmentShift.create({
-            data: {
-                department,
-                name,
-                activeDays: activeDays || 'LUNES,MARTES,MIERCOLES,JUEVES,VIERNES',
-                horaEntrada,
-                horaSalida,
-                horaEntradaTarde: horaEntradaTarde || null,
-                horaSalidaMañana: horaSalidaMañana || null,
-                toleranciaMinutos: toleranciaMinutos || 10,
-                flexibleSchedule: flexibleSchedule || false,
-                scheduleOverrides: scheduleOverrides || null,
-            }
-        });
-        res.json(shift);
-    } catch (e) {
-        console.error('Error creating department shift:', e);
-        res.status(500).json({ error: 'Error al crear turno' });
-    }
-});
-
-// Update a DepartmentShift (admin only)
-router.put('/department-shifts/:id', isAdmin, requireFeature('shifts'), async (req, res) => {
-    try {
-        const prisma = require('./lib/prisma');
-        const { name, activeDays, horaEntrada, horaSalida, horaEntradaTarde, horaSalidaMañana, toleranciaMinutos, flexibleSchedule, scheduleOverrides } = req.body;
-        const shift = await prisma.departmentShift.update({
-            where: { id: req.params.id },
-            data: {
-                ...(name !== undefined && { name }),
-                ...(activeDays !== undefined && { activeDays }),
-                ...(horaEntrada !== undefined && { horaEntrada }),
-                ...(horaSalida !== undefined && { horaSalida }),
-                ...(horaEntradaTarde !== undefined && { horaEntradaTarde: horaEntradaTarde || null }),
-                ...(horaSalidaMañana !== undefined && { horaSalidaMañana: horaSalidaMañana || null }),
-                ...(toleranciaMinutos !== undefined && { toleranciaMinutos }),
-                ...(flexibleSchedule !== undefined && { flexibleSchedule }),
-                ...(scheduleOverrides !== undefined && { scheduleOverrides: scheduleOverrides || null }),
-            }
-        });
-        res.json(shift);
-    } catch (e) {
-        console.error('Error updating department shift:', e);
-        res.status(500).json({ error: 'Error al actualizar turno' });
-    }
-});
-
-// Delete a DepartmentShift (admin only)
-router.delete('/department-shifts/:id', isAdmin, requireFeature('shifts'), async (req, res) => {
-    try {
-        const prisma = require('./lib/prisma');
-        await prisma.departmentShift.delete({ where: { id: req.params.id } });
-        res.json({ success: true, message: 'Turno eliminado' });
-    } catch (e) {
-        if (e && e.code === 'P2025') return res.status(404).json({ error: 'Turno no encontrado' });
-        console.error('Error deleting department shift:', e);
-        res.status(500).json({ error: 'Error al eliminar turno' });
-    }
-});
+router.get('/department-shifts/:department', shiftController.list);
+router.post('/department-shifts', isAdmin, requireFeature('shifts'), shiftController.create);
+router.put('/department-shifts/:id', isAdmin, requireFeature('shifts'), shiftController.update);
+router.delete('/department-shifts/:id', isAdmin, requireFeature('shifts'), shiftController.remove);
 
 // ─── Dashboard Layout CMS ────────────────────────────────────────────────────
 // NOTE: /widgets/:widgetId routes before /:id to avoid route parameter conflicts

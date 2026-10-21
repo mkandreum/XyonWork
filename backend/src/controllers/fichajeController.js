@@ -10,9 +10,11 @@ const {
     getNextFichajeTipo,
     getTodayRange,
     isOpenEntry,
-    localDateKey
+    localDateKey,
+    parseDateParam,
+    weekBounds
 } = require('../utils/fichajeUtils');
-const { selectClosestShift } = require('../services/shiftAssignmentService');
+const { selectClosestShift, resolveShiftForDay, loadAssignmentMaps } = require('../services/shiftAssignmentService');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const { validateFichajeLocation } = require('../utils/gpsUtils');
 const { loadOverrideMap, applyOverrideToShift } = require('../services/scheduleOverrideService');
@@ -37,6 +39,9 @@ exports.createFichaje = async (req, res) => {
         const userId = req.user.userId;
         const { tipo } = req.body;
         let { latitude, longitude, accuracy } = req.body;
+        // Las coordenadas llegan como número (0 es válido); cualquier otra cosa se ignora
+        const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+        latitude = finite(latitude); longitude = finite(longitude); accuracy = finite(accuracy);
 
         if (!tipo || !Object.values(FichajeTipo).includes(tipo)) {
             return res.status(400).json({ error: 'Tipo de fichaje inválido' });
@@ -183,9 +188,9 @@ exports.createFichaje = async (req, res) => {
                     timestamp: now,
                     workMode,
                     source,
-                    latitude: latitude || null,
-                    longitude: longitude || null,
-                    accuracy: accuracy || null
+                    latitude: latitude ?? null,
+                    longitude: longitude ?? null,
+                    accuracy: accuracy ?? null
                 }
             });
 
@@ -228,9 +233,10 @@ exports.createFichaje = async (req, res) => {
             }
 
             if (shifts && shifts.length > 0) {
-                console.log(`[fichajeController] Found ${shifts.length} shifts for department ${result.department}`);
-                assignedShift = selectClosestShift(shifts, new Date(result.fichaje.timestamp));
-                
+                // El turno que el responsable asignó a esta persona ese día manda sobre el más cercano
+                const assignedId = (await loadAssignmentMaps([userId], todayStr, todayStr)).get(userId)?.get(todayStr);
+                assignedShift = resolveShiftForDay(shifts, new Date(result.fichaje.timestamp), assignedId);
+
                 if (assignedShift && tipo === FichajeTipo.ENTRADA) {
                     const fichajeTime = new Date(result.fichaje.timestamp);
                     const fichajeMinutes = fichajeTime.getHours() * 60 + fichajeTime.getMinutes();
@@ -252,13 +258,9 @@ exports.createFichaje = async (req, res) => {
                         shiftWarning = `Fichaje asignado al turno "${assignedShift.name}" (${assignedShift.horaEntrada}-${assignedShift.horaSalida}). Si no es correcto, contacta con tu supervisor.`;
                     }
                     
-                    console.log(`[fichajeController] ✅ Assigned shift: ${assignedShift.name} (diff: ${diffMinutes}min)`);
-                } else if (!assignedShift) {
-                    console.log('[fichajeController] ⚠️ No shift could be assigned');
+                } else if (!assignedShift && !shiftWarning) {
                     shiftWarning = 'No se pudo asignar un turno automáticamente. Contacta con tu supervisor.';
                 }
-            } else {
-                console.log(`[fichajeController] ⚠️ No shifts defined for department ${result.department}`);
             }
         } catch (e) {
             console.error('[fichajeController] Error asignando turno:', e);
@@ -362,6 +364,12 @@ exports.getHistory = async (req, res) => {
         const requestUserId = req.user.userId;
         const userRole = req.user.role;
 
+        const from = parseDateParam(startDate);
+        const to = parseDateParam(endDate, true);
+        if ((startDate && !from) || (endDate && !to)) {
+            return res.status(400).json({ error: 'startDate/endDate no válidas (YYYY-MM-DD o ISO 8601)' });
+        }
+
         // Solo admins pueden ver fichajes de otros usuarios
         const targetUserId = (userRole === 'ADMIN' && userId) ? userId : requestUserId;
 
@@ -369,14 +377,10 @@ exports.getHistory = async (req, res) => {
             userId: targetUserId
         };
 
-        if (startDate || endDate) {
+        if (from || to) {
             where.timestamp = {};
-            if (startDate) where.timestamp.gte = new Date(startDate);
-            if (endDate) {
-                const end = new Date(endDate);
-                end.setHours(23, 59, 59, 999);
-                where.timestamp.lte = end;
-            }
+            if (from) where.timestamp.gte = from;
+            if (to) where.timestamp.lte = to;
         }
 
         if (department && userRole === 'ADMIN') {
@@ -396,7 +400,8 @@ exports.getHistory = async (req, res) => {
                     }
                 }
             },
-            orderBy: { timestamp: 'desc' }
+            orderBy: { timestamp: 'desc' },
+            take: 5000
         });
 
         res.json(fichajes);
@@ -427,15 +432,11 @@ exports.getWeek = async (req, res) => {
             }
         }
 
-        // Obtener inicio y fin de la semana actual
-        const now = new Date();
-        const dayOfWeek = now.getDay();
-        const startOfWeek = new Date(now);
-        startOfWeek.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
-        startOfWeek.setHours(0, 0, 0, 0);
-
-        const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 7);
+        // Semana pedida (?weekStart=YYYY-MM-DD, cualquier día de ella) o la actual
+        if (req.query.weekStart && !parseDateParam(req.query.weekStart)) {
+            return res.status(400).json({ error: 'weekStart debe tener formato YYYY-MM-DD' });
+        }
+        const { start: startOfWeek, end: endOfWeek } = weekBounds(req.query.weekStart || new Date());
 
         const fichajes = await prisma.fichaje.findMany({
             where: {
@@ -465,7 +466,8 @@ exports.getWeek = async (req, res) => {
 
         const overrideMap = await loadOverrideMap(user.department, userId,
             localDateKey(startOfWeek), localDateKey(endOfWeek));
-        const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
+        const assignments = (await loadAssignmentMaps([userId], localDateKey(startOfWeek), localDateKey(endOfWeek))).get(userId);
+        const grouped = groupFichajesByDay(fichajes, shifts, overrideMap, assignments);
 
         res.json(grouped);
     } catch (error) {
@@ -532,7 +534,8 @@ exports.getMonth = async (req, res) => {
 
         const overrideMap = await loadOverrideMap(user.department, userId,
             localDateKey(startOfMonth), localDateKey(endOfMonth));
-        const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
+        const assignments = (await loadAssignmentMaps([userId], localDateKey(startOfMonth), localDateKey(endOfMonth))).get(userId);
+        const grouped = groupFichajesByDay(fichajes, shifts, overrideMap, assignments);
 
         res.json(grouped);
     } catch (error) {
@@ -584,27 +587,33 @@ async function buildUserReport(user, start, end) {
         where: { userId: targetUserId, timestamp: { gte: start, lte: end } },
         orderBy: { timestamp: 'asc' }
     });
+    // Solo las ausencias aprobadas: una solicitud pendiente o rechazada no justifica ni sustituye un día
     const vacations = await prisma.vacationRequest.findMany({
         where: {
             userId: targetUserId,
-            OR: [{ startDate: { lte: end }, endDate: { gte: start } }]
+            status: 'APPROVED',
+            startDate: { lte: end },
+            endDate: { gte: start }
         }
     });
 
     const overrideMap = await loadOverrideMap(user.department, targetUserId,
         localDateKey(start), localDateKey(end));
-    const grouped = groupFichajesByDay(fichajes, shifts, overrideMap);
+    const assignments = (await loadAssignmentMaps([targetUserId], localDateKey(start), localDateKey(end))).get(targetUserId);
+    const grouped = groupFichajesByDay(fichajes, shifts, overrideMap, assignments);
     const fichajeMap = {};
     grouped.forEach(day => { fichajeMap[day.date] = day; });
 
     const days = [];
     const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, totalHours: 0 };
     const now = new Date();
+    const todayKey = localDateKey(now);
 
     for (let date = new Date(start); date <= end; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
         const dateKey = localDateKey(date);
         const isWeekend = date.getDay() === 0 || date.getDay() === 6;
         const isFuture = date > now;
+        const isToday = dateKey === todayKey;
 
         // Check vacation/absence
         const vacation = vacations.find(v => {
@@ -618,16 +627,16 @@ async function buildUserReport(user, start, end) {
         const stats = fichajeMap[dateKey];
         const day = { date: dateKey, dayName: REPORT_DAY_NAMES[date.getDay()], firstEntry: null, lastExit: null, hours: null, status: '', kind: 'none', observations: '', workMode: null };
 
-        if (isWeekend && !vacation && !stats) {
+        if (isWeekend && !stats) {
             day.status = 'Fin de semana';
             day.kind = 'weekend';
         } else if (isFuture) {
             day.status = '-';
             day.kind = 'future';
-        } else if (vacation) {
+        } else if (vacation && !stats) {
             day.status = REPORT_ABSENCE_TYPES[vacation.type] || vacation.type;
             day.kind = 'absence';
-            day.observations = vacation.status === 'APPROVED' ? 'Aprobado' : vacation.status === 'REJECTED' ? 'Rechazado' : 'Pendiente';
+            day.observations = 'Aprobado';
             if (vacation.type === 'VACATION') summary.daysVacation++;
         } else if (stats) {
             const sortedFichajes = stats.fichajes.sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
@@ -652,7 +661,13 @@ async function buildUserReport(user, start, end) {
             summary.totalHours += stats.horasTrabajadas;
             summary.daysWorked++;
 
-            if (stats.isComplete && !stats.isLate && !stats.isEarlyDeparture) {
+            if (vacation) day.observations = [day.observations, `${REPORT_ABSENCE_TYPES[vacation.type] || vacation.type} aprobado`].filter(Boolean).join(', ');
+
+            if (isToday && !stats.isComplete && !stats.isLate && !stats.isEarlyDeparture) {
+                // Jornada de hoy todavía abierta: no es una incidencia
+                day.status = 'En curso';
+                day.kind = 'ok';
+            } else if (stats.isComplete && !stats.isLate && !stats.isEarlyDeparture) {
                 day.status = 'Correcto';
                 day.kind = 'ok';
             } else {
@@ -662,9 +677,13 @@ async function buildUserReport(user, start, end) {
                 if (!stats.isComplete) issues.push('Incompleto');
                 day.status = 'Incidencia';
                 day.kind = 'incident';
-                day.observations = issues.join(', ');
+                day.observations = [day.observations, issues.join(', ')].filter(Boolean).join(', ');
                 summary.daysIncident++;
             }
+        } else if (isToday) {
+            // Hoy aún puede fichar: no se da por ausente hasta que termine el día
+            day.status = '-';
+            day.kind = 'future';
         } else if (!isWeekend) {
             day.status = 'No fichado';
             day.kind = 'missing';
@@ -882,6 +901,8 @@ exports.getDepartmentMonth = async (req, res) => {
             where: { department: dept, date: { gte: localDateKey(startOfMonth), lte: localDateKey(endOfMonth) } }
         });
 
+        const assignmentMaps = await loadAssignmentMaps(users.map(u => u.id), localDateKey(startOfMonth), localDateKey(endOfMonth));
+
         const userFichajes = users.map(user => {
             const overrideMap = new Map();
             deptOverrides.filter(o => o.userKey === '').forEach(o => overrideMap.set(o.date, o));
@@ -892,6 +913,7 @@ exports.getDepartmentMonth = async (req, res) => {
                     fichajes.filter(f => f.userId === user.id),
                     shifts,
                     overrideMap,
+                    assignmentMaps.get(user.id),
                 )
             };
         });
@@ -929,15 +951,11 @@ exports.getDepartmentWeek = async (req, res) => {
             return res.status(403).json({ error: 'No autorizado' });
         }
 
-        // Obtener inicio y fin de la semana actual
-        const now = new Date();
-        const dayOfWeek = now.getDay();
-        const startOfWeek = new Date(now);
-        startOfWeek.setDate(now.getDate() - (dayOfWeek === 0 ? 6 : dayOfWeek - 1));
-        startOfWeek.setHours(0, 0, 0, 0);
-
-        const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 7);
+        // Semana pedida (?weekStart=YYYY-MM-DD, cualquier día de ella) o la actual
+        if (req.query.weekStart && !parseDateParam(req.query.weekStart)) {
+            return res.status(400).json({ error: 'weekStart debe tener formato YYYY-MM-DD' });
+        }
+        const { start: startOfWeek, end: endOfWeek } = weekBounds(req.query.weekStart || new Date());
 
         // Obtener todos los usuarios del departamento (excluyendo admins)
         const users = await prisma.user.findMany({
@@ -991,12 +1009,13 @@ exports.getDepartmentWeek = async (req, res) => {
         const deptOverrides = await prisma.scheduleOverride.findMany({
             where: { department: dept, date: { gte: localDateKey(startOfWeek), lte: localDateKey(endOfWeek) } }
         });
+        const assignmentMaps = await loadAssignmentMaps(users.map(u => u.id), localDateKey(startOfWeek), localDateKey(endOfWeek));
         const userFichajes = users.map(user => {
             const userFichajesData = fichajes.filter(f => f.userId === user.id);
             const overrideMap = new Map();
             deptOverrides.filter(o => o.userKey === '').forEach(o => overrideMap.set(o.date, o));
             deptOverrides.filter(o => o.userKey === user.id).forEach(o => overrideMap.set(o.date, o));
-            const grouped = groupFichajesByDay(userFichajesData, shifts, overrideMap);
+            const grouped = groupFichajesByDay(userFichajesData, shifts, overrideMap, assignmentMaps.get(user.id));
 
             return {
                 user,
@@ -1006,6 +1025,7 @@ exports.getDepartmentWeek = async (req, res) => {
 
         res.json({
             department: dept,
+            weekStart: localDateKey(startOfWeek),
             schedule: shifts && shifts.length > 0 ? shifts[0] : null,
             shifts,
             users: userFichajes

@@ -1,111 +1,108 @@
-const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const { sendTemplateEmail } = require('../services/emailService');
 const { createNotification } = require('./notificationController');
+const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+
+const TZ = process.env.REPORT_TIMEZONE || 'Europe/Madrid';
+const dateLabel = (d) => new Date(d).toLocaleDateString('es-ES', { timeZone: TZ });
+const timeLabel = (d) => new Date(d).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: TZ });
+
+const MAX_JUSTIFICATION = 1000;
+
+const include = {
+    user: { select: { id: true, name: true, email: true } },
+    manager: { select: { id: true, name: true, email: true } },
+    fichaje: true
+};
 
 /**
  * POST /api/late-notifications
- * Crear notificación de llegada tarde (solo managers)
+ * Crear aviso de llegada tarde (solo responsables del departamento y administradores).
+ * El destinatario es siempre el dueño del fichaje: el userId del body solo se admite si coincide.
  */
 exports.createLateNotification = async (req, res) => {
     try {
         const managerId = req.user.userId;
-        const { userId, fichajeId, fecha } = req.body;
-        console.log(`[DEBUG] createLateNotification by Manager: ${managerId} for User: ${userId}`);
+        const role = req.user.role;
+        const { userId, fichajeId } = req.body || {};
 
-        if (!userId || !fichajeId || !fecha) {
-            return res.status(400).json({
-                error: 'userId, fichajeId y fecha son obligatorios'
-            });
+        if (role !== 'MANAGER' && role !== 'ADMIN') {
+            return res.status(403).json({ error: 'Solo un responsable o un administrador puede enviar avisos' });
+        }
+        if (typeof fichajeId !== 'string' || !fichajeId) {
+            return res.status(400).json({ error: 'fichajeId es obligatorio' });
         }
 
-        // Verificar que el fichaje existe
         const fichaje = await prisma.fichaje.findUnique({
             where: { id: fichajeId },
             include: { user: true }
         });
-
         if (!fichaje) {
             return res.status(404).json({ error: 'Fichaje no encontrado' });
         }
+        if (userId && userId !== fichaje.userId) {
+            return res.status(400).json({ error: 'El fichaje no pertenece a ese usuario' });
+        }
+        if (fichaje.tipo !== 'ENTRADA') {
+            return res.status(400).json({ error: 'Solo se puede avisar de una llegada tarde sobre una entrada' });
+        }
+        if (fichaje.userId === managerId) {
+            return res.status(400).json({ error: 'No puedes enviarte un aviso a ti mismo' });
+        }
 
-        // Verificar que el manager puede enviar notificación a este usuario
-        // (mismo departamento o es admin)
         const manager = await prisma.user.findUnique({
             where: { id: managerId },
             select: { department: true, role: true, name: true }
         });
-
         if (manager.role !== 'ADMIN' && manager.department !== fichaje.user.department) {
-            return res.status(403).json({
-                error: 'No puedes enviar notificaciones a usuarios de otro departamento'
-            });
+            return res.status(403).json({ error: 'No puedes enviar notificaciones a usuarios de otro departamento' });
         }
-
-        // Usuarios desactivados no reciben avisos
         if (fichaje.user.active === false) {
             return res.status(400).json({ error: 'El usuario esta desactivado' });
         }
 
-        // Verificar si ya existe una notificación para este fichaje
-        const existing = await prisma.lateArrivalNotification.findFirst({
-            where: { fichajeId }
-        });
-
+        // Un aviso por fichaje (la unicidad real la da el índice; esto evita el 500 en el caso normal)
+        const existing = await prisma.lateArrivalNotification.findFirst({ where: { fichajeId } });
         if (existing) {
-            console.log(`[DEBUG] Notification already exists for fichaje ${fichajeId}`);
-            return res.status(400).json({
-                error: 'Ya existe una notificación para este fichaje'
-            });
+            return res.status(400).json({ error: 'Ya existe una notificación para este fichaje' });
         }
 
-        // Crear notificación
         const notification = await prisma.lateArrivalNotification.create({
             data: {
-                userId,
+                userId: fichaje.userId,
                 managerId,
                 fichajeId,
-                fecha: new Date(fecha)
+                fecha: fichaje.timestamp
             },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                manager: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                fichaje: true
-            }
+            include
         });
 
-        console.log(`[DEBUG] LateNotification created: ${notification.id}`);
+        await logAudit(managerId, AUDIT_ACTIONS.LATE_NOTICE_SENT, 'LATE_NOTICE', notification.id,
+            { targetUserId: fichaje.userId, fichajeId }, req).catch(() => { /* no crítico */ });
 
-        // Crear también una notificación general para el usuario (con push)
-        await createNotification(
-            userId,
-            'Aviso de llegada tarde',
-            `Tu manager ${manager.role === 'ADMIN' ? 'el administrador' : manager.name} ha registrado una llegada tarde el ${new Date(fecha).toLocaleDateString('es-ES')}. Por favor, justifica tu ausencia.`
-        );
+        // Avisos al empleado: un fallo de correo o de push no deshace el aviso ya registrado
+        const who = manager.role === 'ADMIN' ? 'el administrador' : manager.name;
+        try {
+            await createNotification(
+                fichaje.userId,
+                'Aviso de llegada tarde',
+                `Tu responsable ${who} ha registrado una llegada tarde el ${dateLabel(fichaje.timestamp)}. Por favor, justifica la incidencia.`
+            );
+        } catch (e) {
+            console.error('Late notice: in-app notification failed:', e.message);
+        }
+        try {
+            await sendTemplateEmail(notification.user.email, 'LATE_ARRIVAL', {
+                employeeName: notification.user.name,
+                managerName: manager.name,
+                date: dateLabel(fichaje.timestamp),
+                time: timeLabel(fichaje.timestamp)
+            });
+        } catch (e) {
+            console.error('Late notice: email failed:', e.message);
+        }
 
-        // 🔔 ENVIAR EMAIL AL EMPLEADO
-        const emailVariables = {
-            employeeName: notification.user.name,
-            managerName: manager.name,
-            date: new Date(fecha).toLocaleDateString('es-ES'),
-            time: new Date(fichaje.timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })
-        };
-
-        await sendTemplateEmail(notification.user.email, 'LATE_ARRIVAL', emailVariables);
-
-        res.json(notification);
+        res.status(201).json(notification);
     } catch (error) {
         console.error('Error creating late notification:', error);
         res.status(500).json({ error: 'Error al crear notificación' });
@@ -114,27 +111,18 @@ exports.createLateNotification = async (req, res) => {
 
 /**
  * GET /api/late-notifications
- * Obtener notificaciones del usuario autenticado
+ * Avisos recibidos por el usuario autenticado
  */
 exports.getLateNotifications = async (req, res) => {
     try {
-        const userId = req.user.userId;
-
         const notifications = await prisma.lateArrivalNotification.findMany({
-            where: { userId },
+            where: { userId: req.user.userId },
             include: {
-                manager: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
+                manager: { select: { id: true, name: true, email: true } },
                 fichaje: true
             },
             orderBy: { createdAt: 'desc' }
         });
-
         res.json(notifications);
     } catch (error) {
         console.error('Error getting late notifications:', error);
@@ -144,71 +132,47 @@ exports.getLateNotifications = async (req, res) => {
 
 /**
  * POST /api/late-notifications/:id/justify
- * Justificar llegada tarde
+ * El empleado justifica su llegada tarde
  */
 exports.justifyLateArrival = async (req, res) => {
     try {
         const { id } = req.params;
         const userId = req.user.userId;
-        const { justificacion } = req.body;
-        console.log(`[DEBUG] justifyLateArrival: Notification ${id}, User ${userId}`);
+        const justificacion = typeof req.body?.justificacion === 'string' ? req.body.justificacion.trim() : '';
 
-        if (!justificacion || justificacion.trim().length === 0) {
-            return res.status(400).json({
-                error: 'La justificación es obligatoria'
-            });
+        if (!justificacion) {
+            return res.status(400).json({ error: 'La justificación es obligatoria' });
+        }
+        if (justificacion.length > MAX_JUSTIFICATION) {
+            return res.status(400).json({ error: `La justificación no puede superar ${MAX_JUSTIFICATION} caracteres` });
         }
 
-        // Verificar que la notificación existe y pertenece al usuario
-        const notification = await prisma.lateArrivalNotification.findUnique({
-            where: { id },
-            include: { manager: true }
-        });
-
+        const notification = await prisma.lateArrivalNotification.findUnique({ where: { id } });
         if (!notification) {
             return res.status(404).json({ error: 'Notificación no encontrada' });
         }
-
         if (notification.userId !== userId) {
             return res.status(403).json({ error: 'No autorizado' });
         }
+        if (notification.justificado) {
+            return res.status(400).json({ error: 'Este aviso ya está justificado' });
+        }
 
-        // Actualizar notificación
         const updated = await prisma.lateArrivalNotification.update({
             where: { id },
-            data: {
-                justificado: true,
-                justificacionTexto: justificacion,
-                leido: true
-            },
-            include: {
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                manager: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true
-                    }
-                },
-                fichaje: true
-            }
+            data: { justificado: true, justificacionTexto: justificacion, leido: true },
+            include
         });
 
-        console.log(`[DEBUG] Notification justified. Manager ID to notify: ${notification.managerId}`);
-
-        // Crear notificación para el manager
-        const newNotif = await createNotification(
-            notification.managerId,
-            'Justificación de llegada tarde',
-            `${updated.user.name} ha justificado su llegada tarde del ${new Date(notification.fecha).toLocaleDateString('es-ES')}: "${justificacion}"`
-        );
-        console.log(`[DEBUG] Manager notification created`);
+        try {
+            await createNotification(
+                notification.managerId,
+                'Justificación de llegada tarde',
+                `${updated.user.name} ha justificado su llegada tarde del ${dateLabel(notification.fecha)}: "${justificacion}"`
+            );
+        } catch (e) {
+            console.error('Late notice: manager notification failed:', e.message);
+        }
 
         res.json(updated);
     } catch (error) {
@@ -219,35 +183,23 @@ exports.justifyLateArrival = async (req, res) => {
 
 /**
  * GET /api/late-notifications/sent
- * Obtener notificaciones enviadas por el manager (solo managers/admins)
+ * Avisos enviados por el responsable (o administrador)
  */
 exports.getSentNotifications = async (req, res) => {
     try {
         const managerId = req.user.userId;
-        const userRole = req.user.role;
-        console.log(`[DEBUG] getSentNotifications called by User: ${managerId}, Role: ${userRole}`);
-
-        if (userRole !== 'MANAGER' && userRole !== 'ADMIN') {
+        if (req.user.role !== 'MANAGER' && req.user.role !== 'ADMIN') {
             return res.status(403).json({ error: 'No autorizado' });
         }
 
         const notifications = await prisma.lateArrivalNotification.findMany({
             where: { managerId },
             include: {
-                user: {
-                    select: {
-                        id: true,
-                        name: true,
-                        email: true,
-                        department: true
-                    }
-                },
+                user: { select: { id: true, name: true, email: true, department: true } },
                 fichaje: true
             },
             orderBy: { createdAt: 'desc' }
         });
-
-        console.log(`[DEBUG] Found ${notifications.length} sent notifications for manager ${managerId}`);
         res.json(notifications);
     } catch (error) {
         console.error('Error getting sent notifications:', error);
@@ -257,30 +209,19 @@ exports.getSentNotifications = async (req, res) => {
 
 /**
  * PUT /api/late-notifications/:id/read
- * Marcar notificación como leída
+ * Marcar el aviso como leído
  */
 exports.markAsRead = async (req, res) => {
     try {
         const { id } = req.params;
-        const userId = req.user.userId;
-
-        const notification = await prisma.lateArrivalNotification.findUnique({
-            where: { id }
-        });
-
+        const notification = await prisma.lateArrivalNotification.findUnique({ where: { id } });
         if (!notification) {
             return res.status(404).json({ error: 'Notificación no encontrada' });
         }
-
-        if (notification.userId !== userId) {
+        if (notification.userId !== req.user.userId) {
             return res.status(403).json({ error: 'No autorizado' });
         }
-
-        const updated = await prisma.lateArrivalNotification.update({
-            where: { id },
-            data: { leido: true }
-        });
-
+        const updated = await prisma.lateArrivalNotification.update({ where: { id }, data: { leido: true } });
         res.json(updated);
     } catch (error) {
         console.error('Error marking notification as read:', error);

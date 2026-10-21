@@ -8,7 +8,7 @@ const { ipKeyGenerator } = rateLimit;
 const { getRealIp } = require('./utils/requestInfo');
 const { getTodayRange } = require('./utils/fichajeUtils');
 const { buildAssetLinks } = require('./utils/appLinks');
-const { notifyUser } = require('./services/notificationService');
+const { sendShiftReminders } = require('./services/shiftReminderService');
 require('dotenv').config();
 
 // Monitor centralizado (errores + latido). Si faltan MONITOR_URL o MONITOR_KEY el SDK
@@ -422,93 +422,10 @@ async function initializeEmailTemplates() {
     }
 }
 
-// Send email reminder 30 minutes before shift start time
+// Recordatorio de fichaje 30 minutos antes del turno (ver services/shiftReminderService.js)
 async function sendShiftReminderEmails() {
-    const now = new Date();
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
     try {
-        // Get all shifts (unified model)
-        const shifts = await prisma.departmentShift.findMany();
-        const { today, tomorrow } = getTodayRange(now);
-
-        for (const shift of shifts) {
-            if (shift.flexibleSchedule) continue;
-
-            // Check if it's an active day for this shift
-            const dayOfWeek = now.getDay();
-            const dayNames = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
-            const todayDayName = dayNames[dayOfWeek];
-            
-            if (!shift.activeDays.includes(todayDayName)) {
-                continue;
-            }
-
-            const [h, m] = shift.horaEntrada.split(':').map(Number);
-            const entryMinutes = h * 60 + m;
-            const reminderMinutes = entryMinutes - 30; // 30 minutes before
-
-            // Only send if we're within a 5-minute window to avoid duplicates
-            if (currentMinutes < reminderMinutes - 2 || currentMinutes > reminderMinutes + 2) {
-                continue;
-            }
-
-            // Find users in this department who want reminders
-            const users = await prisma.user.findMany({
-                where: { 
-                    department: shift.department,
-                    active: true,
-                    shiftReminderEmail: true // Must have enabled reminders
-                },
-                select: { id: true, email: true, name: true }
-            });
-
-            for (const user of users) {
-                // Check if user already clocked in today
-                const hasEntryToday = await prisma.fichaje.findFirst({
-                    where: {
-                        userId: user.id,
-                        tipo: 'ENTRADA',
-                        timestamp: {
-                            gte: today,
-                            lt: tomorrow
-                        }
-                    }
-                });
-
-                if (hasEntryToday) continue;
-
-                // Prevent duplicate reminders
-                const existingReminder = await prisma.notification.findFirst({
-                    where: {
-                        userId: user.id,
-                        title: 'Recordatorio de Fichaje',
-                        createdAt: {
-                            gte: today,
-                            lt: tomorrow
-                        }
-                    }
-                });
-
-                if (existingReminder) continue;
-
-                try {
-                    // Use centralized notification service (imported at top)
-                    await notifyUser(
-                        user.id,
-                        'GENERIC',
-                        {
-                            title: 'Recordatorio de Fichaje',
-                            message: `Tienes ${shift.name} en 30 minutos. Tu entrada está configurada para las ${shift.horaEntrada}. ¡No olvides fichar!`
-                        },
-                        { sendEmail: true, sendPush: true }
-                    );
-                    console.log(`✅ Shift reminder sent to ${user.email}`);
-                } catch (error) {
-                    console.error(`Error sending reminder to ${user.email}:`, error);
-                }
-            }
-        }
+        await sendShiftReminders();
     } catch (error) {
         console.error('Error in sendShiftReminderEmails:', error);
     }

@@ -1,5 +1,5 @@
-const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
+const { validateShift } = require('../services/shiftValidation');
 
 /**
  * GET /api/department-schedules/:department
@@ -44,81 +44,18 @@ exports.getSchedule = async (req, res) => {
  */
 exports.upsertSchedule = async (req, res) => {
     try {
-        const {
-            department,
-            name,
-            activeDays,
-            horaEntrada,
-            horaSalida,
-            horaEntradaTarde,
-            horaSalidaMañana,
-            toleranciaMinutos,
-            flexibleSchedule,
-            scheduleOverrides
-        } = req.body;
-
-        const shiftName = name || "General";
-
-        if (!department || !horaEntrada || !horaSalida) {
-            return res.status(400).json({
-                error: 'Departamento, hora de entrada y hora de salida son obligatorios'
-            });
+        const department = typeof req.body?.department === 'string' ? req.body.department.trim() : '';
+        if (!department) {
+            return res.status(400).json({ error: 'Departamento, hora de entrada y hora de salida son obligatorios' });
         }
-
-        // Validar formato de horas (HH:mm)
-        const timeRegex = /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/;
-        if (!timeRegex.test(horaEntrada) || !timeRegex.test(horaSalida)) {
-            return res.status(400).json({
-                error: 'Formato de hora inválido. Use HH:mm'
-            });
-        }
-
-        if (horaEntradaTarde && !timeRegex.test(horaEntradaTarde)) {
-            return res.status(400).json({
-                error: 'Formato de hora de entrada tarde inválido. Use HH:mm'
-            });
-        }
-
-        if (horaSalidaMañana && !timeRegex.test(horaSalidaMañana)) {
-            return res.status(400).json({
-                error: 'Formato de hora de salida mañana inválido. Use HH:mm'
-            });
-        }
-
-        // Validar que activeDays sea comma-separated
-        const validDays = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'];
-        const daysToCheck = (activeDays || 'LUNES,MARTES,MIERCOLES,JUEVES,VIERNES')
-            .split(',')
-            .map(d => d.trim())
-            .filter(d => d);
-        
-        for (const day of daysToCheck) {
-            if (!validDays.includes(day.toUpperCase())) {
-                return res.status(400).json({
-                    error: `Día inválido: ${day}. Valores válidos: ${validDays.join(', ')}`
-                });
-            }
-        }
-
-        const data = {
-            horaEntrada,
-            horaSalida,
-            activeDays: (activeDays || 'LUNES,MARTES,MIERCOLES,JUEVES,VIERNES').toUpperCase(),
-            horaEntradaTarde: horaEntradaTarde || null,
-            horaSalidaMañana: horaSalidaMañana || null,
-            toleranciaMinutos: toleranciaMinutos || 10,
-            flexibleSchedule: flexibleSchedule || false,
-            scheduleOverrides: scheduleOverrides || null
-        };
+        const checked = validateShift({ ...req.body, name: req.body?.name || 'General' });
+        if (checked.error) return res.status(400).json({ error: checked.error });
+        const { name, ...data } = checked.data;
 
         const shift = await prisma.departmentShift.upsert({
-            where: { department_name: { department, name: shiftName } },
+            where: { department_name: { department, name } },
             update: data,
-            create: {
-                department,
-                name: shiftName,
-                ...data
-            }
+            create: { department, name, ...data }
         });
 
         res.json(shift);

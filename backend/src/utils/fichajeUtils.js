@@ -1,5 +1,5 @@
 const { getScheduleForDay, detectTurno, timeToMinutes, DAY_NAMES_ES } = require('../services/smartScheduleService');
-const { selectClosestShift } = require('../services/shiftAssignmentService');
+const { resolveShiftForDay } = require('../services/shiftAssignmentService');
 const { applyOverrideToDaySchedule } = require('../services/scheduleOverrideService');
 
 
@@ -164,8 +164,15 @@ function localDateKey(date) {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function groupFichajesByDay(fichajes, schedule, overrideMap) {
+/**
+ * @param {Array} fichajes
+ * @param {Array|Object} schedule - turnos del departamento (DepartmentShift[])
+ * @param {Map} [overrideMap] - fecha -> ScheduleOverride
+ * @param {Map} [assignmentMap] - fecha -> shiftId asignado por el responsable a este empleado
+ */
+function groupFichajesByDay(fichajes, schedule, overrideMap, assignmentMap) {
     const groups = new Map();
+    const todayKey = localDateKey(new Date());
     const { minutesByDay, crossIn, crossOut } = pairSessionsAcrossDays(fichajes);
 
     fichajes.forEach(fichaje => {
@@ -195,7 +202,7 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
             // schedule is a shifts array
             const firstFichaje = sorted.find(f => f.tipo === 'ENTRADA');
             const refDate = firstFichaje ? new Date(firstFichaje.timestamp) : new Date(date + 'T12:00:00');
-            const resolvedShift = selectClosestShift(schedule, refDate);
+            const resolvedShift = resolveShiftForDay(schedule, refDate, assignmentMap && assignmentMap.get(date));
             if (resolvedShift) {
                 // Check if there are overrides in resolvedShift.scheduleOverrides for this date
                 let dayOverride = null;
@@ -257,6 +264,9 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
 
 
         let validationMessage = '';
+        // Fichajes concretos que causan la incidencia (para marcar solo esos y no todo el día)
+        const lateFichajeIds = [];
+        const earlyFichajeIds = [];
         // Dia que solo contiene un trozo de un turno de noche: no hay nada que validar contra el horario
         const onlyCarry = hasCarry && core.length === 0;
         if (daySchedule && !onlyCarry) {
@@ -306,6 +316,11 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
                 hasEarlyDeparture = salidaMananaEarly || salidaTardeEarly;
                 cumpleHorario = !isLate && !hasEarlyDeparture && pausaOK;
 
+                if (entradaMananaLate) lateFichajeIds.push(entradas[0].id);
+                if (entradaTardeLate) lateFichajeIds.push(entradas[1].id);
+                if (salidaMananaEarly) earlyFichajeIds.push(salidas[0].id);
+                if (salidaTardeEarly) earlyFichajeIds.push(salidas[1].id);
+
                 if (entradaMananaLate) validationMessage = 'Entrada de mañana tarde';
                 else if (salidaMananaEarly) validationMessage = 'Salida de mañana anticipada';
                 else if (!pausaOK) validationMessage = 'Pausa de comida fuera de rango (30min-2h)';
@@ -327,17 +342,22 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
                 hasEarlyDeparture = salidaMinutes < (expectedSalida - tolerancia);
                 cumpleHorario = !isLate && !hasEarlyDeparture;
 
+                if (isLate) lateFichajeIds.push(entradas[0].id);
+                if (hasEarlyDeparture) earlyFichajeIds.push(salidas[salidas.length - 1].id);
+
                 if (isLate) validationMessage = 'Llegada tarde';
                 else if (hasEarlyDeparture) validationMessage = 'Salida anticipada';
             } else if (entradas.length > 0 && salidas.length === 0) {
-                // Has entries but no exits yet (workday in progress)
+                // Entrada sin salida: hoy es una jornada en curso; en un día pasado, una salida olvidada
                 isLate = false;
                 hasEarlyDeparture = false;
                 cumpleHorario = false;
-                validationMessage = 'Jornada en curso';
+                validationMessage = date === todayKey ? 'Jornada en curso' : 'Falta la salida';
             } else {
-                isLate = true;
-                hasEarlyDeparture = true;
+                // Fichajes que no cuadran con el horario (p. ej. horario partido con solo una pareja):
+                // es un día incompleto, no una llegada tarde ni una salida anticipada
+                isLate = false;
+                hasEarlyDeparture = false;
                 cumpleHorario = false;
                 validationMessage = 'Faltan fichajes para completar el día';
             }
@@ -357,6 +377,8 @@ function groupFichajesByDay(fichajes, schedule, overrideMap) {
             cumpleHorario: onlyCarry ? true : cumpleHorario,
             turno: detectedTurno,
             validationMessage,
+            lateFichajeIds,
+            earlyFichajeIds,
             carriesNightShift: hasCarry,
             daySchedule: daySchedule ? {
                 horaEntrada: daySchedule.horaEntrada,
@@ -468,7 +490,37 @@ function isOpenEntry(lastFichaje, now = new Date()) {
     return ageMs >= 0 && ageMs <= openEntryMaxHours() * 3600 * 1000;
 }
 
+/**
+ * Fecha de una query: 'YYYY-MM-DD' = ese día en hora local (inicio o fin de día); otro valor, un
+ * instante ISO tal cual. Devuelve null si no es válida (el cliente recibe un 400, no un 500).
+ */
+function parseDateParam(value, endOfDay = false) {
+    if (value === undefined || value === null || value === '') return null;
+    const str = String(value);
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+    let d;
+    if (m) {
+        const [y, mo, da] = [Number(m[1]), Number(m[2]), Number(m[3])];
+        d = endOfDay ? new Date(y, mo - 1, da, 23, 59, 59, 999) : new Date(y, mo - 1, da, 0, 0, 0, 0);
+        if (d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+    } else {
+        d = new Date(str);
+    }
+    return isNaN(d.getTime()) ? null : d;
+}
+
+/** Lunes 00:00 local de la semana de `ref` (Date o 'YYYY-MM-DD') y el lunes siguiente. */
+function weekBounds(ref) {
+    const base = ref instanceof Date ? new Date(ref) : (parseDateParam(ref) || new Date());
+    const dow = base.getDay();
+    const start = new Date(base.getFullYear(), base.getMonth(), base.getDate() - (dow === 0 ? 6 : dow - 1), 0, 0, 0, 0);
+    const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 7, 0, 0, 0, 0);
+    return { start, end };
+}
+
 module.exports = {
+    parseDateParam,
+    weekBounds,
     pairSessionsAcrossDays,
     isOpenEntry,
     openEntryMaxHours,
