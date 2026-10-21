@@ -69,3 +69,16 @@ test('day keys use local time, not UTC', () => {
     const d = new Date(2026, 9, 20, 0, 30); // 00:30 local
     assert.strictEqual(localDateKey(d), '2026-10-20');
 });
+
+// ── IP de confianza y límite de MFA ──
+test('getRealIp ignora cabeceras falsificables cuando hay TRUSTED_IP_HEADER', () => {
+    const { execFileSync } = require('node:child_process');
+    const out = execFileSync(process.execPath, ['-e', `
+        const { getRealIp } = require('./src/utils/requestInfo');
+        const req = { headers: { 'cf-connecting-ip': '9.9.9.9', 'x-forwarded-for': '6.6.6.6', 'x-real-ip': '7.7.7.7' }, ip: '10.0.0.1' };
+        console.log(getRealIp(req));
+        console.log(getRealIp({ headers: { 'x-forwarded-for': '6.6.6.6' }, ip: '10.0.0.1' }));
+    `], { cwd: require('node:path').join(__dirname, '..'), env: { ...process.env, TRUSTED_IP_HEADER: 'X-Real-IP', NODE_ENV: 'test' } }).toString().trim().split('\n');
+    assert.strictEqual(out[0], '7.7.7.7');
+    assert.strictEqual(out[1], '10.0.0.1');
+});

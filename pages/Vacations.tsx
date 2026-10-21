@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSettings } from '../hooks/useSettings';
 import { vacationService, benefitsService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { VacationRequest, VacationStatus, DepartmentBenefits, UserBenefitsBalance } from '../types';
@@ -35,6 +36,7 @@ const BalanceCard: React.FC<BalanceCardProps> = ({ icon, iconClass, title, value
 );
 
 export const VacationsPage: React.FC = () => {
+    const { settings } = useSettings();
     const { user } = useAuth();
     const [showRequestForm, setShowRequestForm] = useState(false);
     const [vacations, setVacations] = useState<VacationRequest[]>([]);
@@ -243,7 +245,7 @@ export const VacationsPage: React.FC = () => {
                 <AlertCircle className="text-warning dark:text-amber-400 mt-0.5 shrink-0" size={20} aria-hidden="true" />
                 <div>
                     <h4 className="font-semibold text-warning-ink dark:text-amber-200 text-sm">Política de vacaciones</h4>
-                    <p className="text-warning-ink dark:text-amber-300 text-sm mt-1">Solicita tus vacaciones con al menos 15 días de antelación. Los días no disfrutados antes del 31 de enero del año siguiente expirarán.</p>
+                    <p className="text-warning-ink dark:text-amber-300 text-sm mt-1 whitespace-pre-line">{String(settings.vacationPolicyText || '').trim() || 'Solicita tus vacaciones con antelación suficiente. Las fechas se acuerdan con tu empresa y están sujetas a tu convenio y contrato.'}</p>
                 </div>
             </div>
 

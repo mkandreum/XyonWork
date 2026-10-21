@@ -118,6 +118,19 @@ export const AdminSettings: React.FC = () => {
                                 />
                                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Aparece en el aviso de privacidad (/privacidad) para que la plantilla ejerza sus derechos.</p>
                             </div>
+                            <div>
+                                <label className="label" htmlFor="vacationPolicyText">Política de vacaciones (texto visible para la plantilla)</label>
+                                <textarea
+                                    id="vacationPolicyText"
+                                    rows={3}
+                                    maxLength={600}
+                                    value={settings.vacationPolicyText || ''}
+                                    onChange={(e) => setSetting('vacationPolicyText', e.target.value)}
+                                    placeholder="Ej: Solicita tus vacaciones con al menos 15 días de antelación. Consulta tu convenio para el periodo de disfrute."
+                                    className="field resize-none"
+                                />
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Cada empresa fija sus plazos según su convenio (art. 38 ET). Si lo dejas vacío se muestra un texto genérico.</p>
+                            </div>
                             <ImageUploadField label="Logo del portal" value={settings.logoUrl} upload={uploadService.uploadLogo} onChange={(url) => setSetting('logoUrl', url)} errorMessage="Error al subir el logo" />
                             <ImageUploadField label="Logo del login" value={settings.loginLogoUrl} upload={uploadService.uploadLogo} onChange={(url) => setSetting('loginLogoUrl', url)} errorMessage="Error al subir el logo" />
                             <ImageUploadField label="Avatar por defecto" shape="round" value={settings.defaultAvatarUrl} upload={uploadService.uploadAvatar} onChange={(url) => setSetting('defaultAvatarUrl', url)} errorMessage="Error al subir el avatar" />

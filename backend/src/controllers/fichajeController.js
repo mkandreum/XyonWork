@@ -11,6 +11,8 @@ const {
     getTodayRange,
     isOpenEntry,
     localDateKey,
+    findShortRests,
+    DAILY_LIMIT_HOURS,
     parseDateParam,
     weekBounds
 } = require('../utils/fichajeUtils');
@@ -605,11 +607,12 @@ async function buildUserReport(user, start, end) {
         localDateKey(start), localDateKey(end));
     const assignments = (await loadAssignmentMaps([targetUserId], localDateKey(start), localDateKey(end))).get(targetUserId);
     const grouped = groupFichajesByDay(fichajes, shifts, overrideMap, assignments);
+    const shortRests = findShortRests(fichajes);
     const fichajeMap = {};
     grouped.forEach(day => { fichajeMap[day.date] = day; });
 
     const days = [];
-    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, totalHours: 0 };
+    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, daysOverLimit: 0, daysShortRest: 0, totalHours: 0 };
     const now = new Date();
     const todayKey = localDateKey(now);
 
@@ -662,6 +665,11 @@ async function buildUserReport(user, start, end) {
             }
 
             day.hours = Number(stats.horasTrabajadas.toFixed(2));
+            // Avisos de jornada (ET art. 34.3): informativos, no cambian el estado del día
+            const legalNotes = [];
+            if (stats.horasTrabajadas > DAILY_LIMIT_HOURS) { legalNotes.push(`Más de ${DAILY_LIMIT_HOURS} h de trabajo`); summary.daysOverLimit++; }
+            if (shortRests.has(dateKey)) { legalNotes.push(`Descanso de ${String(shortRests.get(dateKey)).replace('.', ',')} h desde la salida anterior (mínimo 12 h)`); summary.daysShortRest++; }
+            if (legalNotes.length) day.observations = [day.observations, ...legalNotes].filter(Boolean).join(', ');
             summary.totalHours += stats.horasTrabajadas;
             summary.daysWorked++;
 
@@ -729,6 +737,8 @@ function reportToCsvLines(report, periodLabel) {
     lines.push(`Días ausente;${summary.daysAbsent}`);
     lines.push(`Llegadas tarde;${summary.daysLate}`);
     lines.push(`Días en teletrabajo;${summary.daysRemote}`);
+    lines.push(`Días con más de 9 h;${summary.daysOverLimit}`);
+    lines.push(`Días con descanso inferior a 12 h;${summary.daysShortRest}`);
     lines.push(`Total horas;${summary.totalHours.toFixed(2)}`);
     return lines;
 }

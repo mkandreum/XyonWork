@@ -28,7 +28,7 @@ const { isAdmin, isManagerOrAdmin, validateManagerDepartment } = require('./midd
 const { validate, loginSchema, registerSchema, changePasswordSchema, updateProfileSchema, vacationRequestSchema, adminCreateUserSchema, adminUpdateUserSchema } = require('./middleware/validation');
 
 // Import auth rate limiter from server
-const { authLimiter, passwordResetLimiter, passwordResetEmailLimiter, loginAccountLimiter } = require('./server');
+const { authLimiter, passwordResetLimiter, passwordResetEmailLimiter, loginAccountLimiter, mfaAccountLimiter } = require('./server');
 
 // Los usuarios no admin solo pueden consultar datos de su propio departamento
 const sameDepartmentOrAdmin = (req, res, next) => {
@@ -65,7 +65,7 @@ router.get('/version', (req, res) => {
 // Public Routes (NO AUTH REQUIRED)
 router.post('/auth/register', authLimiter, validate(registerSchema), authController.register);
 router.post('/auth/login', authLimiter, loginAccountLimiter, validate(loginSchema), authController.login);
-router.post('/auth/mfa/verify', authLimiter, authController.verifyMfaLogin);
+router.post('/auth/mfa/verify', authLimiter, mfaAccountLimiter, authController.verifyMfaLogin);
 router.post('/auth/logout', authController.logout);
 router.post('/auth/forgot-password', passwordResetLimiter, passwordResetEmailLimiter, authController.forgotPassword);
 router.post('/auth/reset-password', passwordResetLimiter, authController.resetPassword);
@@ -90,9 +90,14 @@ router.get('/public/logo', async (req, res) => {
         const privacySetting = await prisma.globalSettings.findUnique({
             where: { key: 'privacyEmail' }
         });
+        // Texto de la política de vacaciones que fija la empresa (se muestra en Ausencias)
+        const vacationPolicySetting = await prisma.globalSettings.findUnique({
+            where: { key: 'vacationPolicyText' }
+        });
 
         res.json({
             privacyEmail: privacySetting?.value || null,
+            vacationPolicyText: vacationPolicySetting?.value || null,
             logoUrl: logoSetting?.value || '/default-logo.png',
             adminLogoUrl: adminLogoSetting?.value || '/default-logo.png',
             companyName: companySetting?.value || 'XyonWork'

@@ -4,9 +4,21 @@
  * - Navegador, sistema operativo y tipo de dispositivo a partir del User-Agent
  */
 
+// Cabecera en la que el proxy de confianza pone la IP real (p. ej. cf-connecting-ip detrás de
+// Cloudflare). Si se define, es la ÚNICA cabecera que se lee: las demás las puede inventar cualquier
+// cliente y permitirían saltarse los límites de intentos y falsear la auditoría.
+const TRUSTED_IP_HEADER = String(process.env.TRUSTED_IP_HEADER || '').trim().toLowerCase();
+if (!TRUSTED_IP_HEADER && process.env.NODE_ENV === 'production') {
+    console.warn('[SECURITY] TRUSTED_IP_HEADER no está definida: la IP de los clientes se toma de cabeceras que ellos pueden falsear. Defínela (p. ej. cf-connecting-ip) y limita el acceso al origen a tu proxy.');
+}
+
 const getRealIp = (req) => {
     if (!req || !req.headers) return null;
     const first = (v) => (v ? String(v).split(',')[0].trim() : null);
+
+    if (TRUSTED_IP_HEADER) {
+        return first(req.headers[TRUSTED_IP_HEADER]) || req.ip || (req.socket && req.socket.remoteAddress) || null;
+    }
 
     return (
         first(req.headers['cf-connecting-ip']) ||

@@ -184,7 +184,24 @@ const passwordResetEmailLimiter = rateLimit({
     message: { error: 'Too many requests. Please try again later.' }
 });
 
+// Rate Limiting - segundo factor: intentos fallidos por cuenta (no por IP). El token del paso MFA
+// vale 5 min; sin este límite se podrían probar códigos de 6 dígitos desde muchas IP.
+const { verifyMfaChallenge } = require('./services/session');
+const mfaAccountLimiter = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 5,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+        const challenge = verifyMfaChallenge(req.body && req.body.mfaToken);
+        return challenge ? `mfa:${challenge.sub}` : clientIpKey(req);
+    },
+    message: { error: 'Demasiados códigos incorrectos. Vuelve a iniciar sesión en unos minutos.', code: 'MFA_LOCKED' }
+});
+
 // Export limiters for use in routes
+module.exports.mfaAccountLimiter = mfaAccountLimiter;
 module.exports.authLimiter = authLimiter;
 module.exports.passwordResetLimiter = passwordResetLimiter;
 module.exports.passwordResetEmailLimiter = passwordResetEmailLimiter;
@@ -221,7 +238,14 @@ const corsOptionsFor = (req) => ({
 });
 app.use(cors((req, cb) => cb(null, corsOptionsFor(req))));
 app.use(express.json({ limit: '100kb' })); // Body limit to prevent DoS
-app.use(morgan(isDevelopment ? 'dev' : 'combined'));
+// El enlace de recuperación lleva el token y el email en la URL: el registro de accesos no debe guardarlos
+morgan.token('safe-url', (req) => {
+    const url = req.originalUrl || req.url || '';
+    return /^\/reset-password(\?|$)/.test(url) ? '/reset-password?[oculto]' : url;
+});
+morgan.token('safe-referrer', (req) => String(req.headers.referer || req.headers.referrer || '-').replace(/(\/reset-password)\?.*$/, '$1?[oculto]'));
+const accessLogFormat = ':remote-addr - :remote-user [:date[clf]] ":method :safe-url HTTP/:http-version" :status :res[content-length] ":safe-referrer" ":user-agent"';
+app.use(morgan(isDevelopment ? ':method :safe-url :status :response-time ms' : accessLogFormat));
 
 // Serve uploaded files statically
 // Serve ONLY public files statically (logos, avatars)

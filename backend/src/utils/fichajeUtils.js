@@ -491,6 +491,32 @@ function isOpenEntry(lastFichaje, now = new Date()) {
     return ageMs >= 0 && ageMs <= openEntryMaxHours() * 3600 * 1000;
 }
 
+/** Máximo de horas de trabajo efectivo al día salvo distribución distinta por convenio (ET art. 34.3). */
+const DAILY_LIMIT_HOURS = 9;
+/** Descanso mínimo entre el final de una jornada y el inicio de la siguiente (ET art. 34.3). */
+const MIN_REST_HOURS = 12;
+
+/**
+ * Días (YYYY-MM-DD) cuya primera entrada llega con menos de `minHours` de descanso desde la última
+ * salida del día anterior. Solo avisa: la empresa decide si es una incidencia o lo permite su convenio.
+ * @returns {Map<string, number>} fecha -> horas de descanso reales
+ */
+function findShortRests(fichajes, minHours = MIN_REST_HOURS) {
+    const sorted = [...fichajes].sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+    const out = new Map();
+    let lastExit = null;
+    for (const f of sorted) {
+        const at = new Date(f.timestamp);
+        if (f.tipo === 'SALIDA') { lastExit = at; continue; }
+        if (lastExit && localDateKey(lastExit) !== localDateKey(at)) {
+            const rest = (at - lastExit) / 3600000;
+            if (rest >= 0 && rest < minHours && !out.has(localDateKey(at))) out.set(localDateKey(at), Math.round(rest * 10) / 10);
+        }
+        lastExit = null; // solo cuenta la salida inmediatamente anterior a esta entrada
+    }
+    return out;
+}
+
 /**
  * Fecha de una query: 'YYYY-MM-DD' = ese día en hora local (inicio o fin de día); otro valor, un
  * instante ISO tal cual. Devuelve null si no es válida (el cliente recibe un 400, no un 500).
@@ -520,6 +546,9 @@ function weekBounds(ref) {
 }
 
 module.exports = {
+    findShortRests,
+    DAILY_LIMIT_HOURS,
+    MIN_REST_HOURS,
     parseDateParam,
     weekBounds,
     pairSessionsAcrossDays,

@@ -79,6 +79,11 @@ function allowed(fp) {
     return true;
 }
 
+// Minimización: un mensaje de error puede traer un email o un token (p. ej. de una consulta o un enlace)
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const TOKEN_RE = /[a-f0-9]{48,}/gi;
+const scrub = (s) => (typeof s === 'string' ? s.replace(EMAIL_RE, '[email]').replace(TOKEN_RE, '[token]') : s);
+
 /** Reports one error. `context` may carry route, userId (opaque), etc. */
 async function capture(err, context = {}, level = 'error') {
     try {
@@ -88,7 +93,7 @@ async function capture(err, context = {}, level = 'error') {
         if (!allowed(fp)) return;
         const { userId, ...ctx } = context;
         await post('/v1/event', {
-            type: e.name || 'Error', message: e.message, stack: e.stack, level, platform: 'node',
+            type: e.name || 'Error', message: scrub(e.message), stack: scrub(e.stack), level, platform: 'node',
             release: state.opts.release, environment: process.env.NODE_ENV, userId, context: ctx,
         }, { 'x-xyon-key': state.key });
     } catch { /* never throw into the app */ }

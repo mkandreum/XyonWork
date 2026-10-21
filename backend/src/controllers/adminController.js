@@ -104,6 +104,7 @@ exports.createUser = async (req, res) => {
         });
 
         await ensureDepartmentSetting(user.department);
+        await logAudit(req.user.userId, AUDIT_ACTIONS.USER_CREATED, 'USER', user.id, { role: user.role, department: user.department }, req);
 
         const userNoPass = publicUser(user);
         res.status(201).json(userNoPass);
@@ -158,10 +159,17 @@ exports.updateUser = async (req, res) => {
         });
 
         await ensureDepartmentSetting(user.department);
+        // Un cambio de rol da o quita acceso a datos de toda la plantilla: siempre queda registrado
+        if (role && role !== before.role) {
+            await logAudit(req.user.userId, AUDIT_ACTIONS.USER_ROLE_CHANGED, 'USER', id, { from: before.role, to: role }, req);
+        } else {
+            await logAudit(req.user.userId, AUDIT_ACTIONS.USER_UPDATED, 'USER', id, { fields: Object.keys(updateData).filter(k => updateData[k] !== undefined && k !== 'tokenVersion') }, req);
+        }
 
         const userNoPass = publicUser(user);
         res.json(userNoPass);
     } catch (error) {
+        if (error && error.code === 'P2002') return res.status(409).json({ error: 'Ya existe otro usuario con ese email' });
         console.error("Update user error:", error);
         res.status(500).json({ error: 'Failed to update user' });
     }
@@ -598,6 +606,8 @@ exports.updateSettings = async (req, res) => {
         );
 
         await Promise.all(promises);
+        // Qué ajustes se tocaron (sin valores: pueden ser secretos)
+        await logAudit(req.user.userId, AUDIT_ACTIONS.SETTINGS_CHANGED, 'SETTINGS', 'global', { keys }, req);
 
         // If defaultAvatarUrl was updated, apply it to all users without their own avatar
         if (settings.defaultAvatarUrl) {
@@ -667,6 +677,7 @@ exports.deletePayroll = async (req, res) => {
         }
 
         await prisma.payroll.delete({ where: { id } });
+        await logAudit(req.user.userId, AUDIT_ACTIONS.PAYROLL_DELETE, 'PAYROLL', id, {}, req);
         res.json({ message: 'Payroll and associated files deleted successfully' });
     } catch (error) {
         console.error("Delete payroll error:", error);

@@ -165,3 +165,26 @@ test('la excepción del viernes se usa para juzgar la tarde/anticipada de ese d�
     const [wed] = groupFichajesByDay([f('e2', 'ENTRADA', at(9, 0, 21)), f('s2', 'SALIDA', at(18, 0, 21))], [s], null);
     assert.strictEqual(wed.isLate, false);
 });
+
+// ── Descanso mínimo entre jornadas (ET 34.3) ──
+const { findShortRests } = require('../src/utils/fichajeUtils');
+
+test('findShortRests: avisa de menos de 12 h entre la salida de un día y la entrada del siguiente', () => {
+    const list = [
+        f('a', 'ENTRADA', at(14, 0, 19)), f('b', 'SALIDA', at(23, 0, 19)),   // sale a las 23:00
+        f('c', 'ENTRADA', at(8, 0, 20)), f('d', 'SALIDA', at(16, 0, 20)),    // entra a las 08:00: solo 9 h
+        f('e', 'ENTRADA', at(9, 0, 21)), f('g', 'SALIDA', at(17, 0, 21)),    // 17 h de descanso: bien
+    ];
+    const rests = findShortRests(list);
+    assert.deepStrictEqual([...rests.keys()], ['2026-10-20']);
+    assert.strictEqual(rests.get('2026-10-20'), 9);
+});
+
+test('findShortRests: la pausa de la comida y el turno de noche correcto no se marcan', () => {
+    assert.strictEqual(findShortRests([
+        f('a', 'ENTRADA', at(9, 0)), f('b', 'SALIDA', at(14, 0)), f('c', 'ENTRADA', at(15, 0)), f('d', 'SALIDA', at(18, 0)),
+    ]).size, 0);
+    assert.strictEqual(findShortRests([
+        f('a', 'ENTRADA', at(22, 0, 19)), f('b', 'SALIDA', at(6, 0, 20)), f('c', 'ENTRADA', at(22, 0, 20)),
+    ]).size, 0);
+});
