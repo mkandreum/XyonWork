@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { haptic } from '../utils/haptics';
@@ -17,7 +17,14 @@ export const FloatingNavbar: React.FC = () => {
     const location = useLocation();
     const { items, pendingDots, markSectionAsRead } = useNavItems();
     const [showMore, setShowMore] = useState(false);
+    // The capsule is icon-only: after choosing (or focusing) a section its name appears briefly above it
+    const [hint, setHint] = useState<string | null>(null);
     useEscapeKey(showMore, () => setShowMore(false));
+    useEffect(() => {
+        if (!hint) return;
+        const id = setTimeout(() => setHint(null), 1500);
+        return () => clearTimeout(id);
+    }, [hint]);
 
     const needsMore = items.length > MAX_VISIBLE + 1;
     const visibleItems = needsMore ? items.slice(0, MAX_VISIBLE) : items;
@@ -28,6 +35,7 @@ export const FloatingNavbar: React.FC = () => {
 
     const handleNavClick = async (path: string) => {
         haptic('light');
+        setHint(items.find(i => i.path === path)?.label ?? null);
         setShowMore(false);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         await markSectionAsRead(path);
@@ -38,6 +46,9 @@ export const FloatingNavbar: React.FC = () => {
         {/* Click-away layer; kept outside the translated <nav> so `fixed` covers the viewport */}
         {showMore && <div className="lg:hidden fixed inset-0 z-nav" onClick={() => setShowMore(false)} aria-hidden="true" />}
         <nav aria-label="Navegación principal" className="lg:hidden fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-nav">
+            {hint && (
+                <span aria-hidden="true" key={hint} className="absolute -top-9 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-lime px-3 py-1 text-xs font-extrabold text-ink animate-pop pointer-events-none">{hint}</span>
+            )}
             <div className="relative flex items-center p-[7px] rounded-full bg-ink dark:bg-[#1E1E2A] dark:border-thick dark:border-slate-700 shadow-float">
                 {sliderIndex !== -1 && (
                     <span

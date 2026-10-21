@@ -1,6 +1,7 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = require('../lib/prisma');
 const { sendPushToUser } = require('../services/pushService');
+const realtime = require('../services/realtime');
 
 // Internal helper to create notifications
 const createNotification = async (userId, title, message) => {
@@ -16,6 +17,11 @@ const createNotification = async (userId, title, message) => {
             }
         });
         console.log(`✅ [NOTIFICATION] Notification created successfully for user ${userId}`);
+
+        // Tiempo real: a las apps con la conexión abierta les llega en el acto (sin Firebase)
+        realtime.publish(userId, 'notification', {
+            id: created.id, title: created.title, message: created.message, date: created.date
+        }, created.id);
 
         // Fire-and-forget push delivery if configured
         sendPushToUser(userId, {
@@ -52,6 +58,41 @@ const getNotifications = async (req, res) => {
     } catch (error) {
         console.error('❌ [NOTIFICATION] Error getting notifications:', error);
         res.status(500).json({ error: 'Error getting notifications' });
+    }
+};
+
+/**
+ * GET /api/notifications/stream — avisos en tiempo real (Server-Sent Events).
+ * La app lo mantiene abierto y reconecta sola; con Last-Event-ID recibe lo no leído que se perdió.
+ */
+const stream = async (req, res) => {
+    const userId = req.user.userId;
+    res.status(200).set({
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no' // nginx/Traefik: no acumular la respuesta
+    });
+    res.flushHeaders();
+    res.write('retry: 5000\n\n');
+    realtime.subscribe(userId, res);
+    res.write(realtime.format('ready', { at: new Date().toISOString() }));
+
+    // Recuperar lo que se creó mientras estuvo desconectada
+    const lastId = String(req.headers['last-event-id'] || '').slice(0, 64);
+    if (lastId) {
+        try {
+            const last = await prisma.notification.findFirst({ where: { id: lastId, userId }, select: { date: true } });
+            if (last) {
+                const missed = await prisma.notification.findMany({
+                    where: { userId, read: false, date: { gt: last.date } },
+                    orderBy: { date: 'asc' }, take: 20
+                });
+                for (const n of missed) res.write(realtime.format('notification', { id: n.id, title: n.title, message: n.message, date: n.date }, n.id));
+            }
+        } catch (e) {
+            console.error('Realtime catch-up failed:', e.message);
+        }
     }
 };
 
@@ -111,6 +152,7 @@ const deleteNotification = async (req, res) => {
 
 module.exports = {
     createNotification, // Exported for internal use
+    stream,
     getNotifications,
     markAsRead,
     markAllAsRead,

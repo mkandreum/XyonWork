@@ -46,10 +46,10 @@ const TimeButton: React.FC<{ fichaje: Fichaje; request?: FichajeAdjustment; onAd
             onClick={() => onAdjust!(fichaje)}
             aria-label={`Solicitar ajuste del fichaje de ${time}`}
             title="Solicitar ajuste"
-            className="press group inline-flex items-center gap-1.5 rounded-control px-2 py-1 -mx-2 hover:bg-blue-50 dark:hover:bg-blue-900/30"
+            className="press group inline-flex items-center gap-1.5 rounded-control px-2 py-1 -mx-2 underline decoration-dotted decoration-slate-400 underline-offset-4 hover:bg-lime-soft dark:hover:bg-blue-900/30"
         >
             <span className="font-display font-black text-lg tabular-nums text-ink dark:text-white">{time}</span>
-            <Pencil size={13} className="text-slate-400 group-hover:text-blue-600" aria-hidden="true" />
+            <Pencil size={15} className="text-slate-500 group-hover:text-ink" aria-hidden="true" />
         </button>
     );
 };
@@ -80,7 +80,7 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                     </h3>
                     {badgeLabel && (
                         <p className="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-                            {badgeLabel}{badgeDetail ? ` · ${badgeDetail}` : ''}
+                            {badgeLabel}{badgeDetail && !badgeLabel.toLowerCase().includes(badgeDetail.toLowerCase()) ? ` · ${badgeDetail}` : ''}
                         </p>
                     )}
                 </div>
@@ -152,6 +152,12 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                 </ul>
             ) : (
                 <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No hay fichajes registrados este día.</p>
+            )}
+
+            {pairs.length > 0 && onAdjust && (
+                <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                    ¿Una hora no es correcta? Pulsa sobre ella para pedir la corrección; tu responsable la revisa.
+                </p>
             )}
 
             {openEntry && onRequestExit && (

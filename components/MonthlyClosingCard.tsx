@@ -30,7 +30,8 @@ export const MonthlyClosingCard: React.FC<{ onReview?: () => void }> = ({ onRevi
     }, [year, month]);
     useEffect(() => { void load(); }, [load]);
 
-    if (!data || data.status === 'NO_RECORDS') return null;
+    // A malformed answer (old server, proxy page) must not render "NaN h"
+    if (!data || typeof data.status !== 'string' || data.status === 'NO_RECORDS' || !Number.isFinite(data.totalHours) || !Number.isFinite(data.daysWorked)) return null;
 
     const confirm = async () => {
         setBusy(true);
@@ -60,7 +61,7 @@ export const MonthlyClosingCard: React.FC<{ onReview?: () => void }> = ({ onRevi
             </div>
             {!done && (
                 <div className="flex gap-2">
-                    {onReview && <button type="button" className="btn-secondary" onClick={onReview}><RotateCcw size={16} aria-hidden="true" />Revisar el mes</button>}
+                    {onReview && <button type="button" className="btn-secondary" onClick={onReview}><RotateCcw size={16} aria-hidden="true" />Ver {new Date(year, month - 1, 1).toLocaleDateString('es-ES', { month: 'long' })}</button>}
                     <button type="button" className="btn-primary" onClick={confirm} disabled={busy || !data.canConfirm}>{busy ? 'Confirmando...' : 'Es correcto'}</button>
                 </div>
             )}

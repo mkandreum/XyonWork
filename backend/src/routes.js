@@ -273,6 +273,7 @@ router.get('/news', commonController.getAllNews);
 
 // Notifications
 // Notifications
+router.get('/notifications/stream', notificationController.stream);
 router.get('/notifications', notificationController.getNotifications);
 router.put('/notifications/:id/read', notificationController.markAsRead);
 router.delete('/notifications/:id', notificationController.deleteNotification);

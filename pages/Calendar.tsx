@@ -324,7 +324,7 @@ export const CalendarPage: React.FC = () => {
   };
 
   const month = (() => {
-    const m = { worked: 0, scheduled: 0, daysWorked: 0, workingDays: 0, overtimeHours: 0, overtimeDays: 0, issues: 0, vacationDays: 0, absenceDays: 0, missedDays: 0, live: false };
+    const m = { worked: 0, scheduled: 0, daysWorked: 0, workingDays: 0, overtimeHours: 0, overtimeDays: 0, issues: 0, vacationDays: 0, absenceDays: 0, missedDays: 0, live: false, reviewDays: [] as Date[] };
     days.filter(d => d.getMonth() === currentMonth.getMonth()).forEach(d => {
       const i = dayInfo(d);
       m.worked += i.worked;
@@ -335,6 +335,7 @@ export const CalendarPage: React.FC = () => {
       if (i.issue) m.issues++;
       if (i.absence) { if (i.absence.type === 'VACATION') m.vacationDays++; else m.absenceDays++; }
       if (i.missed) m.missedDays++;
+      if (i.issue || i.missed) m.reviewDays.push(d);
       if (i.live) m.live = true;
     });
     return m;
@@ -420,7 +421,7 @@ export const CalendarPage: React.FC = () => {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Month */}
-            <section className="card p-4 sm:p-6 lg:col-span-7 animate-slide-up delay-75" aria-label={`Calendario de ${monthLabel}`}>
+            <section className="card p-1.5 pt-4 sm:p-6 lg:col-span-7 animate-slide-up delay-75" aria-label={`Calendario de ${monthLabel}`}>
               <div className="flex items-center justify-between gap-2 mb-4">
                 <button aria-label="Mes anterior" onClick={prevMonth} className="press w-11 h-11 grid place-items-center rounded-full border-thick border-ink dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800">
                   <ChevronLeft size={20} aria-hidden="true" />
@@ -437,7 +438,27 @@ export const CalendarPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mb-1.5">
+              {month.reviewDays.length > 0 && (
+                <div className="mb-3 mx-1.5 sm:mx-0 flex flex-wrap items-center gap-2 rounded-control bg-sun-soft dark:bg-amber-900/20 px-3 py-2 text-sm text-sun-ink dark:text-amber-300">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  <span className="flex-1 min-w-[10rem] font-bold">
+                    {month.reviewDays.length === 1 ? '1 día por revisar este mes' : `${month.reviewDays.length} días por revisar este mes`}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-secondary !min-h-0 py-1.5 px-3 text-xs"
+                    onClick={() => {
+                      const list = month.reviewDays;
+                      const cur = selectedDay ? list.findIndex(d => toLocalISODate(d) === toLocalISODate(selectedDay)) : -1;
+                      setSelectedDay(list[(cur + 1) % list.length]);
+                    }}
+                  >
+                    {selectedDay && month.reviewDays.some(d => toLocalISODate(d) === toLocalISODate(selectedDay)) ? 'Siguiente' : 'Revisar'}
+                  </button>
+                </div>
+              )}
+
+              <div className="grid grid-cols-7 gap-[3px] sm:gap-2 mb-1.5">
                 {weekdayLabels.map(l => (
                   <div key={l} className="py-1 text-center text-xs font-extrabold text-slate-500 dark:text-slate-400">{l.charAt(0)}</div>
                 ))}
@@ -451,7 +472,7 @@ export const CalendarPage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+                <div className="grid grid-cols-7 gap-[3px] sm:gap-2">
                   {days.map((d, i) => {
                     const inMonth = d.getMonth() === currentMonth.getMonth();
                     if (!inMonth) return <div key={i} aria-hidden="true" />;

@@ -61,7 +61,7 @@ const PairLines: React.FC<{ summary: DaySummary; max?: number }> = ({ summary, m
             {shown.map((p, i) => (
                 <p key={i} className="font-mono text-xs tabular-nums text-ink dark:text-slate-100 whitespace-nowrap">
                     <span className={p.entrada?.isLate ? 'font-black text-coral-ink dark:text-coral' : ''}>{p.entrada ? formatTime(p.entrada.timestamp) : '··:··'}</span>
-                    <span className="mx-1 text-slate-400" aria-hidden="true">–</span>
+                    <span className="mx-1 text-slate-500" aria-hidden="true">–</span>
                     <span className={p.salida?.isEarlyDeparture ? 'font-black text-coral-ink dark:text-coral' : ''}>{p.salida ? formatTime(p.salida.timestamp) : '--:--'}</span>
                 </p>
             ))}
@@ -132,7 +132,7 @@ export const TeamWeekFichajes: React.FC<TeamWeekFichajesProps> = ({ weekData, we
                                                     className={`press w-full min-h-[4.25rem] rounded-control border-thick px-2.5 py-2 text-left transition-colors hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${style.box}`}
                                                 >
                                                     {tone === 'empty' ? (
-                                                        <span className="block text-center text-slate-300 dark:text-slate-700" aria-hidden="true">—</span>
+                                                        <span className="block text-center text-slate-500 dark:text-slate-500" aria-hidden="true">—</span>
                                                     ) : (
                                                         <>
                                                             <PairLines summary={summary} />

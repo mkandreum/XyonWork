@@ -12,6 +12,7 @@ import toast from 'react-hot-toast';
 import { haptic } from '../../utils/haptics';
 import { vacationStatusClasses, vacationStatusLabel } from '../../components/StatusBadge';
 import { LoadingState } from '../../components/PageState';
+import { Tabs } from '../../components/Tabs';
 
 export const TeamRequests: React.FC = () => {
     const [requests, setRequests] = useState<VacationRequest[]>([]);
@@ -128,35 +129,19 @@ export const TeamRequests: React.FC = () => {
                     <p className="text-sm text-slate-500 dark:text-slate-400">Administra las solicitudes de tu equipo</p>
                 </div>
                 <div className="flex items-center gap-3">
-                    <div className="px-4 py-2 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 rounded-control font-medium transition-colors">
+                    <div className="chip !px-4 !py-2 !text-sm bg-lime text-ink">
                         {pendingCount} Pendiente{pendingCount !== 1 ? 's' : ''}
                     </div>
                 </div>
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-2 border-b border-slate-200 dark:border-slate-700">
-                <button
-                    onClick={() => setActiveTab('requests')}
-                    className={`px-4 py-2 font-medium transition-all flex items-center gap-2 ${activeTab === 'requests'
-                        ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-                        }`}
-                >
-                    <FileText size={18} />
-                    Solicitudes
-                </button>
-                <button
-                    onClick={() => setActiveTab('calendar')}
-                    className={`px-4 py-2 font-medium transition-all flex items-center gap-2 ${activeTab === 'calendar'
-                        ? 'border-b-2 border-blue-600 text-blue-600 dark:text-blue-400'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-                        }`}
-                >
-                    <Calendar size={18} />
-                    Calendario
-                </button>
-            </div>
+            <Tabs<'requests' | 'calendar'>
+                tabs={[{ id: 'requests', label: 'Solicitudes', icon: FileText }, { id: 'calendar', label: 'Calendario', icon: Calendar }]}
+                active={activeTab}
+                onChange={setActiveTab}
+                label="Vista del equipo"
+            />
 
             {/* Content */}
             {activeTab === 'requests' ? (
@@ -216,7 +201,7 @@ export const TeamRequests: React.FC = () => {
                                         className="w-full bg-slate-50 dark:bg-slate-800/50 px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                                     >
                                         <div className="flex items-center gap-3">
-                                            <div className="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 dark:text-blue-400 font-bold">
+                                            <div className="w-10 h-10 rounded-full bg-lilac-soft dark:bg-lilac/20 flex items-center justify-center text-lilac-ink dark:text-lilac font-bold">
                                                 {group.user.name.charAt(0)}
                                             </div>
                                             <div className="text-left">
