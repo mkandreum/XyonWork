@@ -78,6 +78,7 @@ model User {
   lateNotificationsSent     LateArrivalNotification[] @relation("ManagerNotifications")
   pushSubscriptions        PushSubscription[]
   fichajeAdjustmentsRequested FichajeAdjustment[] @relation("UserAdjustments")
+  monthlyAcks MonthlyAck[]
   fichajeAdjustmentsManaged   FichajeAdjustment[] @relation("ManagerAdjustments")
   shiftAssignments UserShiftAssignment[]
   scheduleOverrides ScheduleOverride[]
@@ -244,6 +245,22 @@ model Fichaje {
   @@index([userId, timestamp])
   @@index([department, timestamp])
   @@index([userId, tipo, timestamp])
+}
+
+// Acuse mensual del trabajador: confirma que su registro de jornada del mes es correcto. Guarda el hash
+// del registro en ese momento: si se corrige después, el acuse queda "desactualizado" y se vuelve a pedir.
+model MonthlyAck {
+  id             String   @id @default(uuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  year           Int
+  month          Int
+  recordsHash    String
+  records        Int
+  totalHours     Float
+  acknowledgedAt DateTime @default(now())
+
+  @@unique([userId, year, month])
 }
 
 // Unified schedule model for all departments

@@ -35,7 +35,6 @@ const createNotification = async (userId, title, message) => {
 const getNotifications = async (req, res) => {
     try {
         const userId = req.user.userId;
-        console.log(`🔔 [NOTIFICATION] Fetching notifications for user ${userId}`);
 
         const notifications = await prisma.notification.findMany({
             where: { userId },
@@ -48,7 +47,6 @@ const getNotifications = async (req, res) => {
             where: { userId, read: false }
         });
 
-        console.log(`🔔 [NOTIFICATION] Found ${notifications.length} notifications, ${unreadCount} unread for user ${userId}`);
 
         res.json({ notifications, unreadCount });
     } catch (error) {

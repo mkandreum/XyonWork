@@ -162,3 +162,13 @@ Columnas:
 - [ ] Plan de salida.
 - [ ] Revisión anual.
 - [ ] Google Fonts/ui-avatars eliminados.
+
+## Matices añadidos en la revisión del 2026-10-21
+
+- **Notificaciones push web:** los avisos viajan por el servicio push del navegador de cada persona
+  (Google FCM, Mozilla, Apple). El contenido va cifrado de extremo a extremo (VAPID/Web Push), pero esos
+  proveedores reciben metadatos (endpoint, IP del servidor, momento). Declararlo como subencargado /
+  transferencia internacional (marco de privacidad UE-EEUU) o desactivar `push` si el cliente no lo acepta.
+- **Monitor de errores central (`xyon-monitor`):** recibe mensajes de error con un identificador de usuario
+  opaco; los emails y tokens se sustituyen antes de enviarlos. Incluirlo en el anexo de subencargados.
+- **SMTP:** lo elige el cliente; es su subencargado.

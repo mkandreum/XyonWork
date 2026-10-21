@@ -13,6 +13,7 @@ const benefitsController = require('./controllers/benefitsController');
 const statsController = require('./controllers/statsController');
 const notificationController = require('./controllers/notificationController');
 const fichajeController = require('./controllers/fichajeController');
+const closingController = require('./controllers/closingController');
 const scheduleController = require('./controllers/scheduleController');
 const shiftController = require('./controllers/shiftController');
 const lateNotificationController = require('./controllers/lateNotificationController');
@@ -279,6 +280,9 @@ router.put('/notifications/read-all', notificationController.markAllAsRead);
 
 // Fichajes Routes
 router.post('/fichajes', fichajeController.createFichaje);
+router.get('/fichajes/closing', closingController.getMine);
+router.post('/fichajes/closing', closingController.acknowledge);
+router.get('/fichajes/closing/team', isManagerOrAdmin, closingController.getTeam);
 router.get('/fichajes/current', fichajeController.getCurrentFichaje);
 router.get('/fichajes/history', fichajeController.getHistory);
 router.get('/fichajes/report', fichajeController.getAttendanceReport);

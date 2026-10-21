@@ -500,6 +500,24 @@ Promise.all([
     setTimeout(purgeGeo, 60 * 1000);
     setInterval(purgeGeo, 24 * 60 * 60 * 1000);
 
+    // Plazo legal de conservación del registro de jornada (4 años): por defecto solo informa
+    // de cuántos fichajes han vencido; con RETENTION_PURGE_ENABLED=true los elimina.
+    const retention = async () => {
+        try {
+            const { purgeExpiredFichajes } = require('./services/retentionService');
+            const r = await purgeExpiredFichajes();
+            if (r.expired) {
+                console.log(r.dryRun
+                    ? `🗓️ [retención] ${r.expired} fichajes superan el plazo de conservación (antes de ${r.cutoff.toISOString().slice(0, 10)}). Activa RETENTION_PURGE_ENABLED=true para eliminarlos.`
+                    : `🗓️ [retención] eliminados ${r.purged} fichajes vencidos (antes de ${r.cutoff.toISOString().slice(0, 10)})`);
+            }
+        } catch (e) {
+            console.error('🗓️ [retención] fallo:', e.message);
+        }
+    };
+    setTimeout(retention, 2 * 60 * 1000);
+    setInterval(retention, 24 * 60 * 60 * 1000);
+
     if (!process.env.ENCRYPTION_KEY) {
         console.warn('[SECURITY] ENCRYPTION_KEY not set: private files are encrypted with a key derived from JWT_SECRET. Set ENCRYPTION_KEY and keep it in the backup secrets.');
     }

@@ -31,7 +31,8 @@ const verifyIntegrity = async ({ userId } = {}) => {
         orderBy: [{ userId: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
     });
     const deletions = await prisma.fichajeHistory.findMany({
-        where: { operation: 'DELETE', ...(userId ? { userId } : {}) },
+        // PURGE: fichajes eliminados por vencimiento del plazo legal (services/retentionService.js)
+        where: { operation: { in: ['DELETE', 'PURGE'] }, ...(userId ? { userId } : {}) },
         select: { fichajeId: true, userId: true, oldData: true, actorId: true, reason: true, changedAt: true },
     });
     const deletedByHash = new Map(deletions.filter(d => d.oldData && d.oldData.hash).map(d => [d.oldData.hash, d]));

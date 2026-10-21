@@ -188,3 +188,23 @@ test('findShortRests: la pausa de la comida y el turno de noche correcto no se m
         f('a', 'ENTRADA', at(22, 0, 19)), f('b', 'SALIDA', at(6, 0, 20)), f('c', 'ENTRADA', at(22, 0, 20)),
     ]).size, 0);
 });
+
+// ── Pausa de 15 min (ET 34.4) y horas previstas ──
+const { longestStretchHours, scheduledHours } = require('../src/utils/fichajeUtils');
+
+test('longestStretchHours: una pausa de 15 min o más corta el tramo; una menor no', () => {
+    assert.strictEqual(longestStretchHours([f('a', 'ENTRADA', at(8, 0)), f('b', 'SALIDA', at(16, 0))]), 8);
+    // pausa de 30 min: tramos de 4 h y 4 h
+    assert.strictEqual(longestStretchHours([f('a', 'ENTRADA', at(8, 0)), f('b', 'SALIDA', at(12, 0)), f('c', 'ENTRADA', at(12, 30)), f('d', 'SALIDA', at(16, 30))]), 4);
+    // pausa de 5 min: sigue siendo un tramo de 8 h 5 min... (8:00-16:05)
+    assert.strictEqual(longestStretchHours([f('a', 'ENTRADA', at(8, 0)), f('b', 'SALIDA', at(12, 0)), f('c', 'ENTRADA', at(12, 5)), f('d', 'SALIDA', at(16, 5))]), 8.08);
+    assert.strictEqual(longestStretchHours([f('a', 'ENTRADA', at(8, 0))]), 0);
+});
+
+test('scheduledHours: continuo, partido, noche y flexible', () => {
+    assert.strictEqual(scheduledHours({ horaEntrada: '09:00', horaSalida: '18:00' }), 9);
+    assert.strictEqual(scheduledHours({ horaEntrada: '09:00', horaSalidaMañana: '14:00', horaEntradaTarde: '16:00', horaSalida: '19:00' }), 8);
+    assert.strictEqual(scheduledHours({ horaEntrada: '22:00', horaSalida: '06:00' }), 8);
+    assert.strictEqual(scheduledHours({ horaEntrada: '09:00', horaSalida: '18:00', flexibleSchedule: true }), null);
+    assert.strictEqual(scheduledHours(null), null);
+});

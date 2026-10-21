@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Clock, AlertCircle, Users, Download, PlusCircle, ChevronLeft, ChevronRight, ClipboardCheck, LogOut } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { fichajeAdjustmentService, lateNotificationService } from '../services/api';
+import { closingService, fichajeAdjustmentService, lateNotificationService } from '../services/api';
 import { AttendanceReportDialog } from './AttendanceReportDialog';
 import { useAuth } from '../context/AuthContext';
 import { usePlan } from '../hooks/usePlan';
@@ -54,6 +54,16 @@ export const TeamFichajesView: React.FC<Props> = ({ department, departments, isA
         if (!hasAdjustments) return;
         fichajeAdjustmentService.getPending().then(list => setPendingAdjustments(list.length)).catch(() => setPendingAdjustments(0));
     }, [hasAdjustments]);
+
+    // Last month's closing: how many people already confirmed their record
+    const [closing, setClosing] = useState<{ confirmed: number; pending: number; label: string } | null>(null);
+    useEffect(() => {
+        const d = new Date();
+        const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+        closingService.team(prev.getFullYear(), prev.getMonth() + 1, department)
+            .then(r => setClosing({ confirmed: r.confirmed, pending: r.pending, label: prev.toLocaleDateString('es-ES', { month: 'long' }) }))
+            .catch(() => setClosing(null));
+    }, [department]);
 
     const todayStr = isoDay(new Date());
     const stats = useMemo(() => {
@@ -118,6 +128,13 @@ export const TeamFichajesView: React.FC<Props> = ({ department, departments, isA
                     </span>
                     <span className="font-extrabold underline">Revisar</span>
                 </Link>
+            )}
+
+            {closing && (closing.confirmed + closing.pending) > 0 && (
+                <p className="text-sm font-bold text-slate-600 dark:text-slate-300 animate-slide-up">
+                    Cierre de {closing.label}: {closing.confirmed} {closing.confirmed === 1 ? 'persona ha confirmado' : 'personas han confirmado'} su registro
+                    {closing.pending > 0 ? ` y ${closing.pending} ${closing.pending === 1 ? 'falta' : 'faltan'}.` : '. Están todas.'}
+                </p>
             )}
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

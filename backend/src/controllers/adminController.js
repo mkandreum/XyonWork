@@ -5,6 +5,7 @@ const { createNotification } = require('./notificationController');
 const { updateUserBalanceLogic } = require('./benefitsController');
 const { sendTemplateEmail, sendPasswordResetEmail } = require('../services/emailService');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
+const { normalizeEmail, findUserByEmail } = require('../utils/emailUtils');
 const { publicUser } = require('../services/session');
 const { writeEncryptedExport } = require('../services/fullExport');
 const plan = require('../services/plan');
@@ -71,9 +72,10 @@ exports.getUsers = async (req, res) => {
 
 exports.createUser = async (req, res) => {
     try {
-        const { name, email, password, role, department, position, joinDate } = req.body;
+        const { name, password, role, department, position, joinDate } = req.body;
+        const email = normalizeEmail(req.body.email);
 
-        const existingUser = await prisma.user.findUnique({ where: { email } });
+        const existingUser = await findUserByEmail(prisma, email);
         if (existingUser) {
             return res.status(400).json({ error: 'User already exists' });
         }
@@ -135,7 +137,12 @@ exports.updateUser = async (req, res) => {
         const planBlock = (role ? await plan.checkRole(role, before.role) : null)
             || (active === true && !before.active ? await plan.checkSeats() : null);
         if (planBlock) return res.status(403).json(planBlock);
-        const updateData = { name, email, role, department, position };
+        const newEmail = typeof email === 'string' ? normalizeEmail(email) : undefined;
+        if (newEmail) {
+            const clash = await findUserByEmail(prisma, newEmail, { select: { id: true } });
+            if (clash && clash.id !== id) return res.status(409).json({ error: 'Ya existe otro usuario con ese email' });
+        }
+        const updateData = { name, email: newEmail, role, department, position };
         if (typeof active === 'boolean') {
             if (!active) {
                 if (id === req.user.userId) return res.status(400).json({ error: 'No puedes desactivar tu propia cuenta' });
@@ -357,7 +364,7 @@ async function processUserImport(rows, { dryRun, sendInvites, appBaseUrl }) {
         entry.email = value.email;
         if (seen.has(value.email)) { entry.error = 'Email duplicado en el fichero'; continue; }
         seen.add(value.email);
-        if (await prisma.user.findUnique({ where: { email: value.email }, select: { id: true } })) {
+        if (await findUserByEmail(prisma, value.email, { select: { id: true } })) {
             entry.status = 'SKIPPED'; entry.error = 'El usuario ya existe'; continue;
         }
         const planBlock = (await plan.checkSeats()) || (await plan.checkRole(value.role || 'EMPLOYEE'));
@@ -703,8 +710,8 @@ const crypto = require('crypto');
 
 exports.generateInviteCode = async (req, res) => {
     try {
-        // Generate a cryptographically strong random code (8 chars hex)
-        const code = crypto.randomBytes(4).toString('hex').toUpperCase();
+        // Generate a cryptographically strong random code (12 chars hex)
+        const code = crypto.randomBytes(6).toString('hex').toUpperCase(); // 48 bits
 
         const invite = await prisma.invitationCode.create({
             data: {

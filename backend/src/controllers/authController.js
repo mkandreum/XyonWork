@@ -9,6 +9,7 @@ const { sendSession, signMfaChallenge, verifyMfaChallenge, publicUser, clearSess
 const totp = require('../services/totp');
 const { encrypt, decrypt } = require('../utils/encryptionUtils');
 const { buildAppLink, getAppBaseUrl } = require('../utils/appUrl');
+const { normalizeEmail, findUserByEmail } = require('../utils/emailUtils');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -67,8 +68,8 @@ exports.getProfile = async (req, res) => {
 exports.updateProfile = async (req, res) => {
     try {
         const { phone, address, emergencyContact, avatarUrl, shiftReminderEmail } = req.body;
-        // Solo URLs propias (/uploads/public/...) o https: evita esquemas javascript:/data:
-        if (avatarUrl && !/^(\/uploads\/public\/|https:\/\/)/.test(avatarUrl)) {
+        // Solo imágenes subidas al propio portal: una URL externa permitiría rastrear a quien vea el avatar
+        if (avatarUrl && !/^\/uploads\/public\//.test(avatarUrl)) {
             return res.status(400).json({ error: 'avatarUrl invalido' });
         }
         const user = await prisma.user.update({
@@ -125,7 +126,8 @@ exports.changePassword = async (req, res) => {
 exports.register = async (req, res) => {
     try {
         // El departamento y el puesto no los elige el empleado: los asigna RRHH tras el alta
-        const { name, email, password, invitationCode } = req.body;
+        const { name, password, invitationCode } = req.body;
+        const email = normalizeEmail(req.body.email);
 
         // Verify Invitation Code
         if (!invitationCode) {
@@ -151,7 +153,7 @@ exports.register = async (req, res) => {
             });
         }
 
-        const existingUser = await prisma.user.findUnique({ where: { email } });
+        const existingUser = await findUserByEmail(prisma, email);
         if (existingUser) {
             return res.status(400).json({ error: 'El email ya está registrado' });
         }
@@ -226,8 +228,9 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
     try {
-        const { email, password } = req.body;
-        const user = await prisma.user.findUnique({ where: { email } });
+        const { password } = req.body;
+        const email = normalizeEmail(req.body.email);
+        const user = await findUserByEmail(prisma, email);
 
         // Comparar siempre contra un hash para no filtrar la existencia del usuario por timing
         const isValid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
@@ -261,11 +264,11 @@ const maskEmail = (e) => {
 
 exports.forgotPassword = async (req, res) => {
     try {
-        const { email } = req.body;
-        if (typeof email !== 'string' || !email) {
+        if (typeof req.body.email !== 'string' || !req.body.email.trim()) {
             return res.status(400).json({ error: 'Email requerido' });
         }
-        const user = await prisma.user.findUnique({ where: { email } });
+        const email = normalizeEmail(req.body.email);
+        const user = await findUserByEmail(prisma, email);
         const client = describeClient(req);
         console.log(
             `🔐 [PASSWORD RESET REQUEST] email=${maskEmail(email)} existe=${!!user && user.active !== false} ` +
@@ -319,15 +322,16 @@ exports.forgotPassword = async (req, res) => {
 
 exports.resetPassword = async (req, res) => {
     try {
-        const { token, email, newPassword } = req.body;
-        if (typeof token !== 'string' || typeof email !== 'string' || typeof newPassword !== 'string') {
+        const { token, newPassword } = req.body;
+        if (typeof token !== 'string' || typeof req.body.email !== 'string' || typeof newPassword !== 'string') {
             return res.status(400).json({ error: 'Invalid request' });
         }
         if (newPassword.length < PASSWORD_MIN || newPassword.length > PASSWORD_MAX || !/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
             return res.status(400).json({ error: 'La contraseña debe tener al menos 12 caracteres, con mayúsculas, minúsculas, un número y un símbolo' });
         }
 
-        const user = await prisma.user.findUnique({ where: { email } });
+        const email = normalizeEmail(req.body.email);
+        const user = await findUserByEmail(prisma, email);
         if (!user || !user.resetToken || !user.resetTokenExpiry) {
             return res.status(400).json({ error: 'Invalid or expired token' });
         }
@@ -370,7 +374,11 @@ exports.resetPassword = async (req, res) => {
 // ── Verificación en dos pasos (TOTP) y sesiones ──────────────────────────────
 
 const RECOVERY_CODES = 10;
-const hashRecovery = (code) => crypto.createHash('sha256').update(String(code).replace(/[^a-z0-9]/gi, '').toLowerCase()).digest('hex');
+const cleanRecovery = (code) => String(code).replace(/[^a-z0-9]/gi, '').toLowerCase();
+// HMAC con una clave del servidor: una copia de la BD no basta para buscar los códigos por fuerza bruta
+const hashRecovery = (code) => crypto.createHmac('sha256', crypto.createHash('sha256').update('xyon:mfa-recovery:' + JWT_SECRET).digest()).update(cleanRecovery(code)).digest('hex');
+// Códigos generados antes de usar HMAC (SHA-256 sin clave): se siguen aceptando hasta que se consumen
+const legacyHashRecovery = (code) => crypto.createHash('sha256').update(cleanRecovery(code)).digest('hex');
 const newRecoveryCodes = () => Array.from({ length: RECOVERY_CODES }, () => {
     const hex = crypto.randomBytes(5).toString('hex'); // 40 bits por código
     return `${hex.slice(0, 5)}-${hex.slice(5)}`;
@@ -393,8 +401,8 @@ const checkSecondFactor = async (user, code) => {
         return 'totp';
     }
     const hashes = JSON.parse(user.mfaRecoveryCodes || '[]');
-    const h = hashRecovery(code);
-    const idx = hashes.indexOf(h);
+    let idx = hashes.indexOf(hashRecovery(code));
+    if (idx === -1) idx = hashes.indexOf(legacyHashRecovery(code));
     if (String(code || '').replace(/\s/g, '').length >= 10 && idx !== -1) {
         hashes.splice(idx, 1);
         await prisma.user.update({ where: { id: user.id }, data: { mfaRecoveryCodes: JSON.stringify(hashes) } });

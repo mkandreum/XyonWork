@@ -82,3 +82,10 @@ test('getRealIp ignora cabeceras falsificables cuando hay TRUSTED_IP_HEADER', ()
     assert.strictEqual(out[0], '7.7.7.7');
     assert.strictEqual(out[1], '10.0.0.1');
 });
+
+// ── Emails sin distinguir mayúsculas y códigos de recuperación ──
+test('normalizeEmail recorta y pasa a minúsculas', () => {
+    const { normalizeEmail } = require('../src/utils/emailUtils');
+    assert.strictEqual(normalizeEmail('  Ana@Empresa.ES '), 'ana@empresa.es');
+    assert.strictEqual(normalizeEmail(undefined), '');
+});

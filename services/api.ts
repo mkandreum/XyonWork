@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
-import type { AttendanceReportData, AttendanceReportParams, WorkMode } from '../types';
+import type { AttendanceReportData, AttendanceReportParams, WorkMode, MonthlyClosing, TeamClosing } from '../types';
 import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
@@ -354,6 +354,21 @@ export const eventsService = {
         const response = await api.delete(`/admin/events/${id}`);
         return response.data;
     }
+};
+
+export const closingService = {
+    get: async (year: number, month: number) => {
+        const response = await api.get<MonthlyClosing>('/fichajes/closing', { params: { year, month } });
+        return response.data;
+    },
+    acknowledge: async (year: number, month: number) => {
+        const response = await api.post('/fichajes/closing', { year, month });
+        return response.data;
+    },
+    team: async (year: number, month: number, department?: string) => {
+        const response = await api.get<TeamClosing>('/fichajes/closing/team', { params: { year, month, department } });
+        return response.data;
+    },
 };
 
 export const holidayService = {

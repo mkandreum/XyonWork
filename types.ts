@@ -264,6 +264,28 @@ export interface LateArrivalNotification {
   createdAt: string;
 }
 
+export interface MonthlyClosing {
+  year: number;
+  month: number;
+  /** NO_RECORDS | PENDING | CONFIRMED | CHANGED (record corrected after the worker confirmed) */
+  status: 'NO_RECORDS' | 'PENDING' | 'CONFIRMED' | 'CHANGED';
+  canConfirm: boolean;
+  records: number;
+  daysWorked: number;
+  totalHours: number;
+  acknowledgedAt?: string | null;
+}
+
+export interface TeamClosing {
+  year: number;
+  month: number;
+  department: string;
+  monthEnded: boolean;
+  confirmed: number;
+  pending: number;
+  members: { userId: string; name: string; status: MonthlyClosing['status']; totalHours: number }[];
+}
+
 export interface FichajeStatus {
   hasActiveEntry: boolean;
   currentFichaje?: Fichaje;

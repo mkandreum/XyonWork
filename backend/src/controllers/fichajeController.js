@@ -12,6 +12,9 @@ const {
     isOpenEntry,
     localDateKey,
     findShortRests,
+    longestStretchHours,
+    scheduledHours,
+    BREAK_AFTER_HOURS,
     DAILY_LIMIT_HOURS,
     parseDateParam,
     weekBounds
@@ -612,7 +615,7 @@ async function buildUserReport(user, start, end) {
     grouped.forEach(day => { fichajeMap[day.date] = day; });
 
     const days = [];
-    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, daysOverLimit: 0, daysShortRest: 0, totalHours: 0 };
+    const summary = { daysWorked: 0, daysVacation: 0, daysAbsent: 0, daysLate: 0, daysIncident: 0, daysRemote: 0, daysOverLimit: 0, daysShortRest: 0, daysNoBreak: 0, overtimeHours: 0, totalHours: 0 };
     const now = new Date();
     const todayKey = localDateKey(now);
 
@@ -669,6 +672,15 @@ async function buildUserReport(user, start, end) {
             const legalNotes = [];
             if (stats.horasTrabajadas > DAILY_LIMIT_HOURS) { legalNotes.push(`Más de ${DAILY_LIMIT_HOURS} h de trabajo`); summary.daysOverLimit++; }
             if (shortRests.has(dateKey)) { legalNotes.push(`Descanso de ${String(shortRests.get(dateKey)).replace('.', ',')} h desde la salida anterior (mínimo 12 h)`); summary.daysShortRest++; }
+            // Pausa de 15 min si la jornada continua supera 6 h (ET art. 34.4): no se registra la pausa, se deduce de los fichajes
+            if (longestStretchHours(stats.fichajes) > BREAK_AFTER_HOURS) { legalNotes.push(`Más de ${BREAK_AFTER_HOURS} h seguidas sin pausa de 15 min`); summary.daysNoBreak++; }
+            // Horas extra estimadas frente al horario del turno (ET art. 35.5); no se calculan en turnos de noche ni flexibles
+            const planned = stats.carriesNightShift ? null : scheduledHours(stats.daySchedule);
+            if (planned !== null && stats.horasTrabajadas - planned > 0.25) {
+                const extra = Math.round((stats.horasTrabajadas - planned) * 100) / 100;
+                legalNotes.push(`Horas extra estimadas: ${String(extra).replace('.', ',')} h`);
+                summary.overtimeHours = Math.round((summary.overtimeHours + extra) * 100) / 100;
+            }
             if (legalNotes.length) day.observations = [day.observations, ...legalNotes].filter(Boolean).join(', ');
             summary.totalHours += stats.horasTrabajadas;
             summary.daysWorked++;
@@ -739,6 +751,8 @@ function reportToCsvLines(report, periodLabel) {
     lines.push(`Días en teletrabajo;${summary.daysRemote}`);
     lines.push(`Días con más de 9 h;${summary.daysOverLimit}`);
     lines.push(`Días con descanso inferior a 12 h;${summary.daysShortRest}`);
+    lines.push(`Días con más de 6 h seguidas sin pausa;${summary.daysNoBreak}`);
+    lines.push(`Horas extra estimadas;${summary.overtimeHours.toFixed(2)}`);
     lines.push(`Total horas;${summary.totalHours.toFixed(2)}`);
     return lines;
 }

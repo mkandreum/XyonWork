@@ -46,12 +46,12 @@ abogado/a ni de un pentest externo.**
 | SEG-07 | Baja | El monitor de errores enviaba mensajes/stack tal cual a un servidor externo (podían llevar emails o tokens). | **Corregido** (se sustituyen emails y tokens largos). El monitor sigue siendo un subencargado: ver 2.2. |
 | SEG-08 | Baja | App: caché offline (DataStore) y cola de fichajes sin conexión (con hora y ubicación) en claro dentro del almacenamiento privado. | **Corregido** (cifrado con el mismo Keystore; lo antiguo en claro se descarta/reescribe). |
 | SEG-09 | Baja | `PUT /admin/users/:id` con email duplicado devolvía 500. | **Corregido** (409). |
-| SEG-10 | Baja | Emails sin normalizar a minúsculas: `Ana@x.es` y `ana@x.es` pueden coexistir (el login distingue mayúsculas). | Pendiente: requiere migración de datos existentes. |
-| SEG-11 | Baja | Códigos de invitación de 32 bits (8 hex). El registro está limitado por IP (falsificable sin SEG-01). | Pendiente: subir a 12+ caracteres. |
-| SEG-12 | Baja | Códigos de recuperación MFA: SHA-256 sin sal, 40 bits. Solo explotable con la BD filtrada. | Pendiente: HMAC con clave del servidor. |
-| SEG-13 | Baja | `avatarUrl` admite cualquier `https://` (píxel de seguimiento). | Pendiente: limitar a `/uploads/public/`. |
+| SEG-10 | Baja | Emails sin normalizar a minúsculas: `Ana@x.es` y `ana@x.es` podían coexistir. | **Corregido:** búsqueda sin distinguir mayúsculas en login, alta, recuperación y administración; los nuevos se guardan en minúsculas y las cuentas antiguas siguen entrando (sin migración). |
+| SEG-11 | Baja | Códigos de invitación de 32 bits (8 hex). | **Corregido:** los nuevos son de 48 bits (12 hex); los existentes siguen valiendo. |
+| SEG-12 | Baja | Códigos de recuperación MFA: SHA-256 sin sal, 40 bits. | **Corregido:** HMAC con clave derivada del servidor; los códigos antiguos se siguen aceptando hasta usarse. |
+| SEG-13 | Baja | `avatarUrl` admite cualquier `https://` (píxel de seguimiento). | **Corregido** en el perfil del usuario (solo `/uploads/public/`). |
 | SEG-14 | Info | Sin pinning de certificado (la plantilla está comentada), sin antivirus en subidas, sin verificación de email en el alta (ya figuran en `10-audit-findings.md`: SEC-007/011/040). | Pendiente (producto). |
-| SEG-15 | Info | Logs con identificadores de usuario en cada lectura de notificaciones. | Pendiente (ruido; sin datos sensibles). |
+| SEG-15 | Info | Logs con identificadores de usuario en cada lectura de notificaciones. | **Corregido** (eliminados). |
 
 ### 1.3 STRIDE resumido
 | Amenaza | Control principal | Riesgo residual |
@@ -72,16 +72,16 @@ abogado/a ni de un pentest externo.**
 | Requisito | Norma | Estado | Notas de esta revisión |
 |---|---|---|---|
 | Registro diario con hora de inicio y fin | ET art. 34.9 | ✅ | Fichaje web/app con varios tramos; sin conexión con hora del dispositivo ≤12 h, marcado `APP_OFFLINE` |
-| Conservación 4 años y acceso del trabajador | ET 34.9 | ✅ / 🟡 | La baja no borra fichajes. **Falta la purga al vencer los 4 años** (LEG-005): hoy se conservan indefinidamente (principio de limitación del plazo, RGPD 5.1.e) |
+| Conservación 4 años y acceso del trabajador | ET 34.9 | ✅ **corregido** | La baja no borra fichajes. **Purga al vencer el plazo** (`retentionService`): desactivada por defecto (`RETENTION_PURGE_ENABLED=true` para activarla; sin activar solo informa en el log de cuántos han vencido). Deja una marca `PURGE` con los hashes para que la verificación de integridad siga siendo válida y borra el historial con datos |
 | Fiabilidad / no manipulable | ET 34.9 | ✅ | Cadena de hashes; las correcciones exigen motivo y notifican al empleado |
 | Representantes e Inspección | ET 34.9 | 🟡 | Se entrega por informes de la empresa; sin rol de RLT |
 | Trabajo a distancia | Ley 10/2021 | ✅ | Modalidad en cada fichaje e informe; no se registra ubicación en casa |
 | **Descanso mínimo 12 h y jornada máxima 9 h** | ET 34.3 | 🟡 → **mejorado** | Nuevo: los informes avisan de días de más de 9 h y de descansos < 12 h (informativo; el convenio puede distribuir distinto) |
-| **Pausa de 15 min si >6 h** | ET 34.4 | ❌ | No se registra la pausa de forma estructurada |
-| **Horas extraordinarias** (registro semanal, copia mensual al trabajador) | ET 35.5 | 🟡 | Hay totales semanales (vista de equipo) pero no jornada contratada ni cómputo de extras ni copia mensual |
+| **Pausa de 15 min si >6 h** | ET 34.4 | 🟡 **mejorado** | No hay fichaje de pausa, pero los informes avisan de jornadas de más de 6 h seguidas sin una pausa de 15 min (deducida de los fichajes) |
+| **Horas extraordinarias** (registro semanal, copia mensual al trabajador) | ET 35.5 | 🟡 **mejorado** | Los informes (que el trabajador puede descargar) estiman las horas extra frente al horario del turno y las suman en el resumen. Es una estimación: la jornada contractual real (convenio, tiempo parcial) la fija la empresa |
 | **Festivos** | ET 37.2 / calendario laboral | ✅ **corregido** | Antes cualquier festivo salía como "ausencia sin justificar" en informes y calendario; ahora hay gestión de festivos (Admin → Eventos) |
 | Vacaciones | ET 38 | ✅ **corregido** | La pantalla de Ausencias mostraba una norma inventada ("15 días de antelación; los días expiran el 31 de enero") como si fuera política general. Ahora el texto lo fija la empresa (Ajustes → Apariencia) |
-| Cierre mensual con acuse del trabajador | buena práctica | ❌ | LEG-004 |
+| Cierre mensual con acuse del trabajador | buena práctica | ✅ **corregido** | Web y app: el mes cerrado se confirma con «Es correcto»; se guarda el hash del registro y, si luego se corrige, se pide de nuevo. El responsable ve cuántas personas han confirmado (LEG-004) |
 | Desconexión digital | LOPDGDD 88 | 🟡 | Recordatorios opcionales y respetan vacaciones/día libre (corregido); la política la define el cliente |
 
 ### 2.2 Protección de datos (RGPD / LOPDGDD)
@@ -105,5 +105,5 @@ abogado/a ni de un pentest externo.**
 1. Firma del DPA y anexo de subencargados (incluir push web, monitor y SMTP).
 2. EIPD de geolocalización por cliente que la active; información a la RLT.
 3. Revisión por abogado/a de `/privacidad`, aviso legal (datos societarios) y política de retención.
-4. Procedimiento de purga a los 4 años y cierre mensual con acuse (LEG-004/005): decisión del cliente + implementación.
+4. Activar la purga a los 4 años (`RETENTION_PURGE_ENABLED=true`) tras revisar convenio y copias de seguridad: las copias antiguas conservarán los datos hasta que rote su retención.
 5. Pentest externo y configuración de `TRUSTED_IP_HEADER` en producción.

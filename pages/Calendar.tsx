@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import SignatureModal from '../components/SignatureModal';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, AlertTriangle, AlertCircle, Clock, Plane, Radio, TrendingUp, Coffee, RefreshCw } from 'lucide-react';
 import { CalendarMonthSummary } from '../components/CalendarMonthSummary';
+import { MonthlyClosingCard } from '../components/MonthlyClosingCard';
 import { BlobIcon } from '../components/Shapes';
 import { fichajeService, vacationService, fichajeAdjustmentService, scheduleService, holidayService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -409,6 +410,7 @@ export const CalendarPage: React.FC = () => {
 
       {view === 'calendario' && (
         <>
+          <MonthlyClosingCard onReview={() => { const d = new Date(); setCurrentMonth(new Date(d.getFullYear(), d.getMonth() - 1, 1)); }} />
           <SignatureModal
             isOpen={showSignatureModal}
             onClose={() => setShowSignatureModal(false)}

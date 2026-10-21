@@ -491,6 +491,45 @@ function isOpenEntry(lastFichaje, now = new Date()) {
     return ageMs >= 0 && ageMs <= openEntryMaxHours() * 3600 * 1000;
 }
 
+/** Pausa mínima cuando la jornada continua supera las 6 h (ET art. 34.4) y su duración en minutos. */
+const BREAK_AFTER_HOURS = 6;
+const BREAK_MINUTES = 15;
+
+/**
+ * Horas de presencia seguida más largas de un día: los tramos ENTRADA→SALIDA separados por menos de
+ * BREAK_MINUTES se consideran continuos (no hay pausa real). Un tramo abierto no cuenta.
+ */
+function longestStretchHours(fichajes) {
+    const sorted = [...fichajes].sort((x, y) => new Date(x.timestamp) - new Date(y.timestamp));
+    let longest = 0, runStart = null, openAt = null, lastExit = null;
+    for (const f of sorted) {
+        const t = new Date(f.timestamp).getTime();
+        if (f.tipo === 'ENTRADA') {
+            if (openAt !== null) continue; // entrada repetida: se ignora
+            openAt = t;
+            // Otro tramo salvo que la pausa desde la última salida sea menor que la mínima
+            if (runStart === null || lastExit === null || t - lastExit >= BREAK_MINUTES * 60000) runStart = t;
+        } else if (openAt !== null) {
+            longest = Math.max(longest, (t - runStart) / 3600000);
+            lastExit = t;
+            openAt = null;
+        }
+    }
+    return Math.round(longest * 100) / 100;
+}
+
+/** Horas previstas de un horario de día (partido o continuo, con turno de noche); null si es flexible o no hay. */
+function scheduledHours(daySchedule) {
+    if (!daySchedule || daySchedule.flexibleSchedule) return null;
+    const m = (t) => { const x = timeToMinutes(t); return x === null || Number.isNaN(x) ? null : x; };
+    const e = m(daySchedule.horaEntrada), s = m(daySchedule.horaSalida);
+    if (e === null || s === null) return null;
+    const em = m(daySchedule.horaSalidaMañana), et = m(daySchedule.horaEntradaTarde);
+    const span = (a, b) => (b > a ? b - a : b + 1440 - a);
+    const minutes = em !== null && et !== null ? span(e, em) + span(et, s) : span(e, s);
+    return Math.round((minutes / 60) * 100) / 100;
+}
+
 /** Máximo de horas de trabajo efectivo al día salvo distribución distinta por convenio (ET art. 34.3). */
 const DAILY_LIMIT_HOURS = 9;
 /** Descanso mínimo entre el final de una jornada y el inicio de la siguiente (ET art. 34.3). */
@@ -546,6 +585,9 @@ function weekBounds(ref) {
 }
 
 module.exports = {
+    longestStretchHours,
+    scheduledHours,
+    BREAK_AFTER_HOURS,
     findShortRests,
     DAILY_LIMIT_HOURS,
     MIN_REST_HOURS,
