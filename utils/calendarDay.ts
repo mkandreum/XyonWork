@@ -126,6 +126,14 @@ export const pairFichajes = (fichajes: Fichaje[], now: Date = new Date()): Entry
     return pairs;
 };
 
+/** Requests to add a whole forgotten day (no clock-ins) whose entry falls on `date` (local time). */
+export const addDayRequestsOn = (adjustments: FichajeAdjustment[], date: Date): FichajeAdjustment[] =>
+    adjustments.filter(a => {
+        if (a.kind !== 'ADD_DAY') return false;
+        const d = new Date(a.requestedTimestamp);
+        return d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth() && d.getDate() === date.getDate();
+    });
+
 /** An adjustment (pending or approved) already covers one of the day's fichajes. */
 const hasActiveAdjustment = (stats: FichajeDayStats, adjustments: FichajeAdjustment[]) =>
     stats.fichajes.some(f => adjustments.some(a => a.fichajeId === f.id &&

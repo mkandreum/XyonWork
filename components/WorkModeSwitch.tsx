@@ -27,7 +27,7 @@ export const WorkModeSwitch: React.FC<{ value: WorkMode; onChange: (v: WorkMode)
                 if (e.key === 'ArrowLeft') select('OFFICE');
                 if (e.key === 'ArrowRight') select('REMOTE');
             }}
-            className={`relative grid grid-cols-2 w-64 h-12 p-1 rounded-full bg-white/15 text-white ${disabled ? 'opacity-70' : ''}`}
+            className={`relative grid grid-cols-2 w-64 h-12 p-1 rounded-full bg-black/25 text-white ${disabled ? 'opacity-70' : ''}`}
         >
             <span
                 aria-hidden="true"

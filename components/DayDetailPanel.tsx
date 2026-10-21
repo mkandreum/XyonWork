@@ -1,7 +1,7 @@
 import React from 'react';
 import { X, Pencil, Clock, AlertTriangle, ArrowRight, BellRing, CalendarPlus } from 'lucide-react';
 import { Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, FichajeDayStats } from '../types';
-import { formatHoursMinutes, liveEntry, pairFichajes } from '../utils/calendarDay';
+import { addDayRequestsOn, formatHoursMinutes, liveEntry, pairFichajes } from '../utils/calendarDay';
 
 interface DayDetailPanelProps {
     date: Date;
@@ -77,7 +77,8 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const ageDays = Math.round((todayStart.getTime() - dayStart.getTime()) / 86400000);
-    const hasPendingDay = adjustments.some(a => a.kind === 'ADD_DAY' && a.status === FichajeAdjustmentStatus.PENDING);
+    const dayRequests = addDayRequestsOn(adjustments, date);
+    const hasPendingDay = dayRequests.some(a => a.status === FichajeAdjustmentStatus.PENDING);
     const canRequestDay = !!onRequestDay && fichajes.length === 0 && ageDays >= 0 && ageDays <= 60 && !hasPendingDay;
 
     return (
@@ -159,9 +160,37 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                         );
                     })}
                 </ul>
-            ) : (
+            ) : dayRequests.length === 0 ? (
                 <p className="mt-4 text-sm text-slate-500 dark:text-slate-400">No hay fichajes registrados este día.</p>
-            )}
+            ) : null}
+
+            {dayRequests.map(r => {
+                const style = ADJUSTMENT_STYLE[r.status];
+                const pending = r.status === FichajeAdjustmentStatus.PENDING;
+                return (
+                    <div key={r.id} className={`mt-4 rounded-control border-l-4 bg-slate-50 dark:bg-slate-800/50 px-3 py-2.5 ${pending ? 'border-sun' : r.status === FichajeAdjustmentStatus.APPROVED ? 'border-lime' : 'border-coral'}`}>
+                        <p className="text-xs font-bold text-slate-500 dark:text-slate-400">Día olvidado · solicitud</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-display font-black text-lg tabular-nums text-ink dark:text-white">
+                            {formatTime(r.requestedTimestamp)}
+                            <ArrowRight size={14} className="text-slate-400" aria-hidden="true" />
+                            {r.requestedExitTimestamp ? formatTime(r.requestedExitTimestamp) : '--:--'}
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <p className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold ${style.className}`}>
+                                {pending ? 'Pendiente de aprobación de tu responsable' : style.label.replace('Ajuste', 'Solicitud')}
+                            </p>
+                            {pending && onRemind && (
+                                <button type="button" onClick={() => onRemind(r)} className="press inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-extrabold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800">
+                                    <BellRing size={12} aria-hidden="true" />Recordar al responsable
+                                </button>
+                            )}
+                        </div>
+                        {r.status === FichajeAdjustmentStatus.REJECTED && r.rejectionReason && (
+                            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Motivo: {r.rejectionReason}</p>
+                        )}
+                    </div>
+                );
+            })}
 
             {pairs.length > 0 && onAdjust && (
                 <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">

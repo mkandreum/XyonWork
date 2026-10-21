@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import SignatureModal from '../components/SignatureModal';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, AlertTriangle, AlertCircle, Clock, Plane, Radio, TrendingUp, Coffee, RefreshCw } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, AlertTriangle, AlertCircle, Clock, Plane, Radio, TrendingUp, Coffee, RefreshCw, Hourglass } from 'lucide-react';
 import { CalendarMonthSummary } from '../components/CalendarMonthSummary';
 import { MonthlyClosingCard } from '../components/MonthlyClosingCard';
 import { BlobIcon } from '../components/Shapes';
@@ -22,7 +22,7 @@ import { downloadAttendanceReport } from '../utils/attendanceReport';
 import { AttendanceReportDialog } from '../components/AttendanceReportDialog';
 import { usePlan } from '../hooks/usePlan';
 import { parseDateOnly, toLocalISODate } from '../utils/dateUtils';
-import { expectedHoursFor, formatHM, hasUnresolvedIssue, isOvertime, liveEntry, workedHours } from '../utils/calendarDay';
+import { addDayRequestsOn, expectedHoursFor, formatHM, hasUnresolvedIssue, isOvertime, liveEntry, workedHours } from '../utils/calendarDay';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 
@@ -258,6 +258,9 @@ export const CalendarPage: React.FC = () => {
       if (isWeekend) return null;
       if (holidays[isoString]) return { color: 'bg-lilac', textColor: 'text-ink', label: `Festivo · ${holidays[isoString]}`, shortLabel: 'F', detail: 'Festivo' };
       if (date > new Date()) return null;
+      if (addDayRequestsOn(adjustments, date).some(r => r.status === FichajeAdjustmentStatus.PENDING)) {
+        return { color: 'bg-sun', textColor: 'text-ink', label: 'Día pendiente de aprobación', shortLabel: '⏳', detail: 'Pendiente' };
+      }
       return { color: 'bg-coral', textColor: 'text-ink', label: 'Sin fichar · ausencia no justificada', shortLabel: '!', detail: 'Sin fichar' };
     }
 
@@ -316,17 +319,20 @@ export const CalendarPage: React.FC = () => {
     const holiday = holidays[iso];
     const expected = absence || (holiday && !(stats && stats.fichajes.length > 0)) ? 0 : expectedHoursFor(date, stats, mainSchedule);
     const hasRecords = !!stats && stats.fichajes.length > 0;
+    const dayRequests = addDayRequestsOn(adjustments, date);
+    const pendingDay = dayRequests.some(a => a.status === FichajeAdjustmentStatus.PENDING);
     return {
-      iso, stats, isToday, absence, worked, expected, hasRecords,
+      iso, stats, isToday, absence, worked, expected, hasRecords, pendingDay,
       live: !!liveEntry(stats, now),
       issue: hasUnresolvedIssue(stats, adjustments, isToday, now),
       overtime: isOvertime(worked, expected),
-      missed: !hasRecords && !absence && expected > 0 && date < startOfToday,
+      // A forgotten day with a request already sent is being handled: it is not "missed" any more
+      missed: !hasRecords && !absence && !pendingDay && expected > 0 && date < startOfToday,
     };
   };
 
   const month = (() => {
-    const m = { worked: 0, scheduled: 0, daysWorked: 0, workingDays: 0, overtimeHours: 0, overtimeDays: 0, issues: 0, vacationDays: 0, absenceDays: 0, missedDays: 0, live: false, reviewDays: [] as Date[] };
+    const m = { worked: 0, scheduled: 0, daysWorked: 0, workingDays: 0, overtimeHours: 0, overtimeDays: 0, issues: 0, vacationDays: 0, absenceDays: 0, missedDays: 0, pendingDays: 0, live: false, reviewDays: [] as Date[] };
     days.filter(d => d.getMonth() === currentMonth.getMonth()).forEach(d => {
       const i = dayInfo(d);
       m.worked += i.worked;
@@ -337,6 +343,7 @@ export const CalendarPage: React.FC = () => {
       if (i.issue) m.issues++;
       if (i.absence) { if (i.absence.type === 'VACATION') m.vacationDays++; else m.absenceDays++; }
       if (i.missed) m.missedDays++;
+      if (i.pendingDay) m.pendingDays++;
       if (i.issue || i.missed) m.reviewDays.push(d);
       if (i.live) m.live = true;
     });
@@ -349,6 +356,7 @@ export const CalendarPage: React.FC = () => {
     { icon: TrendingUp, tone: 'bg-sun-soft text-sun-ink dark:bg-amber-900/30 dark:text-amber-300', label: 'Horas extra', count: month.overtimeDays },
     { icon: AlertTriangle, tone: 'bg-sun text-ink', label: 'Incidencias sin resolver', count: month.issues },
     { icon: AlertCircle, tone: 'bg-coral-soft text-coral-ink dark:bg-red-900/30 dark:text-red-300', label: 'Sin fichar', count: month.missedDays },
+    { icon: Hourglass, tone: 'bg-sun-soft text-sun-ink dark:bg-amber-900/30 dark:text-amber-300', label: 'Pendiente de aprobación', count: month.pendingDays },
     { icon: Plane, tone: 'bg-blue-600 text-white', label: 'Vacaciones', count: month.vacationDays },
     { icon: Coffee, tone: 'bg-lilac-soft text-lilac-ink dark:bg-lilac/20 dark:text-lilac', label: 'Otras ausencias', count: month.absenceDays },
   ];
@@ -488,17 +496,19 @@ export const CalendarPage: React.FC = () => {
                       ? 'bg-blue-600 border-blue-600 text-white'
                       : info.absence
                         ? isVacation ? 'bg-blue-50 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800 text-ink dark:text-white' : 'bg-lilac-soft border-lilac dark:bg-lilac/15 dark:border-lilac/40 text-ink dark:text-white'
+                        : info.pendingDay
+                          ? 'bg-sun-soft border-sun dark:bg-amber-900/20 dark:border-amber-700/60 text-ink dark:text-white'
                         : info.missed
                           ? 'bg-coral-soft border-coral/40 dark:bg-red-900/20 dark:border-red-800/50 text-ink dark:text-white'
                           : isWeekend
                             ? 'bg-slate-50 border-slate-100 dark:bg-slate-900/40 dark:border-slate-800 text-slate-500 dark:text-slate-400'
                             : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 text-ink dark:text-slate-100 hover:border-blue-300';
-                    const hoursLabel = info.hasRecords ? formatHM(info.worked) : info.absence ? (isVacation ? 'Vac.' : 'Aus.') : '';
+                    const hoursLabel = info.hasRecords ? formatHM(info.worked) : info.pendingDay ? 'Pend.' : info.absence ? (isVacation ? 'Vac.' : 'Aus.') : '';
                     return (
                       <button
                         key={i}
                         onClick={() => setSelectedDay(d)}
-                        aria-label={`${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${badge ? ` — ${badge.label}` : ''}${info.issue ? ' — incidencia sin resolver' : ''}`}
+                        aria-label={`${d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' })}${badge ? ` — ${badge.label}` : ''}${info.issue ? ' — incidencia sin resolver' : ''}${info.pendingDay ? ' — día pendiente de aprobación' : ''}`}
                         aria-pressed={isSelected}
                         className={`press relative rounded-control border min-h-[3.6rem] sm:min-h-[4.5rem] p-1.5 sm:p-2 flex flex-col justify-between text-left transition-colors duration-200
                           ${surface} ${info.isToday ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white dark:ring-offset-slate-900' : ''}`}
@@ -506,6 +516,7 @@ export const CalendarPage: React.FC = () => {
                         <span className="flex items-start justify-between gap-1">
                           <span className={`text-sm sm:text-base leading-none ${info.isToday || isSelected ? 'font-black' : 'font-semibold'}`}>{d.getDate()}</span>
                           {info.issue && <AlertTriangle size={14} className={isSelected ? 'text-sun' : 'text-warning'} aria-hidden="true" />}
+                          {info.pendingDay && !info.issue && <Hourglass size={14} className={isSelected ? 'text-sun' : 'text-sun-ink dark:text-amber-300'} aria-hidden="true" />}
                           {info.live && !info.issue && <span className="w-2 h-2 mt-0.5 rounded-full bg-lime ring-2 ring-lime/40 animate-pulse" aria-hidden="true" />}
                         </span>
                         <span className={`text-[0.7rem] sm:text-xs font-extrabold tabular-nums leading-none ${isSelected ? (info.overtime ? 'text-sun' : 'text-white') : info.overtime ? 'text-warning' : 'text-slate-600 dark:text-slate-300'}`}>

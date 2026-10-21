@@ -8,7 +8,7 @@ const TONE: Record<StatTone, { box: string; chip: string; label: string }> = {
     lilac: { box: 'bg-lilac text-ink border-ink', chip: 'bg-ink/10', label: 'text-ink/75' },
     sun: { box: 'bg-sun text-ink border-ink', chip: 'bg-ink/10', label: 'text-ink/75' },
     coral: { box: 'bg-coral text-ink border-ink', chip: 'bg-ink/10', label: 'text-ink/75' },
-    blue: { box: 'bg-blue-600 text-white border-ink dark:border-blue-600', chip: 'bg-white/15', label: 'text-white/80' },
+    blue: { box: 'bg-blue-600 text-white border-ink dark:border-blue-600', chip: 'bg-black/20', label: 'text-white/90' },
     plain: { box: 'bg-white text-ink border-ink dark:bg-slate-900 dark:text-white dark:border-slate-700', chip: '', label: 'text-slate-500 dark:text-slate-400' },
 };
 
@@ -32,11 +32,11 @@ export const StatCard: React.FC<StatCardProps> = ({ icon: Icon, tone = 'plain', 
     const isCountable = typeof value === 'number' || typeof value === 'string';
 
     return (
-        <div className={`rounded-card border-thick p-5 animate-slide-up ${t.box} ${delay}`}>
+        <div className={`rounded-card border-thick p-4 sm:p-5 min-w-0 overflow-hidden animate-slide-up ${t.box} ${delay}`}>
             <div className={`w-10 h-10 rounded-full grid place-items-center ${chip}`} aria-hidden="true">
                 <Icon size={20} strokeWidth={2.4} />
             </div>
-            <p className="mt-5 font-display font-black text-[1.75rem] sm:text-[2.125rem] leading-none tracking-tighter whitespace-nowrap">
+            <p className="mt-5 font-display font-black text-[1.75rem] sm:text-[2.125rem] leading-none tracking-tighter break-words">
                 {isCountable ? <AnimatedNumber value={value as string | number} /> : value}
             </p>
             <p className={`mt-1.5 text-sm font-bold ${t.label}`}>{label}</p>

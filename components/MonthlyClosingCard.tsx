@@ -46,7 +46,7 @@ export const MonthlyClosingCard: React.FC<{ onReview?: () => void }> = ({ onRevi
 
     const done = data.status === 'CONFIRMED';
     return (
-        <section aria-label="Cierre del mes" className={`rounded-card border-thick border-ink px-5 py-4 flex flex-wrap items-center gap-4 ${done ? 'bg-lime-soft dark:bg-slate-900' : 'bg-sun'} text-ink dark:text-white`}>
+        <section aria-label="Cierre del mes" className={`rounded-card border-thick border-ink px-5 py-4 flex flex-wrap items-center gap-4 ${done ? 'bg-lime-soft text-ink dark:bg-slate-900 dark:text-white' : 'bg-sun text-ink'}`}>
             {done ? <CheckCircle2 size={24} aria-hidden="true" /> : <ClipboardCheck size={24} aria-hidden="true" />}
             <div className="flex-1 min-w-[14rem]">
                 <p className="font-display font-black text-lg tracking-tight first-letter:uppercase">

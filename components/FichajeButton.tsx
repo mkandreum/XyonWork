@@ -62,12 +62,12 @@ const mix = (a: string, b: string, t: number) => {
 };
 
 const TurnoBadge: React.FC<{ turno: TurnoInfo }> = ({ turno }) => (
-    <div className="flex items-start gap-2 px-4 py-2.5 rounded-[1.25rem] bg-white/15 text-white text-sm">
+    <div className="flex items-start gap-2 px-4 py-2.5 rounded-[1.25rem] bg-black/20 text-white text-sm">
         <AlertCircle size={16} className="shrink-0 mt-0.5" aria-hidden="true" />
         <div>
             <p className="font-bold">{turno.label}</p>
             {turno.expectedEntry && turno.expectedExit && (
-                <p className="text-white/80 text-xs">Tu horario hoy: {turno.expectedEntry} – {turno.expectedExit}</p>
+                <p className="text-white/90 text-xs">Tu horario hoy: {turno.expectedEntry} – {turno.expectedExit}</p>
             )}
         </div>
     </div>
@@ -209,12 +209,12 @@ export const FichajeButton: React.FC = () => {
                 {hasActiveEntry ? (
                     <>
                         <p className="font-display font-black text-[2.75rem] leading-none tracking-tighter tabular-nums">{elapsedStr}</p>
-                        <p className="mt-1.5 text-white/80 font-medium">Jornada en curso{shownMode === 'REMOTE' ? ' · teletrabajo' : ''}</p>
+                        <p className="mt-1.5 text-white/90 font-medium">Jornada en curso{shownMode === 'REMOTE' ? ' · teletrabajo' : ''}</p>
                     </>
                 ) : (
                     <>
                         <p className="font-display font-black text-[1.75rem] leading-none tracking-tighter">Fuera de jornada</p>
-                        <p className="mt-1.5 text-white/80 font-medium">Elige dónde trabajas y pulsa para fichar</p>
+                        <p className="mt-1.5 text-white/90 font-medium">Elige dónde trabajas y pulsa para fichar</p>
                     </>
                 )}
             </div>
@@ -243,7 +243,7 @@ export const FichajeButton: React.FC = () => {
                         <button
                             onClick={() => setShowHistory(!showHistory)}
                             aria-expanded={showHistory}
-                            className="press w-full flex items-center justify-between px-5 h-12 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-bold transition-colors"
+                            className="press w-full flex items-center justify-between px-5 h-12 rounded-full bg-black/20 hover:bg-black/30 text-white text-sm font-bold transition-colors"
                         >
                             <span className="flex items-center gap-2"><Clock size={16} aria-hidden="true" />Fichajes de hoy</span>
                             <span className="flex items-center gap-2">

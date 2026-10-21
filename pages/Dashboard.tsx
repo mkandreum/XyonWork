@@ -180,7 +180,7 @@ export const Dashboard: React.FC = () => {
       >
         <StatCard icon={Plane} tone="lime" label="Días libres" value={remainingVacations} delay="delay-150" />
         <StatCard icon={Hourglass} tone="lilac" label="Pendientes" value={pendingVacations.length} delay="delay-200" />
-        <StatCard icon={Wallet} tone="sun" label="Próx. nómina" value={<span className="text-lg sm:text-2xl leading-tight block">{nextPayrollStr}</span>} delay="delay-300" />
+        <StatCard icon={Wallet} tone="sun" label="Próx. nómina" value={<span className="text-base sm:text-2xl leading-tight block tracking-tight">{nextPayrollStr}</span>} delay="delay-300" />
       </div>
 
       {/* Quick actions + payroll */}
@@ -249,7 +249,7 @@ const LiveClock: React.FC = () => {
     return () => clearInterval(id);
   }, []);
   return (
-    <time className="rounded-full bg-white/15 px-4 py-1.5 font-display font-black text-lg tabular-nums tracking-tight" dateTime={time.toISOString()}>
+    <time className="rounded-full bg-black/20 px-4 py-1.5 font-display font-black text-lg tabular-nums tracking-tight" dateTime={time.toISOString()}>
       {time.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
     </time>
   );
