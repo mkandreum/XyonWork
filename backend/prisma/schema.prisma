@@ -389,8 +389,8 @@ model DashboardWidget {
 
 model FichajeAdjustment {
   id                  String                    @id @default(uuid())
-  fichajeId           String
-  fichaje             Fichaje                   @relation(fields: [fichajeId], references: [id], onDelete: Cascade)
+  fichajeId           String?
+  fichaje             Fichaje?                  @relation(fields: [fichajeId], references: [id], onDelete: Cascade)
   userId              String
   user                User                      @relation("UserAdjustments", fields: [userId], references: [id], onDelete: Cascade)
   managerId           String?
@@ -399,7 +399,10 @@ model FichajeAdjustment {
   originalTimestamp   DateTime
   requestedTimestamp  DateTime
   reason              String                    @db.Text
+  // Solo ADD_DAY: hora de salida del día olvidado (requestedTimestamp es la entrada)
+  requestedExitTimestamp DateTime?
   // EDIT = corregir la hora de un fichaje | ADD_EXIT = añadir la salida olvidada de una entrada abierta
+  // | ADD_DAY = añadir un día entero olvidado (entrada y salida, sin fichaje previo)
   kind                String                    @default("EDIT")
 
   status              FichajeAdjustmentStatus   @default(PENDING)

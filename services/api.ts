@@ -706,7 +706,7 @@ export const lateNotificationService = {
 };
 
 export const fichajeAdjustmentService = {
-    create: async (data: { fichajeId: string; requestedTimestamp: string; reason: string; kind?: 'EDIT' | 'ADD_EXIT' }) => {
+    create: async (data: { fichajeId?: string; requestedTimestamp: string; requestedExitTimestamp?: string; reason: string; kind?: 'EDIT' | 'ADD_EXIT' | 'ADD_DAY' }) => {
         const response = await api.post<FichajeAdjustment>('/fichaje-adjustments', data);
         return response.data;
     },

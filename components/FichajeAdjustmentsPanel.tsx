@@ -8,6 +8,11 @@ import { haptic } from '../utils/haptics';
 import { LoadingState } from './PageState';
 
 const formatDateTime = (value: string) => new Date(value).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
+/** Requested time; a whole forgotten day shows "entry – exit". */
+const requestedLabel = (r: { kind?: string; requestedTimestamp: string; requestedExitTimestamp?: string | null }) =>
+    r.kind === 'ADD_DAY' && r.requestedExitTimestamp
+        ? `${formatDateTime(r.requestedTimestamp)} – ${new Date(r.requestedExitTimestamp).toLocaleTimeString('es-ES', { timeStyle: 'short' })}`
+        : formatDateTime(r.requestedTimestamp);
 
 const ResolutionBadge: React.FC<{ status: string }> = ({ status }) => (
     <span className={`inline-flex px-2.5 py-1 rounded-full text-xs font-semibold ${status === FichajeAdjustmentStatus.APPROVED
@@ -122,23 +127,23 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                     </div>
                                     <div className="flex flex-col items-end gap-1">
                                         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Solicitado el {new Date(request.createdAt).toLocaleDateString()}</span>
-                                        <span className="bg-warning-soft dark:bg-amber-900/20 text-warning-ink dark:text-amber-300 text-xs font-semibold px-2 py-1 rounded-full">{request.kind === 'ADD_EXIT' ? 'Salida olvidada' : 'Pendiente'}</span>
+                                        <span className="bg-warning-soft dark:bg-amber-900/20 text-warning-ink dark:text-amber-300 text-xs font-semibold px-2 py-1 rounded-full">{request.kind === 'ADD_EXIT' ? 'Salida olvidada' : request.kind === 'ADD_DAY' ? 'Día olvidado' : 'Pendiente'}</span>
                                     </div>
                                 </div>
 
                                 <div className="mt-6 grid md:grid-cols-2 gap-6 bg-slate-50 dark:bg-slate-900/50 p-4 rounded-control border border-slate-200 dark:border-slate-700/50">
                                     <div className="space-y-1">
-                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Entrada sin salida' : 'Fichaje original'}</p>
+                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Entrada sin salida' : request.kind === 'ADD_DAY' ? 'Día sin fichajes' : 'Fichaje original'}</p>
                                         <p className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
                                             <Clock size={14} className="text-slate-500" aria-hidden="true" />
                                             {formatDateTime(request.originalTimestamp)}
                                         </p>
                                     </div>
                                     <div className="space-y-1">
-                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Salida que pide añadir' : 'Ajuste solicitado'}</p>
+                                        <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{request.kind === 'ADD_EXIT' ? 'Salida que pide añadir' : request.kind === 'ADD_DAY' ? 'Entrada y salida que pide añadir' : 'Ajuste solicitado'}</p>
                                         <p className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                                             <Calendar size={14} className="text-slate-500" aria-hidden="true" />
-                                            {formatDateTime(request.requestedTimestamp)}
+                                            {requestedLabel(request)}
                                         </p>
                                     </div>
                                 </div>
@@ -216,7 +221,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                                 <div className="text-xs text-slate-500 dark:text-slate-400 font-normal mt-0.5">{request.user?.department}</div>
                                             </td>
                                             <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400">{formatDateTime(request.originalTimestamp)}</td>
-                                            <td className="px-5 py-4 text-sm font-bold text-slate-900 dark:text-white">{formatDateTime(request.requestedTimestamp)}</td>
+                                            <td className="px-5 py-4 text-sm font-bold text-slate-900 dark:text-white">{requestedLabel(request)}</td>
                                             <td className="px-5 py-4 text-sm text-slate-600 dark:text-slate-400">
                                                 {request.manager?.name}
                                                 <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{request.resolvedAt ? new Date(request.resolvedAt).toLocaleDateString() : ''}</div>
@@ -252,7 +257,7 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
                                         </div>
                                         <div>
                                             <p className="text-xs text-slate-600 dark:text-slate-400 mb-1">Ajustado</p>
-                                            <p className="text-xs font-bold text-slate-900 dark:text-white">{formatDateTime(request.requestedTimestamp)}</p>
+                                            <p className="text-xs font-bold text-slate-900 dark:text-white">{requestedLabel(request)}</p>
                                         </div>
                                     </div>
 

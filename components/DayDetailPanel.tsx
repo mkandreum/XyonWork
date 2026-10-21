@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Pencil, Clock, AlertTriangle, ArrowRight, BellRing } from 'lucide-react';
+import { X, Pencil, Clock, AlertTriangle, ArrowRight, BellRing, CalendarPlus } from 'lucide-react';
 import { Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, FichajeDayStats } from '../types';
 import { formatHoursMinutes, liveEntry, pairFichajes } from '../utils/calendarDay';
 
@@ -19,6 +19,8 @@ interface DayDetailPanelProps {
     onRemind?: (adjustment: FichajeAdjustment) => void;
     /** Open entry without exit: ask a manager to add the exit. */
     onRequestExit?: (entry: Fichaje) => void;
+    /** Day with no clock-ins: ask a manager to add the whole day. */
+    onRequestDay?: (date: Date) => void;
     /** Extra action for the selected day (today: clock in/out). */
     dayAction?: React.ReactNode;
     onClose: () => void;
@@ -56,7 +58,7 @@ const TimeButton: React.FC<{ fichaje: Fichaje; request?: FichajeAdjustment; onAd
 
 /** Details of the selected calendar day: status, entry/exit sessions, adjustment requests and the total. */
 export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
-    date, badgeLabel, badgeDetail, stats, adjustments, workedHours, expectedHours, onAdjust, onRemind, onRequestExit, dayAction, onClose,
+    date, badgeLabel, badgeDetail, stats, adjustments, workedHours, expectedHours, onAdjust, onRemind, onRequestExit, onRequestDay, dayAction, onClose,
 }) => {
     const fichajes = stats?.fichajes ?? [];
     const pairs = pairFichajes(fichajes);
@@ -70,6 +72,13 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
         stats && fichajes.length > 0 && !stats.isComplete && !inProgress && 'Registro incompleto',
     ].filter(Boolean) as string[];
     const total = workedHours ?? stats?.horasTrabajadas ?? 0;
+    // A whole forgotten day: past (or today's) day with no clock-ins, within the 60 days the server accepts
+    const dayStart = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const ageDays = Math.round((todayStart.getTime() - dayStart.getTime()) / 86400000);
+    const hasPendingDay = adjustments.some(a => a.kind === 'ADD_DAY' && a.status === FichajeAdjustmentStatus.PENDING);
+    const canRequestDay = !!onRequestDay && fichajes.length === 0 && ageDays >= 0 && ageDays <= 60 && !hasPendingDay;
 
     return (
         <section className="card p-4 sm:p-5 animate-fade-in" aria-label="Detalle del día">
@@ -167,6 +176,15 @@ export const DayDetailPanel: React.FC<DayDetailPanelProps> = ({
                     </p>
                     <button type="button" onClick={() => onRequestExit(openEntry)} className="btn-secondary !min-h-0 py-2">
                         Solicitar salida
+                    </button>
+                </div>
+            )}
+
+            {canRequestDay && (
+                <div className="mt-3 flex flex-col sm:flex-row sm:items-center gap-2 rounded-control border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 p-3">
+                    <p className="flex-1 text-sm text-slate-600 dark:text-slate-300">¿Trabajaste este día y no fichaste?</p>
+                    <button type="button" onClick={() => onRequestDay!(date)} className="btn-secondary !min-h-0 py-2">
+                        <CalendarPlus size={16} aria-hidden="true" /> Añadir día
                     </button>
                 </div>
             )}

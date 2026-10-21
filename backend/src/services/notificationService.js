@@ -71,6 +71,8 @@ const NOTIFICATION_TEMPLATES = {
         title: 'Nueva solicitud de ajuste de fichaje',
         getMessage: (data) => data.kind === 'ADD_EXIT'
             ? `${data.employeeName} olvidó fichar la salida del ${data.date} y pide añadirla. Motivo: ${data.reason}`
+            : data.kind === 'ADD_DAY'
+            ? `${data.employeeName} olvidó fichar el ${data.date} y pide añadir el día. Motivo: ${data.reason}`
             : `${data.employeeName} pide corregir su fichaje del ${data.date}. Motivo: ${data.reason}`,
         emailTemplate: null,
         priority: 'high'

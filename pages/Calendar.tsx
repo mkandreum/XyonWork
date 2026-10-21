@@ -12,6 +12,7 @@ import { useSettings } from '../hooks/useSettings';
 import { useFichaje } from '../hooks/useFichaje';
 import { AdjustFichajeModal } from '../components/AdjustFichajeModal';
 import { RequestExitModal } from '../components/RequestExitModal';
+import { RequestDayModal } from '../components/RequestDayModal';
 import { WorkModeSwitch } from '../components/WorkModeSwitch';
 import { TeamCalendarView } from '../components/TeamCalendarView';
 import { DayDetailPanel } from '../components/DayDetailPanel';
@@ -84,6 +85,7 @@ export const CalendarPage: React.FC = () => {
   // Same clock-in action as Home, available from the selected day (today only)
   const { checking: checkingFichaje, submitting: submittingFichaje, hasActiveEntry, toggleFichaje, reloadToday } = useFichaje();
   const [requestExitFor, setRequestExitFor] = useState<Fichaje | null>(null);
+  const [requestDayFor, setRequestDayFor] = useState<Date | null>(null);
   const [workMode, setWorkMode] = useState<WorkMode>(() => {
     try { return localStorage.getItem('workMode') === 'REMOTE' ? 'REMOTE' : 'OFFICE'; } catch { return 'OFFICE'; }
   });
@@ -549,6 +551,7 @@ export const CalendarPage: React.FC = () => {
                     onAdjust={has('adjustments') ? setAdjustingFichaje : undefined}
                     onRemind={has('adjustments') ? remindReviewer : undefined}
                     onRequestExit={has('adjustments') ? setRequestExitFor : undefined}
+                    onRequestDay={has('adjustments') ? setRequestDayFor : undefined}
                     dayAction={dayAction}
                     onClose={closeDay}
                   />
@@ -582,6 +585,17 @@ export const CalendarPage: React.FC = () => {
               onSuccess={() => {
                 toast.success('Solicitud enviada correctamente');
                 loadData(currentMonth);
+              }}
+            />
+          )}
+
+          {requestDayFor && (
+            <RequestDayModal
+              date={requestDayFor}
+              onClose={() => setRequestDayFor(null)}
+              onSent={() => {
+                void reloadToday();
+                void loadData(currentMonth);
               }}
             />
           )}

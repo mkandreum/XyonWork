@@ -50,6 +50,13 @@ Pantalla única de equipo (`TeamFichajesView`) para responsable y admin con el l
 semana con celdas por estado (correcto lima, incidencia coral, falta salida sol, en curso lila), totales,
 diálogo de día para corregir/añadir/borrar con motivo, y banner de ajustes pendientes.
 
+## Día olvidado (ADD_DAY)
+El empleado puede pedir un día entero sin fichar (entrada + salida) desde el detalle del día en el calendario
+(web y app): hasta 60 días atrás, mismo día, sin fichajes ese día y sin otra solicitud pendiente. Lo aprueba
+su responsable o un administrador, que ve «Día olvidado» con ambas horas; al aprobar se crean los dos fichajes
+(origen MANUAL, validados dentro de la transacción con bloqueo por usuario) y queda en auditoría. Migración
+`013_adjustment_add_day.sql` (`fichajeId` pasa a ser opcional, nueva columna `requestedExitTimestamp`).
+
 ## Pendiente / recomendado
 - Probar con base de datos real (aquí no había PostgreSQL): los controladores se probaron con Prisma simulado.
 - Vista mensual de equipo en la web (hoy: semana + informes por rango).

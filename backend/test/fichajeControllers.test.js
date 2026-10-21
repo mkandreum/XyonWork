@@ -9,7 +9,6 @@ const db = { fichajes: [], adjustments: [], users: [], notifications: [] };
 const matches = (row, where = {}) => Object.entries(where).every(([k, v]) => {
     if (v && typeof v === 'object' && !(v instanceof Date)) {
         if ('not' in v) return row[k] !== v.not;
-        if ('lt' in v) return row[k] < v.lt;
         if ('gte' in v || 'lt' in v) return (v.gte === undefined || row[k] >= v.gte) && (v.lt === undefined || row[k] < v.lt);
         return true;
     }
@@ -23,7 +22,7 @@ const model = (key) => ({
         return rows[0] || null;
     },
     findMany: async ({ where } = {}) => db[key].filter(r => matches(r, where)),
-    create: async ({ data }) => { const row = { id: `${key}-${db[key].length + 1}`, ...data }; db[key].push(row); return row; },
+    create: async ({ data }) => { const row = { id: `${key}-${db[key].length + 1}`, ...(key === 'adjustments' ? { status: 'PENDING' } : {}), ...data }; db[key].push(row); return row; },
     update: async ({ where, data }) => { const r = db[key].find(x => x.id === where.id); Object.assign(r, data); return r; },
     updateMany: async ({ where, data }) => { const rows = db[key].filter(r => matches(r, where)); rows.forEach(r => Object.assign(r, data)); return { count: rows.length }; },
     deleteMany: async () => ({ count: 0 }),
@@ -204,4 +203,39 @@ test('fichaje manual: crear la salida de un turno de noche en el día siguiente'
         body: { userId: 'emp', tipo: 'SALIDA', timestamp: D(6, 0, 20).toISOString(), reason: 'Olvidó fichar' }
     });
     assert.strictEqual(res.code, 201, JSON.stringify(res.body));
+});
+
+test('día olvidado: se pide, se valida y al aprobar crea entrada y salida', async () => {
+    reset();
+    db.users.push({ id: 'emp', role: 'EMPLOYEE', department: 'IT', name: 'Emp' }, { id: 'mgr', role: 'MANAGER', department: 'IT', name: 'Jefa' });
+    const user = { userId: 'emp', role: 'EMPLOYEE', department: 'IT' };
+    const day = (h, m = 0, back = 1) => { const d = new Date(); d.setDate(d.getDate() - back); d.setHours(h, m, 0, 0); return d.toISOString(); };
+    const body = (over = {}) => ({ kind: 'ADD_DAY', requestedTimestamp: day(9), requestedExitTimestamp: day(17), reason: 'Olvidé fichar todo el día', ...over });
+
+    for (const [over, label] of [
+        [{ requestedExitTimestamp: day(8) }, 'salida antes de la entrada'],
+        [{ requestedExitTimestamp: undefined }, 'sin salida'],
+        [{ requestedTimestamp: day(9, 0, 0), requestedExitTimestamp: new Date(Date.now() + 7200e3).toISOString() }, 'futuro'],
+        [{ requestedTimestamp: day(9, 0, 90), requestedExitTimestamp: day(17, 0, 90) }, 'demasiado antiguo'],
+        [{ requestedExitTimestamp: day(17, 0, 0) }, 'cruza de día'],
+        [{ reason: 'no' }, 'motivo corto'],
+    ]) assert.strictEqual((await run(adjCtrl.create, { user, body: body(over) })).code, 400, label);
+
+    const created = await run(adjCtrl.create, { user, body: body() });
+    assert.strictEqual(created.code, 201, JSON.stringify(created.body));
+    assert.strictEqual(db.adjustments[0].kind, 'ADD_DAY');
+    assert.strictEqual((await run(adjCtrl.create, { user, body: body() })).code, 400, 'duplicada');
+
+    prismaMock.fichajeAdjustment.findUnique = async ({ where }) => {
+        const row = db.adjustments.find(r => r.id === where.id);
+        return row ? { ...row, fichaje: null, user: db.users.find(x => x.id === row.userId), manager: null } : null;
+    };
+    const id = db.adjustments[0].id;
+    const approved = await run(adjCtrl.approve, { params: { id }, user: { userId: 'mgr', role: 'MANAGER', department: 'IT' } });
+    assert.strictEqual(approved.code, 200, JSON.stringify(approved.body));
+    assert.deepStrictEqual(db.fichajes.map(f => [f.tipo, f.source]), [['ENTRADA', 'MANUAL'], ['SALIDA', 'MANUAL']]);
+    assert.strictEqual(db.fichajes[1].timestamp.toISOString(), day(17));
+
+    // El día ya tiene fichajes: ya no se puede pedir otro igual
+    assert.strictEqual((await run(adjCtrl.create, { user, body: body() })).code, 400);
 });

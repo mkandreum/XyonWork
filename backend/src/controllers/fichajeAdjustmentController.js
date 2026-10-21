@@ -59,6 +59,57 @@ exports.remind = async (req, res) => {
     }
 };
 
+const MAX_DAY_BACK_DAYS = 60;
+
+/** Solicitud de un día entero olvidado: entrada y salida el mismo día, sin fichajes ese día. */
+async function createAddDay(req, res, reason) {
+    const userId = req.user.userId;
+    if (!req.body?.requestedTimestamp || !req.body?.requestedExitTimestamp) {
+        return res.status(400).json({ error: 'Indica la hora de entrada y la de salida' });
+    }
+    const entry = new Date(req.body.requestedTimestamp);
+    const exit = new Date(req.body.requestedExitTimestamp);
+    if (reason.length < 5 || reason.length > 500) {
+        return res.status(400).json({ error: 'El motivo debe tener entre 5 y 500 caracteres' });
+    }
+    if (isNaN(entry.getTime()) || isNaN(exit.getTime()) || entry.getFullYear() < 2000) {
+        return res.status(400).json({ error: 'Hora solicitada no válida' });
+    }
+    if (exit.getTime() <= entry.getTime()) return res.status(400).json({ error: 'La salida tiene que ser posterior a la entrada' });
+    if (exit.getTime() > Date.now() + 60 * 1000) return res.status(400).json({ error: 'No se pueden solicitar fichajes en el futuro' });
+    if (getLocalMidnight(entry).getTime() !== getLocalMidnight(exit).getTime()) {
+        return res.status(400).json({ error: 'Entrada y salida deben ser el mismo día. Si el turno cruzó la medianoche, pídeselo a administración.' });
+    }
+    const oldest = new Date();
+    oldest.setDate(oldest.getDate() - MAX_DAY_BACK_DAYS);
+    if (entry.getTime() < getLocalMidnight(oldest).getTime()) {
+        return res.status(400).json({ error: `Solo se pueden pedir días de los últimos ${MAX_DAY_BACK_DAYS} días. Para fechas anteriores, habla con administración.` });
+    }
+
+    const { start, end } = dayHelpers.dayRange(entry);
+    const existing = await prisma.fichaje.findFirst({ where: { userId, timestamp: { gte: start, lt: end } }, select: { id: true } });
+    if (existing) return res.status(400).json({ error: 'Ese día ya tiene fichajes. Corrige el que existe en lugar de añadir el día.' });
+    const duplicate = await prisma.fichajeAdjustment.findFirst({
+        where: { userId, kind: 'ADD_DAY', status: 'PENDING', requestedTimestamp: { gte: start, lt: end } }, select: { id: true }
+    });
+    if (duplicate) return res.status(400).json({ error: 'Ya hay una solicitud pendiente para ese día' });
+
+    const adjustment = await prisma.fichajeAdjustment.create({
+        data: { userId, kind: 'ADD_DAY', originalTimestamp: entry, requestedTimestamp: entry, requestedExitTimestamp: exit, reason },
+        include: { user: { select: { id: true, name: true, email: true, department: true } } }
+    });
+    try {
+        const data = { kind: 'ADD_DAY', employeeName: adjustment.user.name, date: dateLabel(entry), reason: reason.slice(0, 140) };
+        await Promise.all([
+            notifyDepartmentManagers(adjustment.user.department, 'FICHAJE_ADJUSTMENT_PENDING', data),
+            notifyAllAdmins('FICHAJE_ADJUSTMENT_PENDING', data)
+        ]);
+    } catch (e) {
+        console.error('Could not notify reviewers of the adjustment:', e.message);
+    }
+    return res.status(201).json(adjustment);
+}
+
 /**
  * POST /api/fichaje-adjustments
  * Crear solicitud de ajuste de fichaje (empleado)
@@ -68,7 +119,8 @@ exports.create = async (req, res) => {
         const userId = req.user.userId;
         const { fichajeId, requestedTimestamp } = req.body || {};
         const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
-        const kind = req.body?.kind === 'ADD_EXIT' ? 'ADD_EXIT' : 'EDIT';
+        const kind = req.body?.kind === 'ADD_EXIT' ? 'ADD_EXIT' : req.body?.kind === 'ADD_DAY' ? 'ADD_DAY' : 'EDIT';
+        if (kind === 'ADD_DAY') return await createAddDay(req, res, reason);
 
         if (typeof fichajeId !== 'string' || !fichajeId || !requestedTimestamp || !reason) {
             return res.status(400).json({
@@ -324,7 +376,17 @@ exports.approve = async (req, res) => {
 
             // Trazado: quién aprueba y el motivo del empleado
             await traceContext(tx, managerId, `Ajuste aprobado: ${adjustment.reason || ''}`);
-            if (adjustment.kind === 'ADD_EXIT') {
+            if (adjustment.kind === 'ADD_DAY') {
+                // Día olvidado: se crean ENTRADA y SALIDA (origen MANUAL) si el día sigue vacío y coherente
+                const entry = { tipo: 'ENTRADA', timestamp: adjustment.requestedTimestamp };
+                const exit = { tipo: 'SALIDA', timestamp: adjustment.requestedExitTimestamp };
+                const { rows, prev } = await dayHelpers.loadDay(tx, adjustment.userId, entry.timestamp);
+                dayHelpers.validateDay([...rows, entry, exit], prev);
+                const dept = adjustment.user.department;
+                const first = await tx.fichaje.create({ data: { source: 'MANUAL', userId: adjustment.userId, ...entry, department: dept } });
+                await tx.fichaje.create({ data: { source: 'MANUAL', userId: adjustment.userId, ...exit, department: dept } });
+                adjustment.createdFichajeId = first.id;
+            } else if (adjustment.kind === 'ADD_EXIT') {
                 // Salida olvidada: se crea el fichaje SALIDA (origen MANUAL) si el día sigue siendo válido
                 const { rows, prev } = await dayHelpers.loadDay(tx, adjustment.userId, adjustment.requestedTimestamp);
                 dayHelpers.validateDay([...rows, { tipo: 'SALIDA', timestamp: adjustment.requestedTimestamp }], prev);
@@ -348,7 +410,7 @@ exports.approve = async (req, res) => {
             }
         });
 
-        await logAudit(managerId, adjustment.kind === 'ADD_EXIT' ? AUDIT_ACTIONS.FICHAJE_MANUAL_CREATED : AUDIT_ACTIONS.FICHAJE_ADJUSTMENT_APPROVED, 'FICHAJE',
+        await logAudit(managerId, adjustment.kind !== 'EDIT' ? AUDIT_ACTIONS.FICHAJE_MANUAL_CREATED : AUDIT_ACTIONS.FICHAJE_ADJUSTMENT_APPROVED, 'FICHAJE',
             adjustment.createdFichajeId || adjustment.fichajeId, { adjustmentId: id, kind: adjustment.kind, targetUserId: adjustment.userId }, req);
         notifyUser(adjustment.userId, 'FICHAJE_ADJUSTMENT_APPROVED', { date: dateLabel(adjustment.requestedTimestamp) }).catch(() => { /* no crítico */ });
 
@@ -417,7 +479,7 @@ exports.reject = async (req, res) => {
         if (claimed.count === 0) {
             return res.status(409).json({ error: 'Esta solicitud ya fue procesada' });
         }
-        await logAudit(managerId, AUDIT_ACTIONS.FICHAJE_ADJUSTMENT_REJECTED, 'FICHAJE', adjustment.fichajeId,
+        await logAudit(managerId, AUDIT_ACTIONS.FICHAJE_ADJUSTMENT_REJECTED, 'FICHAJE', adjustment.fichajeId || adjustment.id,
             { adjustmentId: id, kind: adjustment.kind, targetUserId: adjustment.userId, reason: rejectionReason }, req);
 
         const rejected = await prisma.fichajeAdjustment.findUnique({

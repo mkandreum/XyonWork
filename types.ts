@@ -334,8 +334,9 @@ export enum FichajeAdjustmentStatus {
 
 export interface FichajeAdjustment {
   id: string;
-  fichajeId: string;
-  fichaje?: Fichaje;
+  /** Empty for ADD_DAY (the day had no clock-ins) */
+  fichajeId?: string | null;
+  fichaje?: Fichaje | null;
   userId: string;
   user?: User;
   managerId?: string;
@@ -343,8 +344,10 @@ export interface FichajeAdjustment {
   originalTimestamp: string;
   requestedTimestamp: string;
   reason: string;
-  /** EDIT = corregir la hora de un fichaje; ADD_EXIT = añadir la salida olvidada */
-  kind?: 'EDIT' | 'ADD_EXIT';
+  /** Exit time of a forgotten day (ADD_DAY; requestedTimestamp is then the entry) */
+  requestedExitTimestamp?: string | null;
+  /** EDIT = corregir la hora de un fichaje; ADD_EXIT = añadir la salida olvidada; ADD_DAY = añadir un día entero */
+  kind?: 'EDIT' | 'ADD_EXIT' | 'ADD_DAY';
   status: FichajeAdjustmentStatus;
   rejectionReason?: string;
   resolvedAt?: string;
