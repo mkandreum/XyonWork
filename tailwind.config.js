@@ -23,8 +23,8 @@ export default {
                 toast: '80',
             },
             fontSize: {
-                // Smallest allowed size (badges, captions): 11px
-                '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+                // Smallest allowed size (badges, captions): 12px
+                '2xs': ['0.75rem', { lineHeight: '1rem' }],
                 // Display sizes (app displayLarge / headlineLarge)
                 'display': ['3.5rem', { lineHeight: '0.95', letterSpacing: '-0.045em' }],
                 'headline': ['2.125rem', { lineHeight: '1.05', letterSpacing: '-0.04em' }],

@@ -36,7 +36,7 @@ export const StatCard: React.FC<StatCardProps> = ({ icon: Icon, tone = 'plain', 
             <div className={`w-10 h-10 rounded-full grid place-items-center ${chip}`} aria-hidden="true">
                 <Icon size={20} strokeWidth={2.4} />
             </div>
-            <p className="mt-5 font-display font-black text-[2.125rem] leading-none tracking-tighter">
+            <p className="mt-5 font-display font-black text-[1.75rem] sm:text-[2.125rem] leading-none tracking-tighter whitespace-nowrap">
                 {isCountable ? <AnimatedNumber value={value as string | number} /> : value}
             </p>
             <p className={`mt-1.5 text-sm font-bold ${t.label}`}>{label}</p>

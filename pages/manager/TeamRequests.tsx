@@ -314,7 +314,7 @@ export const TeamRequests: React.FC = () => {
                                                             <button
                                                                 onClick={() => handleApprove(request.id)}
                                                                 disabled={actionLoadingId === request.id}
-                                                                className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-control transition-all shadow-sm hover:shadow-md font-medium text-sm disabled:opacity-60 disabled:cursor-not-allowed"
+                                                                className="flex-1 md:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-green-700 hover:bg-green-800 text-white rounded-control transition-all shadow-sm hover:shadow-md font-medium text-sm disabled:opacity-60 disabled:cursor-not-allowed"
                                                             >
                                                                 <CheckCircle className="h-5 w-5" />
                                                                 {actionLoadingId === request.id ? 'Procesando...' : 'Aprobar'}

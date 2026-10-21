@@ -88,10 +88,10 @@ export const FichajeAdjustmentsPanel: React.FC = () => {
     return (
         <div className="space-y-8 animate-fade-in">
             <header>
-                <h2 className="page-title flex items-center gap-3">
+                <h1 className="page-title flex items-center gap-3">
                     <Clock size={28} aria-hidden="true" />
                     Ajustes de fichaje
-                </h2>
+                </h1>
                 <p className="page-subtitle mt-1">Revisa y aprueba las correcciones de fichajes solicitadas por el equipo.</p>
             </header>
 

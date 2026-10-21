@@ -1,6 +1,8 @@
 /**
- * Premium haptic feedback utility.
- * Uses the Vibration API (supported on Android Chrome; silently no-ops on iOS/desktop).
+ * Haptic feedback (Vibration API: Android Chrome / installed PWA; silently ignored elsewhere).
+ *
+ * Used for confirmations and important actions (clock in/out, approve, reject, save, errors), not on
+ * every tap. The person can switch it off in Profile, and it is off when the system asks for reduced motion.
  */
 
 type HapticPattern = number | number[];
@@ -20,13 +22,35 @@ const patterns: Record<string, HapticPattern> = {
     double: [20, 60, 20],
 };
 
+const KEY = 'haptics';
+
+/** Vibration is available on this device/browser (so the setting is only offered where it does something). */
+export const hapticsSupported = (): boolean => typeof navigator !== 'undefined' && 'vibrate' in navigator;
+
+/** The person has not switched haptics off and the system does not ask for reduced motion. */
+export function hapticsEnabled(): boolean {
+    try {
+        if (localStorage.getItem(KEY) === 'off') return false;
+    } catch { /* storage unavailable: default on */ }
+    try {
+        return !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    } catch {
+        return true;
+    }
+}
+
+export function setHapticsEnabled(on: boolean): void {
+    try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* ignore */ }
+    if (on) haptic('tap');
+}
+
 /**
  * Trigger haptic vibration using a named preset.
- * Silently ignored when Vibration API is unavailable.
+ * Silently ignored when the Vibration API is unavailable or the person turned it off.
  */
 export function haptic(preset: keyof typeof patterns = 'tap'): void {
     try {
-        if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        if (hapticsSupported() && hapticsEnabled()) {
             navigator.vibrate(patterns[preset] ?? 20);
         }
     } catch {

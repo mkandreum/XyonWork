@@ -402,3 +402,37 @@ textarea:focus-visible {
 .page-title {
   word-spacing: 0.12em;
 }
+
+/* Touch devices: every control is at least 44 px tall (icon-only buttons also 44 px wide), with
+   room between neighbours. Pointer devices keep the denser desktop sizes. */
+@media (pointer: coarse), (max-width: 1023px) {
+  button:not(.sr-only),
+  [role="button"],
+  [role="tab"],
+  select,
+  a[aria-label],
+  input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]) {
+    min-height: 2.75rem;
+  }
+  button[aria-label],
+  a[aria-label] {
+    min-width: 2.75rem;
+  }
+}
+
+/* Keyboard users jump past the navigation straight to the page content */
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.75rem 1.25rem;
+  border-radius: 9999px;
+  background: #0C0C12;
+  color: #F4F2EA;
+  font-weight: 800;
+  transition: top 150ms ease-out;
+}
+.skip-link:focus {
+  top: 1rem;
+}

@@ -65,7 +65,7 @@ export function squigglePath(x: number, y: number, width: number, amp: number, p
  * Looping 0..2π phase driven by requestAnimationFrame (app rememberDrift).
  * Returns a constant when reduced motion is requested.
  */
-export function useDrift(durationMs = 26000): number {
+export function useDrift(durationMs = 26000, fps = 30): number {
     const [t, setT] = useState(0);
     const start = useRef<number | null>(null);
 
@@ -75,8 +75,8 @@ export function useDrift(durationMs = 26000): number {
         let last = 0;
         const loop = (now: number) => {
             if (start.current === null) start.current = now;
-            // ~30fps is plenty for slow ambient drift and halves the work
-            if (now - last > 33) {
+            // Slow ambient drift does not need 60 fps: fewer renders = less battery and no jank
+            if (now - last > 1000 / fps) {
                 last = now;
                 setT((((now - start.current) % durationMs) / durationMs) * TAU);
             }
@@ -172,7 +172,8 @@ export const BlueField: React.FC<{ className?: string; children?: React.ReactNod
 
 /** App-wide canvas: a few quiet drifting shapes behind the content (app AuroraBackground). */
 export const AuroraBackdrop: React.FC = () => {
-    const t = useDrift(32000);
+    // App-wide and always on: kept at a gentle 12 fps (imperceptible at this speed, a third of the renders)
+    const t = useDrift(32000, 12);
     const w = 1000, h = 1000;
     return (
         <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden" aria-hidden="true">

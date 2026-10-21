@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import {
     LayoutDashboard,
     FileText,
-    CalendarDays,
+    Plane,
+    ClipboardList,
     Calendar,
     Newspaper,
     UserCircle,
@@ -25,7 +26,7 @@ const EMPLOYEE_ITEMS: NavItem[] = [
     { path: '/', label: 'Inicio', icon: LayoutDashboard },
     { path: '/payroll', label: 'Nómina', icon: FileText },
     { path: '/calendar', label: 'Calendario', icon: Calendar },
-    { path: '/vacations', label: 'Ausencias', icon: CalendarDays },
+    { path: '/vacations', label: 'Ausencias', icon: Plane },
     { path: '/news', label: 'Comunicados', icon: Newspaper },
 ];
 
@@ -38,7 +39,7 @@ const ADMIN_ITEMS: NavItem[] = [
     { path: '/admin', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/admin/users', label: 'Usuarios', icon: Users },
     { path: '/admin/fichajes', label: 'Fichajes', icon: Clock },
-    { path: '/admin/vacations', label: 'Solicitudes', icon: Calendar },
+    { path: '/admin/vacations', label: 'Solicitudes', icon: ClipboardList },
     { path: '/admin/payrolls', label: 'Nóminas', icon: FileText },
     { path: '/admin/news', label: 'Noticias', icon: Newspaper },
     { path: '/admin/settings', label: 'Ajustes', icon: Settings },

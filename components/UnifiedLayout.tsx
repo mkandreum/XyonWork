@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useAuth } from '../context/AuthContext';
 import { useSettings } from '../hooks/useSettings';
 import { useTheme } from '../context/ThemeContext';
@@ -34,6 +35,7 @@ export const UnifiedLayout: React.FC<{ children: React.ReactNode }> = ({ childre
     const location = useLocation();
     const [logoError, setLogoError] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
+    useEscapeKey(showProfileMenu, () => setShowProfileMenu(false));
     const [showProfileModal, setShowProfileModal] = useState(false);
     const [collapsed, setCollapsed] = useState(readCollapsed);
     // Mount only the navigation for this screen size (each one polls notifications)
@@ -71,6 +73,7 @@ export const UnifiedLayout: React.FC<{ children: React.ReactNode }> = ({ childre
                 />
             )}
 
+            <a href="#main" className="skip-link">Saltar al contenido</a>
             {/* Mobile / tablet top bar */}
             {!isDesktop && (
             <header className="lg:hidden fixed top-0 left-0 right-0 h-16 z-header px-4 sm:px-6 flex items-center justify-between bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md">
@@ -143,7 +146,9 @@ export const UnifiedLayout: React.FC<{ children: React.ReactNode }> = ({ childre
 
             {/* Content: offset by the sidebar on desktop, by the top bar + capsule on mobile */}
             <main
-                className={`relative z-10 pt-20 pb-32 px-4 sm:px-6 lg:pt-10 lg:pb-12 lg:pr-10 text-ink dark:text-slate-100 transition-[padding] duration-500 ease-out-expo
+                id="main"
+                tabIndex={-1}
+                className={`outline-none relative z-10 pt-20 pb-32 px-4 sm:px-6 lg:pt-10 lg:pb-12 lg:pr-10 text-ink dark:text-slate-100 transition-[padding] duration-500 ease-out-expo
                     ${collapsed ? 'lg:pl-[7.5rem]' : 'lg:pl-[19.5rem]'}`}
             >
                 <div className="max-w-7xl mx-auto w-full animate-fade-in">

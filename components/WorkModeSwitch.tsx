@@ -45,7 +45,7 @@ export const WorkModeSwitch: React.FC<{ value: WorkMode; onChange: (v: WorkMode)
                         tabIndex={active ? 0 : -1}
                         disabled={disabled && !active}
                         onClick={() => select(v)}
-                        className={`relative z-10 flex items-center justify-center gap-2 rounded-full font-extrabold text-sm transition-colors ${active ? 'text-ink' : 'text-white/85 hover:text-white'} disabled:cursor-not-allowed`}
+                        className={`relative z-10 flex items-center justify-center gap-2 rounded-full font-extrabold text-sm transition-colors ${active ? 'text-ink' : 'text-white hover:text-white'} disabled:cursor-not-allowed`}
                     >
                         <Icon size={17} strokeWidth={2.6} aria-hidden="true" />
                         {label}

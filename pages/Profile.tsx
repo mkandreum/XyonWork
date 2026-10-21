@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from 'react';
+import { Switch } from '../components/Switch';
+import { hapticsEnabled, hapticsSupported, setHapticsEnabled } from '../utils/haptics';
 import { useAuth } from '../context/AuthContext';
 import { User, Mail, Briefcase, Phone, MapPin, Camera, Calendar } from 'lucide-react';
 import { userService, uploadService } from '../services/api';
@@ -10,6 +12,7 @@ import { authService } from '../services/api';
 
 export const ProfilePage: React.FC = () => {
     const { user, login } = useAuth() as any;
+    const [hapticsOn, setHapticsOn] = useState(() => hapticsEnabled());
 
     const [isEditing, setIsEditing] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -149,11 +152,14 @@ export const ProfilePage: React.FC = () => {
                                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Este campo no se puede editar.</p>
                                 </div>
                                 <div>
-                                    <label className="label">Teléfono</label>
+                                    <label className="label" htmlFor="profile-phone">Teléfono</label>
                                     <div className="relative">
                                         <Phone size={16} className="absolute left-3 top-3 text-slate-500 dark:text-slate-400" />
                                         <input
-                                            type="text"
+                                            id="profile-phone"
+                                            type="tel"
+                                            inputMode="tel"
+                                            autoComplete="tel"
                                             value={formData.phone}
                                             disabled={!isEditing}
                                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
@@ -163,11 +169,13 @@ export const ProfilePage: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="md:col-span-2">
-                                    <label className="label">Dirección Postal</label>
+                                    <label className="label" htmlFor="profile-address">Dirección Postal</label>
                                     <div className="relative">
                                         <MapPin size={16} className="absolute left-3 top-3 text-slate-500 dark:text-slate-400" />
                                         <input
+                                            id="profile-address"
                                             type="text"
+                                            autoComplete="street-address"
                                             value={formData.address}
                                             disabled={!isEditing}
                                             onChange={(e) => setFormData({ ...formData, address: e.target.value })}
@@ -177,8 +185,9 @@ export const ProfilePage: React.FC = () => {
                                     </div>
                                 </div>
                                 <div className="md:col-span-2">
-                                    <label className="label">Contacto de Emergencia</label>
+                                    <label className="label" htmlFor="profile-emergency">Contacto de Emergencia</label>
                                     <input
+                                        id="profile-emergency"
                                         type="text"
                                         value={formData.emergencyContact}
                                         disabled={!isEditing}
@@ -261,31 +270,34 @@ export const ProfilePage: React.FC = () => {
                         </div>
                     </div>
 
+                    {hapticsSupported() && (
+                        <div className="card p-6 animate-slide-up delay-300">
+                            <h3 className="font-semibold text-slate-900 dark:text-white mb-4">Este dispositivo</h3>
+                            <Switch
+                                label="Vibración"
+                                description="Un toque suave al fichar, aprobar o guardar. Se desactiva sola si tu sistema pide menos movimiento."
+                                checked={hapticsOn}
+                                onChange={(v) => { setHapticsOn(v); setHapticsEnabled(v); }}
+                            />
+                        </div>
+                    )}
+
                     {user?.role !== 'ADMIN' && (
                         <div className="card p-6 animate-slide-up delay-300">
                             <h3 className="font-semibold text-slate-900 dark:text-white mb-4">Notificaciones</h3>
-                            <div className="flex items-center justify-between">
-                                <div>
-                                    <p className="font-medium text-slate-800 dark:text-slate-200">Recordatorio de Fichaje</p>
-                                    <p className="text-sm text-slate-500 dark:text-slate-400">Email 30 min antes de tu turno</p>
-                                </div>
-                                <label className="relative inline-flex items-center cursor-pointer">
-                                    <input
-                                        type="checkbox"
-                                        checked={user?.shiftReminderEmail !== false}
-                                        onChange={async (e) => {
-                                            try {
-                                                await userService.updateProfile({ shiftReminderEmail: e.target.checked });
-                                                showAlert('Preferencia actualizada', 'success');
-                                            } catch (error) {
-                                                showAlert('Error al actualizar preferencia', 'error');
-                                            }
-                                        }}
-                                        className="sr-only peer"
-                                    />
-                                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-blue-600 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600 dark:peer-checked:bg-blue-500"></div>
-                                </label>
-                            </div>
+                            <Switch
+                                label="Recordatorio de fichaje"
+                                description="Email 30 min antes de tu turno"
+                                checked={user?.shiftReminderEmail !== false}
+                                onChange={async (value) => {
+                                    try {
+                                        await userService.updateProfile({ shiftReminderEmail: value });
+                                        showAlert('Preferencia actualizada', 'success');
+                                    } catch (error) {
+                                        showAlert('Error al actualizar preferencia', 'error');
+                                    }
+                                }}
+                            />
                         </div>
                     )}
                 </div>

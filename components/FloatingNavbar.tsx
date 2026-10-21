@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { MoreHorizontal } from 'lucide-react';
 import { haptic } from '../utils/haptics';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useNavItems } from '../hooks/useNavItems';
 
 const ITEM = 56; // px, matches the app's 58dp capsule slots
@@ -16,6 +17,7 @@ export const FloatingNavbar: React.FC = () => {
     const location = useLocation();
     const { items, pendingDots, markSectionAsRead } = useNavItems();
     const [showMore, setShowMore] = useState(false);
+    useEscapeKey(showMore, () => setShowMore(false));
 
     const needsMore = items.length > MAX_VISIBLE + 1;
     const visibleItems = needsMore ? items.slice(0, MAX_VISIBLE) : items;
