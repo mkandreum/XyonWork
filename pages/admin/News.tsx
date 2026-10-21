@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { newsCategoryLabel } from '../../utils/newsUtils';
 import { newsService, uploadService } from '../../services/api';
 import { Plus, Edit, Trash2, X } from 'lucide-react';
 import { NewsItem } from '../../types';
@@ -105,7 +106,7 @@ export const AdminNews: React.FC = () => {
                         setFormData({ title: '', summary: '', content: '', category: 'CORPORATE', imageUrl: '' });
                         setShowModal(true);
                     }}
-                    className="bg-purple-600 text-white px-4 py-2 rounded-control flex items-center gap-2 hover:bg-purple-700 shadow-sm transition-colors"
+                    className="btn-primary"
                 >
                     <Plus size={18} />
                     Nueva Noticia
@@ -131,7 +132,7 @@ export const AdminNews: React.FC = () => {
                             news.map((item) => (
                                 <tr key={item.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                                     <td className="px-6 py-4 text-sm font-medium text-slate-900 dark:text-white">{item.title}</td>
-                                    <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{item.category}</td>
+                                    <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{newsCategoryLabel(item.category)}</td>
                                     <td className="px-6 py-4 text-sm text-slate-600 dark:text-slate-400">{new Date(item.date).toLocaleDateString('es-ES')}</td>
                                     <td className="px-6 py-4 text-right text-sm space-x-2">
                                         <button aria-label="Editar" onClick={() => openEditModal(item)} className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 p-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded transition-colors">
@@ -240,7 +241,7 @@ export const AdminNews: React.FC = () => {
                                 <button type="button" onClick={() => setShowModal(false)} className="btn-ghost">
                                     Cancelar
                                 </button>
-                                <button type="submit" disabled={uploading} className="px-4 py-2 bg-purple-600 text-white rounded-control hover:bg-purple-700 disabled:opacity-50 transition-colors">
+                                <button type="submit" disabled={uploading} className="btn-primary">
                                     {editingNews ? 'Actualizar' : 'Crear'}
                                 </button>
                             </div>

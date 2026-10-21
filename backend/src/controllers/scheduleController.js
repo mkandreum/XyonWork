@@ -1,5 +1,5 @@
 const prisma = require('../lib/prisma');
-const { validateShift } = require('../services/shiftValidation');
+const { validateShift, withWeekdayFields, WEEKDAY_KEYS } = require('../services/shiftValidation');
 
 /**
  * GET /api/department-schedules/:department
@@ -31,7 +31,7 @@ exports.getSchedule = async (req, res) => {
             }]);
         }
 
-        res.json(shifts);
+        res.json(shifts.map(withWeekdayFields));
     } catch (error) {
         console.error('Error getting schedule:', error);
         res.status(500).json({ error: 'Error al obtener horarios' });
@@ -48,9 +48,17 @@ exports.upsertSchedule = async (req, res) => {
         if (!department) {
             return res.status(400).json({ error: 'Departamento, hora de entrada y hora de salida son obligatorios' });
         }
-        const checked = validateShift({ ...req.body, name: req.body?.name || 'General' });
+        const name = (typeof req.body?.name === 'string' && req.body.name.trim()) || 'General';
+        const existing = await prisma.departmentShift.findUnique({ where: { department_name: { department, name } } });
+
+        // Los campos que no se envían se conservan (antes guardar un turno devolvía sus días a Lunes-Viernes)
+        const merged = { ...(existing || {}), name };
+        for (const k of ['activeDays', 'horaEntrada', 'horaSalida', 'horaEntradaTarde', 'horaSalidaMañana', 'toleranciaMinutos', 'flexibleSchedule', 'scheduleOverrides', ...WEEKDAY_KEYS]) {
+            if (req.body && req.body[k] !== undefined) merged[k] = req.body[k];
+        }
+        const checked = validateShift(merged);
         if (checked.error) return res.status(400).json({ error: checked.error });
-        const { name, ...data } = checked.data;
+        const { name: _name, ...data } = checked.data;
 
         const shift = await prisma.departmentShift.upsert({
             where: { department_name: { department, name } },
@@ -58,7 +66,7 @@ exports.upsertSchedule = async (req, res) => {
             create: { department, name, ...data }
         });
 
-        res.json(shift);
+        res.json(withWeekdayFields(shift));
     } catch (error) {
         console.error('Error upserting schedule:', error);
         res.status(500).json({ error: 'Error al guardar horario' });
@@ -75,7 +83,7 @@ exports.getAllSchedules = async (req, res) => {
             orderBy: [{ department: 'asc' }, { name: 'asc' }]
         });
 
-        res.json(shifts);
+        res.json(shifts.map(withWeekdayFields));
     } catch (error) {
         console.error('Error getting all schedules:', error);
         res.status(500).json({ error: 'Error al obtener horarios' });
@@ -131,7 +139,7 @@ exports.getResolvedSchedule = async (req, res) => {
 
         res.json({
             department,
-            shifts
+            shifts: shifts.map(withWeekdayFields)
         });
     } catch (error) {
         console.error('Error getting resolved schedule:', error);

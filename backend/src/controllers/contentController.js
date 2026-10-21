@@ -131,6 +131,54 @@ exports.deleteEvent = async (req, res) => {
 };
 
 // Holidays Management
+
+/** GET /api/holidays?year=YYYY — festivos del año (por defecto el actual). Los usan calendarios e informes. */
+exports.listHolidays = async (req, res) => {
+    try {
+        const y = parseInt(req.query.year, 10);
+        const year = Number.isInteger(y) && y >= 2000 && y <= 2100 ? y : new Date().getFullYear();
+        const holidays = await prisma.holiday.findMany({ where: { year }, orderBy: { date: 'asc' } });
+        res.json(holidays);
+    } catch (error) {
+        console.error('List holidays error:', error);
+        res.status(500).json({ error: 'No se pudieron cargar los festivos' });
+    }
+};
+
+/** POST /api/admin/holidays { name, date: YYYY-MM-DD } */
+exports.createHoliday = async (req, res) => {
+    try {
+        const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(req.body?.date || ''));
+        if (!name || name.length > 80) return res.status(400).json({ error: 'Indica el nombre del festivo (máximo 80 caracteres)' });
+        if (!m) return res.status(400).json({ error: 'La fecha debe tener formato YYYY-MM-DD' });
+        // Mediodía UTC: el día natural es el mismo en cualquier zona horaria de España
+        const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12));
+        if (date.getUTCMonth() !== Number(m[2]) - 1 || date.getUTCFullYear() < 2000 || date.getUTCFullYear() > 2100) {
+            return res.status(400).json({ error: 'Fecha no válida' });
+        }
+        const clash = await prisma.holiday.findFirst({ where: { year: date.getUTCFullYear(), date: { gte: new Date(date.getTime() - 12 * 3600e3), lt: new Date(date.getTime() + 12 * 3600e3) } } });
+        if (clash) return res.status(409).json({ error: 'Ya hay un festivo ese día' });
+        const holiday = await prisma.holiday.create({ data: { name, date, year: date.getUTCFullYear() } });
+        res.status(201).json(holiday);
+    } catch (error) {
+        console.error('Create holiday error:', error);
+        res.status(500).json({ error: 'No se pudo crear el festivo' });
+    }
+};
+
+/** DELETE /api/admin/holidays/:id */
+exports.deleteHoliday = async (req, res) => {
+    try {
+        await prisma.holiday.delete({ where: { id: req.params.id } });
+        res.json({ success: true });
+    } catch (error) {
+        if (error && error.code === 'P2025') return res.status(404).json({ error: 'Festivo no encontrado' });
+        console.error('Delete holiday error:', error);
+        res.status(500).json({ error: 'No se pudo eliminar el festivo' });
+    }
+};
+
 exports.getNextHoliday = async (req, res) => {
     try {
         const today = new Date();

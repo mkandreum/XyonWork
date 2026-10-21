@@ -357,6 +357,18 @@ export const eventsService = {
 };
 
 export const holidayService = {
+    list: async (year?: number): Promise<Holiday[]> => {
+        const response = await api.get<Holiday[]>('/holidays', { params: year ? { year } : undefined });
+        return response.data;
+    },
+    create: async (data: { name: string; date: string }): Promise<Holiday> => {
+        const response = await api.post<Holiday>('/admin/holidays', data);
+        return response.data;
+    },
+    remove: async (id: string) => {
+        const response = await api.delete(`/admin/holidays/${id}`);
+        return response.data;
+    },
     getNext: async () => {
         const response = await api.get<Holiday>('/holidays/next');
         return response.data;

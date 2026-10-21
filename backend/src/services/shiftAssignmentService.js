@@ -1,6 +1,7 @@
 // Servicio para seleccionar el turno que corresponde a un fichaje
 const prisma = require('../lib/prisma');
 const { detectTurno } = require('./smartScheduleService');
+const { WEEKDAY_KEYS } = require('./shiftValidation');
 
 const DAY_NAMES = ['DOMINGO', 'LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO'];
 // Distancia máxima (min) entre la hora de fichaje y la entrada de un turno para asignarlo
@@ -13,9 +14,15 @@ function timeToMinutes(timeStr) {
     return h * 60 + m;
 }
 
-/** ¿El turno está activo el día de la semana de `date`? */
+/**
+ * ¿El turno está activo el día de la semana de `date`? Un horario especial de ese día de la semana
+ * (scheduleOverrides.scheduleLunes…) lo activa aunque no esté en activeDays; "día libre" lo desactiva.
+ */
 function isShiftActiveOn(shift, date) {
-    if (!shift || !shift.activeDays) return false;
+    if (!shift) return false;
+    const weekday = shift.scheduleOverrides && typeof shift.scheduleOverrides === 'object' ? shift.scheduleOverrides[WEEKDAY_KEYS[date.getDay()]] : null;
+    if (weekday && typeof weekday === 'object') return weekday.dayOff !== true;
+    if (!shift.activeDays) return false;
     const dayName = DAY_NAMES[date.getDay()];
     return shift.activeDays.split(',').map(d => d.trim()).includes(dayName);
 }

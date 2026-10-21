@@ -148,7 +148,7 @@ export const TeamCalendarView: React.FC<TeamCalendarViewProps> = ({ mode = 'both
                                     <div className="bg-slate-50 dark:bg-slate-800 rounded-card border border-slate-200 dark:border-slate-800 overflow-hidden text-xs">
                                         <div className="flex items-center justify-between p-2 bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
                                             <button aria-label="Anterior" onClick={() => setModalMonth(new Date(modalMonth.getFullYear(), modalMonth.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
-                                            <span className="font-bold capitalize">{modalMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
+                                            <span className="font-bold first-letter:uppercase">{modalMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}</span>
                                             <button aria-label="Siguiente" onClick={() => setModalMonth(new Date(modalMonth.getFullYear(), modalMonth.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
                                         </div>
                                         <div className="grid grid-cols-7 gap-px bg-slate-200 dark:bg-slate-700">
@@ -189,7 +189,7 @@ export const TeamCalendarView: React.FC<TeamCalendarViewProps> = ({ mode = 'both
                     </button>
                     <div className="flex items-center gap-2 bg-white dark:bg-slate-900 p-1.5 rounded-control border border-slate-200 dark:border-slate-800 shadow-sm">
                         <button aria-label="Anterior" onClick={prevMonth} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-control"><ChevronLeft size={16} /></button>
-                        <span className="font-semibold text-xs min-w-[120px] text-center capitalize">{monthName}</span>
+                        <span className="font-semibold text-xs min-w-[120px] text-center first-letter:uppercase">{monthName}</span>
                         <button aria-label="Siguiente" onClick={nextMonth} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-control"><ChevronRight size={16} /></button>
                     </div>
                 </div>

@@ -247,6 +247,11 @@ export const ScheduleSettings: React.FC = () => {
     // Get effective schedule for a day (for display in cards)
     const getEffectiveScheduleForDay = (schedule: DepartmentSchedule, dayKey: DayKey): { entry: string; exit: string; isOverride: boolean; isDayOff: boolean; isFlexible: boolean } => {
         const override = schedule[dayKey] as DayScheduleOverride | null;
+        // A day the shift does not cover (e.g. weekend of a Mon-Fri shift) is a day off, not a normal day
+        const jsDay = DAY_KEYS.findIndex(d => d.key === dayKey);
+        const dayName = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO', 'DOMINGO'][jsDay];
+        const covered = !(schedule as any).activeDays || String((schedule as any).activeDays).split(',').map((d: string) => d.trim()).includes(dayName);
+        if (!override && !covered) return { entry: '--', exit: '--', isOverride: false, isDayOff: true, isFlexible: false };
         if (override && typeof override === 'object') {
             if (override.dayOff) return { entry: '--', exit: '--', isOverride: true, isDayOff: true, isFlexible: false };
             return {

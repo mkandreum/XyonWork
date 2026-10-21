@@ -18,7 +18,7 @@ interface Payroll {
 }
 
 const formatAmount = (amount: number | null | undefined) =>
-  typeof amount === 'number' ? `${amount.toLocaleString('es-ES', { minimumFractionDigits: 2 })}€` : '—';
+  typeof amount === 'number' ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(amount) : '—';
 
 const PayrollStatus: React.FC<{ status: string }> = ({ status }) => (
   <span className={`px-2 py-1 text-xs font-medium rounded-full ${status === 'PAID'

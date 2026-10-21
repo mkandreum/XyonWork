@@ -13,6 +13,8 @@ interface PayrollFormData {
     pdfUrl: string;
 }
 
+const formatEuro = (n: number) => new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(Number(n) || 0);
+
 export const AdminPayrolls: React.FC = () => {
     const [users, setUsers] = useState<any[]>([]);
     const [payrolls, setPayrolls] = useState<any[]>([]);
@@ -90,7 +92,7 @@ export const AdminPayrolls: React.FC = () => {
                 </div>
                 <button
                     onClick={() => setShowModal(true)}
-                    className="bg-purple-600 text-white px-4 py-2 rounded-control flex items-center gap-2 hover:bg-purple-700 shadow-sm transition-colors"
+                    className="btn-primary"
                 >
                     <Upload size={18} />
                     Cargar Nómina
@@ -137,7 +139,7 @@ export const AdminPayrolls: React.FC = () => {
                                             {payroll.month} {payroll.year}
                                         </td>
                                         <td className="px-6 py-4 text-slate-600 dark:text-slate-300 font-medium">
-                                            {payroll.amount} €
+                                            {formatEuro(payroll.amount)}
                                         </td>
                                         <td className="px-6 py-4 text-right space-x-4">
                                             <button
@@ -177,7 +179,7 @@ export const AdminPayrolls: React.FC = () => {
                                 <h4 className="font-medium text-slate-900 dark:text-white">{payroll.user?.name || 'Desconocido'}</h4>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">{payroll.user?.email}</p>
                             </div>
-                            <span className="text-lg font-bold text-slate-700 dark:text-slate-200">{payroll.amount} €</span>
+                            <span className="text-lg font-bold text-slate-700 dark:text-slate-200">{formatEuro(payroll.amount)}</span>
                         </div>
 
                         <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 mb-4 bg-slate-50 dark:bg-slate-900/50 p-2 rounded">
@@ -307,7 +309,7 @@ export const AdminPayrolls: React.FC = () => {
                                 <button type="button" onClick={() => setShowModal(false)} className="btn-ghost">
                                     Cancelar
                                 </button>
-                                <button type="submit" disabled={uploading || !formData.pdfUrl} className="px-4 py-2 bg-purple-600 text-white rounded-control hover:bg-purple-700 disabled:opacity-50 transition-colors font-medium">
+                                <button type="submit" disabled={uploading || !formData.pdfUrl} className="btn-primary">
                                     {uploading ? 'Subiendo...' : 'Crear Nómina'}
                                 </button>
                             </div>

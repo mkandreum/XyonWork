@@ -204,7 +204,7 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="card p-6 animate-slide-up delay-200">
-                        <h3 className="font-semibold text-slate-900 dark:text-white mb-4">Seguridad</h3>
+                        <h3 className="font-semibold text-slate-900 dark:text-white mb-4">Acceso</h3>
                         <div className="flex items-center justify-between mb-4">
                             <div>
                                 <p className="font-medium text-slate-800 dark:text-slate-200">Contraseña</p>
@@ -220,7 +220,7 @@ export const ProfilePage: React.FC = () => {
                     </div>
 
                     <div className="card p-6 animate-slide-up delay-300 space-y-6">
-                        <h3 className="font-semibold text-slate-900 dark:text-white">Seguridad</h3>
+                        <h3 className="font-semibold text-slate-900 dark:text-white">Seguridad y privacidad</h3>
                         <MfaSettings />
                         <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
                             <div>

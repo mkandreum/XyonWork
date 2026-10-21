@@ -1,5 +1,5 @@
 const prisma = require('../lib/prisma');
-const { validateShift } = require('../services/shiftValidation');
+const { validateShift, withWeekdayFields, WEEKDAY_KEYS } = require('../services/shiftValidation');
 
 /** GET /api/department-shifts/:department — turnos de un departamento (propio, o cualquiera si es ADMIN) */
 exports.list = async (req, res) => {
@@ -11,7 +11,7 @@ exports.list = async (req, res) => {
             where: { department: req.params.department },
             orderBy: { name: 'asc' }
         });
-        res.json(shifts);
+        res.json(shifts.map(withWeekdayFields));
     } catch (e) {
         console.error('Error fetching shifts:', e);
         res.status(500).json({ error: 'Error al obtener los turnos' });
@@ -27,7 +27,7 @@ exports.create = async (req, res) => {
         if (checked.error) return res.status(400).json({ error: checked.error });
 
         const shift = await prisma.departmentShift.create({ data: { department, ...checked.data } });
-        res.status(201).json(shift);
+        res.status(201).json(withWeekdayFields(shift));
     } catch (e) {
         if (e && e.code === 'P2002') return res.status(409).json({ error: 'Ya existe un turno con ese nombre en el departamento' });
         console.error('Error creating department shift:', e);
@@ -42,14 +42,14 @@ exports.update = async (req, res) => {
         if (!current) return res.status(404).json({ error: 'Turno no encontrado' });
 
         const merged = { ...current };
-        for (const k of ['name', 'activeDays', 'horaEntrada', 'horaSalida', 'horaEntradaTarde', 'horaSalidaMañana', 'toleranciaMinutos', 'flexibleSchedule', 'scheduleOverrides']) {
+        for (const k of ['name', 'activeDays', 'horaEntrada', 'horaSalida', 'horaEntradaTarde', 'horaSalidaMañana', 'toleranciaMinutos', 'flexibleSchedule', 'scheduleOverrides', ...WEEKDAY_KEYS]) {
             if (req.body && req.body[k] !== undefined) merged[k] = req.body[k];
         }
         const checked = validateShift(merged);
         if (checked.error) return res.status(400).json({ error: checked.error });
 
         const shift = await prisma.departmentShift.update({ where: { id: current.id }, data: checked.data });
-        res.json(shift);
+        res.json(withWeekdayFields(shift));
     } catch (e) {
         if (e && e.code === 'P2002') return res.status(409).json({ error: 'Ya existe un turno con ese nombre en el departamento' });
         console.error('Error updating department shift:', e);

@@ -395,3 +395,10 @@ textarea:focus-visible {
 .card table tbody td button:not(.btn):not([class*="btn-"]):hover {
   @apply bg-slate-100 dark:bg-slate-800;
 }
+
+/* Display type uses a very tight tracking (-0.04em) that visually swallows the space between words
+   ("31de octubre", "delequipo"). A touch of word spacing restores it without loosening the letters. */
+.font-display,
+.page-title {
+  word-spacing: 0.12em;
+}

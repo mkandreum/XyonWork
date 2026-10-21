@@ -6,11 +6,47 @@ const VALID_DAYS = ['LUNES', 'MARTES', 'MIERCOLES', 'JUEVES', 'VIERNES', 'SABADO
 const DEFAULT_DAYS = 'LUNES,MARTES,MIERCOLES,JUEVES,VIERNES';
 const TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
+// Excepciones por día de la semana (JSON en DepartmentShift.scheduleOverrides). Las claves por fecha
+// (YYYY-MM-DD) conviven en el mismo objeto.
+const WEEKDAY_KEYS = ['scheduleDomingo', 'scheduleLunes', 'scheduleMartes', 'scheduleMiercoles', 'scheduleJueves', 'scheduleViernes', 'scheduleSabado'];
+
 const normalizeTime = (v) => {
     const m = TIME_RE.exec(String(v ?? '').trim());
     return m ? `${m[1].padStart(2, '0')}:${m[2]}` : null;
 };
 const toMinutes = (t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+
+/** Valida un horario especial de un día de la semana; devuelve { error } o { value } (null = sin excepción). */
+function normalizeDayOverride(o) {
+    if (o === null || o === undefined) return { value: null };
+    if (typeof o !== 'object' || Array.isArray(o)) return { error: 'El horario de un día debe ser un objeto' };
+    if (o.dayOff === true) return { value: { dayOff: true } };
+    const out = {};
+    for (const k of ['horaEntrada', 'horaSalida', 'horaEntradaTarde', 'horaSalidaMañana']) {
+        if (o[k] === undefined || o[k] === null || o[k] === '') { if (k.endsWith('Tarde') || k.endsWith('Mañana')) out[k] = null; continue; }
+        const t = normalizeTime(o[k]);
+        if (!t) return { error: 'Formato de hora inválido en el horario de un día. Use HH:mm' };
+        out[k] = t;
+    }
+    if (out.horaEntrada && out.horaSalida && out.horaEntrada === out.horaSalida) return { error: 'La entrada y la salida de un día no pueden coincidir' };
+    if (!!out.horaEntradaTarde !== !!out['horaSalidaMañana']) return { error: 'En el horario partido de un día indica salida de mañana y entrada de tarde' };
+    if (o.toleranciaMinutos !== undefined && o.toleranciaMinutos !== null && o.toleranciaMinutos !== '') {
+        const t = Number(o.toleranciaMinutos);
+        if (!Number.isInteger(t) || t < 0 || t > 240) return { error: 'La tolerancia de un día debe estar entre 0 y 240 minutos' };
+        out.toleranciaMinutos = t;
+    }
+    if (o.flexibleSchedule === true) out.flexibleSchedule = true;
+    return { value: Object.keys(out).length ? out : null };
+}
+
+/** Copia del turno con las excepciones semanales como campos planos (scheduleLunes…): lo que esperan web y calendario. */
+function withWeekdayFields(shift) {
+    if (!shift) return shift;
+    const so = shift.scheduleOverrides && typeof shift.scheduleOverrides === 'object' ? shift.scheduleOverrides : {};
+    const flat = {};
+    for (const k of WEEKDAY_KEYS) flat[k] = so[k] ?? null;
+    return { ...shift, ...flat };
+}
 
 /**
  * @param {object} input - campos del turno (en una edición, ya mezclados con los actuales)
@@ -60,6 +96,14 @@ function validateShift(input) {
     if (so !== undefined && so !== null && (typeof so !== 'object' || Array.isArray(so))) {
         return { error: 'scheduleOverrides debe ser un objeto' };
     }
+    // Los campos planos scheduleLunes… (web) se guardan dentro de scheduleOverrides
+    const overrides = so ? { ...so } : {};
+    for (const key of WEEKDAY_KEYS) {
+        if (!(key in input)) continue;
+        const r = normalizeDayOverride(input[key]);
+        if (r.error) return { error: r.error };
+        if (r.value) overrides[key] = r.value; else delete overrides[key];
+    }
 
     return {
         data: {
@@ -71,9 +115,9 @@ function validateShift(input) {
             horaSalidaMañana,
             toleranciaMinutos: tolerancia,
             flexibleSchedule: input.flexibleSchedule === true,
-            scheduleOverrides: so || null
+            scheduleOverrides: Object.keys(overrides).length ? overrides : null
         }
     };
 }
 
-module.exports = { validateShift, normalizeTime, VALID_DAYS, DEFAULT_DAYS };
+module.exports = { validateShift, normalizeTime, normalizeDayOverride, withWeekdayFields, WEEKDAY_KEYS, VALID_DAYS, DEFAULT_DAYS };

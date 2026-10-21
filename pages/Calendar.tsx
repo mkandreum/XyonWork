@@ -4,7 +4,7 @@ import SignatureModal from '../components/SignatureModal';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X, Download, FileText, AlertTriangle, AlertCircle, Clock, Plane, Radio, TrendingUp, Coffee, RefreshCw } from 'lucide-react';
 import { CalendarMonthSummary } from '../components/CalendarMonthSummary';
 import { BlobIcon } from '../components/Shapes';
-import { fichajeService, vacationService, fichajeAdjustmentService, scheduleService } from '../services/api';
+import { fichajeService, vacationService, fichajeAdjustmentService, scheduleService, holidayService } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { FichajeDayStats, VacationRequest, VacationStatus, Fichaje, FichajeAdjustment, FichajeAdjustmentStatus, DepartmentSchedule, DayScheduleOverride, WorkMode } from '../types';
 import { useSettings } from '../hooks/useSettings';
@@ -61,6 +61,8 @@ export const CalendarPage: React.FC = () => {
   const [currentMonth, setCurrentMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [fichajeDays, setFichajeDays] = useState<Record<string, FichajeDayStats>>({});
   const [vacations, setVacations] = useState<VacationRequest[]>([]);
+  // Public holidays of the visible year (YYYY-MM-DD -> name): not an unjustified absence
+  const [holidays, setHolidays] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   // Minute tick: today's open entry counts up to now
   const [now, setNow] = useState(() => new Date());
@@ -140,6 +142,15 @@ export const CalendarPage: React.FC = () => {
       setLoading(false);
     }
   };
+
+  const holidayYear = currentMonth.getFullYear();
+  useEffect(() => {
+    let alive = true;
+    holidayService.list(holidayYear)
+      .then(list => { if (alive) setHolidays(Object.fromEntries(list.map(h => [String(h.date).slice(0, 10), h.name]))); })
+      .catch(() => { if (alive) setHolidays({}); });
+    return () => { alive = false; };
+  }, [holidayYear]);
 
   useEffect(() => {
     loadData(currentMonth);
@@ -242,6 +253,7 @@ export const CalendarPage: React.FC = () => {
     if (!stats || stats.fichajes.length === 0) {
       const isWeekend = date.getDay() === 0 || date.getDay() === 6;
       if (isWeekend) return null;
+      if (holidays[isoString]) return { color: 'bg-lilac', textColor: 'text-ink', label: `Festivo · ${holidays[isoString]}`, shortLabel: 'F', detail: 'Festivo' };
       if (date > new Date()) return null;
       return { color: 'bg-coral', textColor: 'text-ink', label: 'Sin fichar · ausencia no justificada', shortLabel: '!', detail: 'Sin fichar' };
     }
@@ -298,7 +310,8 @@ export const CalendarPage: React.FC = () => {
     const isToday = iso === todayIso;
     const absence = absenceFor(date);
     const worked = workedHours(stats, now, isToday);
-    const expected = absence ? 0 : expectedHoursFor(date, stats, mainSchedule);
+    const holiday = holidays[iso];
+    const expected = absence || (holiday && !(stats && stats.fichajes.length > 0)) ? 0 : expectedHoursFor(date, stats, mainSchedule);
     const hasRecords = !!stats && stats.fichajes.length > 0;
     return {
       iso, stats, isToday, absence, worked, expected, hasRecords,
@@ -742,7 +755,7 @@ const EmployeeCuadranteView: React.FC<EmployeeCuadranteProps> = ({
       <div className="card overflow-hidden">
         {/* Month Header */}
         <div className="p-4 flex items-center justify-between border-b border-slate-100 dark:border-slate-800">
-          <h2 className="text-lg font-bold text-slate-800 dark:text-white capitalize">{monthLabel}</h2>
+          <h2 className="text-lg font-bold text-slate-800 dark:text-white first-letter:uppercase">{monthLabel}</h2>
           <div className="flex gap-2">
             <button aria-label="Anterior" onClick={prevMonth} className="p-2 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-control transition-colors border border-slate-100 dark:border-slate-800 shadow-sm">
               <ChevronLeft size={18} />

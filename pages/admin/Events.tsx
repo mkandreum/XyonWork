@@ -4,6 +4,7 @@ import { Plus, Edit2 as Edit, Trash2, X, Calendar } from 'lucide-react';
 import { Event } from '../../types';
 import { useModal } from '../../hooks/useModal';
 import { Modal } from '../../components/Modal';
+import { HolidaysPanel } from '../../components/HolidaysPanel';
 
 interface EventFormData {
     title: string;
@@ -91,7 +92,7 @@ export const AdminEvents: React.FC = () => {
                         setFormData({ title: '', description: '', date: '', location: '' });
                         setShowModal(true);
                     }}
-                    className="bg-purple-600 text-white px-4 py-2 rounded-control flex items-center gap-2 hover:bg-purple-700 shadow-sm transition-colors"
+                    className="btn-primary"
                 >
                     <Plus size={18} />
                     Nuevo Evento
@@ -188,7 +189,7 @@ export const AdminEvents: React.FC = () => {
                                 <button type="button" onClick={() => setShowModal(false)} className="btn-ghost">
                                     Cancelar
                                 </button>
-                                <button type="submit" className="px-4 py-2 bg-purple-600 text-white rounded-control hover:bg-purple-700 transition-colors font-medium">
+                                <button type="submit" className="btn-primary">
                                     Crear Evento
                                 </button>
                             </div>
@@ -196,6 +197,7 @@ export const AdminEvents: React.FC = () => {
                     </div>
                 </div>
             )}
+            <HolidaysPanel />
             {/* Global Modal */}
             <Modal
                 isOpen={modalState.isOpen}

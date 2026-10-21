@@ -597,6 +597,10 @@ async function buildUserReport(user, start, end) {
         }
     });
 
+    // Festivos del calendario laboral: no son ausencias sin justificar
+    const holidayRows = await prisma.holiday.findMany({ where: { date: { gte: new Date(start.getTime() - 86400000), lte: new Date(end.getTime() + 86400000) } } });
+    const holidays = new Map(holidayRows.map(h => [new Date(h.date).toISOString().slice(0, 10), h.name]));
+
     const overrideMap = await loadOverrideMap(user.department, targetUserId,
         localDateKey(start), localDateKey(end));
     const assignments = (await loadAssignmentMaps([targetUserId], localDateKey(start), localDateKey(end))).get(targetUserId);
@@ -680,6 +684,10 @@ async function buildUserReport(user, start, end) {
                 day.observations = [day.observations, issues.join(', ')].filter(Boolean).join(', ');
                 summary.daysIncident++;
             }
+        } else if (holidays.has(dateKey)) {
+            day.status = 'Festivo';
+            day.kind = 'weekend';
+            day.observations = holidays.get(dateKey);
         } else if (isToday) {
             // Hoy aún puede fichar: no se da por ausente hasta que termine el día
             day.status = '-';

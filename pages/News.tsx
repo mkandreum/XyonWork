@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { newsCategoryLabel } from '../utils/newsUtils';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { newsService, lateNotificationService } from '../services/api';
@@ -170,18 +171,20 @@ export const NewsPage: React.FC = () => {
           ) : (
             news.map((item) => (
               <div key={item.id} className="card overflow-hidden hover:shadow-md transition-all">
-                <div className="h-48 overflow-hidden">
-                  <img
-                    src={item.imageUrl}
-                    alt={item.title}
-                    className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-300"
-                  />
-                </div>
+                {item.imageUrl && (
+                  <div className="h-48 overflow-hidden">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      className="w-full h-full object-cover transform hover:scale-105 transition-transform duration-300"
+                    />
+                  </div>
+                )}
                 <div className="p-6">
                   <div className="flex items-center gap-4 mb-3">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded transition-colors">
                       <Tag size={12} />
-                      {item.category}
+                      {newsCategoryLabel(item.category)}
                     </span>
                     <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 transition-colors">
                       <Calendar size={12} />
@@ -373,7 +376,7 @@ export const NewsPage: React.FC = () => {
               <div className="flex items-center gap-4 mb-4">
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30 px-2 py-1 rounded transition-colors">
                   <Tag size={12} />
-                  {selectedNews.category}
+                  {newsCategoryLabel(selectedNews.category)}
                 </span>
                 <span className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 transition-colors">
                   <Calendar size={12} />

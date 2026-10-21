@@ -1,4 +1,4 @@
-const { getScheduleForDay, detectTurno, timeToMinutes, DAY_NAMES_ES } = require('../services/smartScheduleService');
+const { getScheduleForDay, detectTurno, timeToMinutes, DAY_NAMES_ES, DAY_FIELD_MAP } = require('../services/smartScheduleService');
 const { resolveShiftForDay } = require('../services/shiftAssignmentService');
 const { applyOverrideToDaySchedule } = require('../services/scheduleOverrideService');
 
@@ -207,7 +207,8 @@ function groupFichajesByDay(fichajes, schedule, overrideMap, assignmentMap) {
                 // Check if there are overrides in resolvedShift.scheduleOverrides for this date
                 let dayOverride = null;
                 if (resolvedShift.scheduleOverrides && typeof resolvedShift.scheduleOverrides === 'object') {
-                    dayOverride = resolvedShift.scheduleOverrides[date];
+                    // La excepción de una fecha concreta manda sobre la del día de la semana
+                    dayOverride = resolvedShift.scheduleOverrides[date] || resolvedShift.scheduleOverrides[DAY_FIELD_MAP[refDate.getDay()]];
                 }
                 
                 if (dayOverride && typeof dayOverride === 'object') {

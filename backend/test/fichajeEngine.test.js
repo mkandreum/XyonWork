@@ -124,3 +124,44 @@ test('inReminderWindow: ventana de ±2 min alrededor de la entrada', () => {
     assert.strictEqual(inReminderWindow('09:00', t(9, 3)), false);
     assert.strictEqual(inReminderWindow(null, t(9, 0)), false);
 });
+
+// ── Horarios por día de la semana (scheduleOverrides.scheduleLunes…) ──
+const { withWeekdayFields } = require('../src/services/shiftValidation');
+const { isShiftActiveOn } = require('../src/services/shiftAssignmentService');
+
+test('validateShift: los campos planos scheduleViernes… se guardan dentro de scheduleOverrides y vuelven planos', () => {
+    const r = validateShift({ name: 'General', horaEntrada: '09:00', horaSalida: '18:00', scheduleViernes: { horaEntrada: '8:00', horaSalida: '15:00' }, scheduleSabado: { dayOff: true } });
+    assert.ifError(r.error);
+    assert.deepStrictEqual(r.data.scheduleOverrides.scheduleViernes, { horaEntrada: '08:00', horaSalida: '15:00', horaEntradaTarde: null, 'horaSalidaMañana': null });
+    assert.deepStrictEqual(r.data.scheduleOverrides.scheduleSabado, { dayOff: true });
+    const flat = withWeekdayFields(r.data);
+    assert.strictEqual(flat.scheduleViernes.horaSalida, '15:00');
+    assert.strictEqual(flat.scheduleLunes, null);
+});
+
+test('validateShift: quitar una excepción semanal (null) la elimina y conserva las de fecha', () => {
+    const r = validateShift({ name: 'G', horaEntrada: '09:00', horaSalida: '18:00', scheduleOverrides: { '2026-12-24': { dayOff: true }, scheduleLunes: { dayOff: true } }, scheduleLunes: null });
+    assert.ifError(r.error);
+    assert.deepStrictEqual(Object.keys(r.data.scheduleOverrides), ['2026-12-24']);
+    assert.ok(validateShift({ name: 'G', horaEntrada: '09:00', horaSalida: '18:00', scheduleMartes: { horaEntrada: '99:00' } }).error);
+});
+
+test('un horario especial de sábado activa el turno ese día y un día libre lo desactiva', () => {
+    const base = shift({ name: 'G', horaEntrada: '09:00', horaSalida: '18:00' });
+    const sat = new Date(2026, 9, 24, 10, 0); // sábado
+    const wed = new Date(2026, 9, 21, 10, 0);
+    assert.strictEqual(isShiftActiveOn(base, sat), false);
+    assert.strictEqual(isShiftActiveOn({ ...base, scheduleOverrides: { scheduleSabado: { horaEntrada: '10:00', horaSalida: '14:00' } } }, sat), true);
+    assert.strictEqual(isShiftActiveOn({ ...base, scheduleOverrides: { scheduleMiercoles: { dayOff: true } } }, wed), false);
+});
+
+test('la excepción del viernes se usa para juzgar la tarde/anticipada de ese día', () => {
+    const s = shift({ name: 'G', horaEntrada: '09:00', horaSalida: '18:00', scheduleOverrides: { scheduleViernes: { horaEntrada: '08:00', horaSalida: '15:00' } } });
+    // viernes 23: entra 09:00 (el viernes toca 08:00 -> tarde) y sale 15:00
+    const [fri] = groupFichajesByDay([f('e', 'ENTRADA', at(9, 0, 23)), f('s', 'SALIDA', at(15, 0, 23))], [s], null);
+    assert.strictEqual(fri.isLate, true);
+    assert.strictEqual(fri.isEarlyDeparture, false);
+    // El mismo horario un miércoles (09:00-18:00) no es tarde
+    const [wed] = groupFichajesByDay([f('e2', 'ENTRADA', at(9, 0, 21)), f('s2', 'SALIDA', at(18, 0, 21))], [s], null);
+    assert.strictEqual(wed.isLate, false);
+});

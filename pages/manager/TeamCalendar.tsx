@@ -138,7 +138,7 @@ export const TeamCalendar: React.FC = () => {
                                             >
                                                 <ChevronLeft size={16} className="text-slate-600 dark:text-slate-400" />
                                             </button>
-                                            <span className="font-semibold text-sm text-slate-700 dark:text-slate-300 capitalize">
+                                            <span className="font-semibold text-sm text-slate-700 dark:text-slate-300 first-letter:uppercase">
                                                 {modalMonth.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' })}
                                             </span>
                                             <button aria-label="Siguiente"
@@ -296,7 +296,7 @@ export const TeamCalendar: React.FC = () => {
                         <button aria-label="Anterior" onClick={prevMonth} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-control text-slate-600 dark:text-slate-400 transition-colors">
                             <ChevronLeft size={18} />
                         </button>
-                        <span className="font-semibold text-slate-900 dark:text-white capitalize min-w-[140px] text-center text-sm transition-colors">
+                        <span className="font-semibold text-slate-900 dark:text-white first-letter:uppercase min-w-[140px] text-center text-sm transition-colors">
                             {monthName}
                         </span>
                         <button aria-label="Siguiente" onClick={nextMonth} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-control text-slate-600 dark:text-slate-400 transition-colors">
