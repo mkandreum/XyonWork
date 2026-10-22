@@ -243,3 +243,12 @@ export const AnimatedNumber: React.FC<{ value: string | number; duration?: numbe
         </span>
     );
 };
+
+/** Text whose characters roll up one by one when they change (clock digits). */
+export const RollingText: React.FC<{ text: string; className?: string }> = ({ text, className }) => (
+    <span className={`inline-flex tabular-nums ${className ?? ''}`} aria-label={text}>
+        {text.split('').map((ch, i) => (
+            <span key={`${i}-${ch}`} aria-hidden="true" className="inline-block animate-roll">{ch}</span>
+        ))}
+    </span>
+);

@@ -7,7 +7,7 @@ import { RequestExitModal } from './RequestExitModal';
 import { useFichaje } from '../hooks/useFichaje';
 import { WorkModeSwitch } from './WorkModeSwitch';
 import { usePlan } from '../hooks/usePlan';
-import { COLORS, sparklePath, useDrift } from './Shapes';
+import { COLORS, RollingText, sparklePath, useDrift } from './Shapes';
 
 const formatTime = (timestamp: string) =>
     new Date(timestamp).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
@@ -211,7 +211,7 @@ export const FichajeButton: React.FC = () => {
             <div key={String(hasActiveEntry)} className="text-center text-white animate-slide-up" aria-live="polite">
                 {hasActiveEntry ? (
                     <>
-                        <p className="font-display font-black text-[2.75rem] leading-none tracking-tighter tabular-nums">{elapsedStr}</p>
+                        <p className="font-display font-black text-[2.75rem] leading-none tracking-tighter tabular-nums"><RollingText text={elapsedStr} /></p>
                         <p className="mt-1.5 text-white/90 font-medium">Jornada en curso{shownMode === 'REMOTE' ? ' · teletrabajo' : ''}</p>
                     </>
                 ) : (

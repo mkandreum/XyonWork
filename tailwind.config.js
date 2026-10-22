@@ -119,6 +119,10 @@ export default {
                     '0%': { backgroundPosition: '200% 0' },
                     '100%': { backgroundPosition: '-200% 0' },
                 },
+                roll: {
+                    '0%': { transform: 'translateY(55%)', opacity: '0', filter: 'blur(3px)' },
+                    '100%': { transform: 'translateY(0)', opacity: '1', filter: 'blur(0)' },
+                },
                 halo: {
                     '0%, 100%': { transform: 'scale(1)', opacity: '.35' },
                     '50%': { transform: 'scale(1.12)', opacity: '.08' },
@@ -133,6 +137,7 @@ export default {
                 bob: 'bob 6s ease-in-out infinite',
                 pop: 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both',
                 shimmer: 'shimmer 1.8s linear infinite',
+                roll: 'roll 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
                 halo: 'halo 3.2s ease-in-out infinite',
                 burst: 'burst 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards',
             },
