@@ -41,7 +41,8 @@ monitor.init({
             prisma.user.count({ where: { deletedAt: null, active: true } }),
             prisma.pushSubscription.count(),
             // bigint/numeric llegan como BigInt o Decimal: Number() antes de serializar o JSON.stringify revienta
-            prisma.$queryRaw`SELECT COUNT(*)::int AS applied, (EXTRACT(EPOCH FROM MAX(finished_at)) * 1000)::bigint AS last FROM _prisma_migrations WHERE finished_at IS NOT NULL`.catch(() => []),
+            // Las migraciones las aplica prisma/runMigrations.js en "_AppMigrations" (no existe _prisma_migrations)
+            prisma.$queryRaw`SELECT COUNT(*)::int AS applied, (EXTRACT(EPOCH FROM MAX("executedAt")) * 1000)::bigint AS last FROM "_AppMigrations"`.catch(() => []),
             prisma.$queryRaw`SELECT pg_database_size(current_database()) AS bytes`.catch(() => []),
         ]);
         // Estado que deja el contenedor de copias en el volumen compartido
@@ -114,9 +115,10 @@ app.use(helmet({
 app.disable('x-powered-by'); // Hide Express signature
 
 // Browser features the portal never uses are switched off (helmet does not set this header).
-// The web app does not request location/camera; the native Android app is not affected.
+// Geolocation stays allowed for this origin only: the web sends the location when clocking in at
+// the office (hooks/useFichaje.ts) and departments with a geofence reject a clock-in without it.
 app.use((req, res, next) => {
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), bluetooth=(), hid=(), midi=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self), payment=(), usb=(), serial=(), hid=(), midi=()');
     next();
 });
 

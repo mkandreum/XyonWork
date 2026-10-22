@@ -234,8 +234,10 @@ exports.login = async (req, res) => {
 
         // Comparar siempre contra un hash para no filtrar la existencia del usuario por timing
         const isValid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH);
+        // La auditoría del login no retrasa la respuesta: si el disco de la BD va lento, el INSERT
+        // tarda segundos en confirmarse. logAudit nunca lanza (registra el fallo en consola).
         if (!user || !isValid) {
-            await logAudit(user ? user.id : null, AUDIT_ACTIONS.LOGIN_FAILED, 'USER', user ? user.id : null, { email: maskEmail(email) }, req);
+            void logAudit(user ? user.id : null, AUDIT_ACTIONS.LOGIN_FAILED, 'USER', user ? user.id : null, { email: maskEmail(email) }, req);
             return res.status(401).json({ error: 'Invalid credentials' });
         }
         // Solo se revela tras acreditar la contrasena (no permite enumerar cuentas)
@@ -248,7 +250,7 @@ exports.login = async (req, res) => {
             return res.json({ mfaRequired: true, mfaToken: signMfaChallenge(user) });
         }
 
-        await logAudit(user.id, AUDIT_ACTIONS.LOGIN_SUCCESS, 'USER', user.id, {}, req);
+        void logAudit(user.id, AUDIT_ACTIONS.LOGIN_SUCCESS, 'USER', user.id, {}, req);
         return sendSession(req, res, user);
     } catch (error) {
         console.error("Login error:", error);
