@@ -6,6 +6,7 @@ import { usePlan } from '../hooks/usePlan';
 import { DepartmentSchedule, DayScheduleOverride, DepartmentShift } from '../types';
 import { Clock, Plus, Edit2, CheckCircle, Trash2, Save, X, Calendar, ChevronDown, ChevronUp, Sun } from 'lucide-react';
 import { LoadingState } from './PageState';
+import { DigitalTimePicker } from './DigitalTimePicker';
 
 const DAY_KEYS = [
     { key: 'scheduleLunes', label: 'Lunes', short: 'L' },
@@ -354,23 +355,11 @@ export const ScheduleSettings: React.FC = () => {
                             </div>
 
                             <div className={formData.flexibleSchedule ? 'opacity-40 pointer-events-none' : ''}>
-                                <label className="label">Hora Entrada (por defecto)</label>
-                                <input
-                                    type="time"
-                                    className="field"
-                                    value={formData.horaEntrada}
-                                    onChange={e => setFormData({ ...formData, horaEntrada: e.target.value })}
-                                />
+                                <DigitalTimePicker id="sched-in" label="Hora Entrada (por defecto)" value={formData.horaEntrada || ''} onChange={v => setFormData(f => ({ ...f, horaEntrada: v }))} />
                             </div>
 
                             <div className={formData.flexibleSchedule ? 'opacity-40 pointer-events-none' : ''}>
-                                <label className="label">Hora Salida (por defecto)</label>
-                                <input
-                                    type="time"
-                                    className="field"
-                                    value={formData.horaSalida}
-                                    onChange={e => setFormData({ ...formData, horaSalida: e.target.value })}
-                                />
+                                <DigitalTimePicker id="sched-out" label="Hora Salida (por defecto)" value={formData.horaSalida || ''} onChange={v => setFormData(f => ({ ...f, horaSalida: v }))} defaultValue="18:00" />
                             </div>
 
                             <div>
@@ -413,7 +402,7 @@ export const ScheduleSettings: React.FC = () => {
                             {editingShifts.length > 0 && (
                                 <div className="space-y-3">
                                     {editingShifts.map((shift, idx) => (
-                                        <div key={shift.id || idx} className="grid grid-cols-[1fr_1fr_1fr_100px_40px] gap-3 items-end bg-white dark:bg-slate-900 p-3 rounded-control border border-slate-200 dark:border-slate-700 shadow-sm relative group">
+                                        <div key={shift.id || idx} className="grid grid-cols-[1fr_auto_auto_100px_40px] gap-3 items-end bg-white dark:bg-slate-900 p-3 rounded-control border border-slate-200 dark:border-slate-700 shadow-sm relative group">
                                             <div>
                                                 <label className="block text-2xs font-medium text-slate-500 mb-1">Nombre</label>
                                                 <input
@@ -427,32 +416,22 @@ export const ScheduleSettings: React.FC = () => {
                                                     placeholder="Ej: Tarde"
                                                 />
                                             </div>
-                                            <div>
-                                                <label className="block text-2xs font-medium text-slate-500 mb-1">Entrada</label>
-                                                <input
-                                                    type="time"
-                                                    className="field px-2 py-1.5 text-sm"
-                                                    value={shift.horaEntrada || ''}
-                                                    onChange={(e) => {
-                                                        const copy = [...editingShifts];
-                                                        copy[idx] = { ...copy[idx], horaEntrada: e.target.value };
-                                                        setEditingShifts(copy);
-                                                    }}
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-2xs font-medium text-slate-500 mb-1">Salida</label>
-                                                <input
-                                                    type="time"
-                                                    className="field px-2 py-1.5 text-sm"
-                                                    value={shift.horaSalida || ''}
-                                                    onChange={(e) => {
-                                                        const copy = [...editingShifts];
-                                                        copy[idx] = { ...copy[idx], horaSalida: e.target.value };
-                                                        setEditingShifts(copy);
-                                                    }}
-                                                />
-                                            </div>
+                                            <DigitalTimePicker
+                                                compact
+                                                id={`shift-${idx}-horaEntrada`}
+                                                label="Entrada"
+                                                value={shift.horaEntrada || ''}
+                                                defaultValue="09:00"
+                                                onChange={(v) => setEditingShifts(prev => prev.map((sh, i) => (i === idx ? { ...sh, horaEntrada: v } : sh)))}
+                                            />
+                                            <DigitalTimePicker
+                                                compact
+                                                id={`shift-${idx}-horaSalida`}
+                                                label="Salida"
+                                                value={shift.horaSalida || ''}
+                                                defaultValue="18:00"
+                                                onChange={(v) => setEditingShifts(prev => prev.map((sh, i) => (i === idx ? { ...sh, horaSalida: v } : sh)))}
+                                            />
                                             <div>
                                                 <label className="block text-2xs font-medium text-slate-500 mb-1">Tol (m)</label>
                                                 <input
@@ -522,24 +501,20 @@ export const ScheduleSettings: React.FC = () => {
                                                     </div>
                                                 ) : isCustom ? (
                                                     <div className="space-y-2">
-                                                        <div>
-                                                            <label className="text-2xs text-slate-500 dark:text-slate-400 uppercase">Entrada</label>
-                                                            <input
-                                                                type="time"
-                                                                className="w-full px-1.5 py-1 text-xs border border-blue-200 dark:border-blue-700 bg-white dark:bg-slate-800 rounded text-slate-900 dark:text-white"
-                                                                value={override?.horaEntrada || formData.horaEntrada || '09:00'}
-                                                                onChange={e => updateDayField(key as DayKey, 'horaEntrada', e.target.value)}
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <label className="text-2xs text-slate-500 dark:text-slate-400 uppercase">Salida</label>
-                                                            <input
-                                                                type="time"
-                                                                className="w-full px-1.5 py-1 text-xs border border-blue-200 dark:border-blue-700 bg-white dark:bg-slate-800 rounded text-slate-900 dark:text-white"
-                                                                value={override?.horaSalida || formData.horaSalida || '18:00'}
-                                                                onChange={e => updateDayField(key as DayKey, 'horaSalida', e.target.value)}
-                                                            />
-                                                        </div>
+                                                        <DigitalTimePicker
+                                                            compact
+                                                            id={`day-${key}-horaEntrada`}
+                                                            label="Entrada"
+                                                            value={override?.horaEntrada || formData.horaEntrada || '09:00'}
+                                                            onChange={v => updateDayField(key as DayKey, 'horaEntrada', v)}
+                                                        />
+                                                        <DigitalTimePicker
+                                                            compact
+                                                            id={`day-${key}-horaSalida`}
+                                                            label="Salida"
+                                                            value={override?.horaSalida || formData.horaSalida || '18:00'}
+                                                            onChange={v => updateDayField(key as DayKey, 'horaSalida', v)}
+                                                        />
                                                     </div>
                                                 ) : (
                                                     <div className="text-center py-3">
@@ -622,24 +597,18 @@ export const ScheduleSettings: React.FC = () => {
 
                                                 {isCustom && !isDayOff && (
                                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                                                        <div>
-                                                            <label className="text-xs text-slate-500 dark:text-slate-400">Entrada</label>
-                                                            <input
-                                                                type="time"
-                                                                className="field px-2 py-1.5 text-sm border-blue-200 dark:border-blue-700"
-                                                                value={override?.horaEntrada || formData.horaEntrada || '09:00'}
-                                                                onChange={e => updateDayField(key as DayKey, 'horaEntrada', e.target.value)}
-                                                            />
-                                                        </div>
-                                                        <div>
-                                                            <label className="text-xs text-slate-500 dark:text-slate-400">Salida</label>
-                                                            <input
-                                                                type="time"
-                                                                className="field px-2 py-1.5 text-sm border-blue-200 dark:border-blue-700"
-                                                                value={override?.horaSalida || formData.horaSalida || '18:00'}
-                                                                onChange={e => updateDayField(key as DayKey, 'horaSalida', e.target.value)}
-                                                            />
-                                                        </div>
+                                                        <DigitalTimePicker
+                                                            id={`mday-${key}-horaEntrada`}
+                                                            label="Entrada"
+                                                            value={override?.horaEntrada || formData.horaEntrada || '09:00'}
+                                                            onChange={v => updateDayField(key as DayKey, 'horaEntrada', v)}
+                                                        />
+                                                        <DigitalTimePicker
+                                                            id={`mday-${key}-horaSalida`}
+                                                            label="Salida"
+                                                            value={override?.horaSalida || formData.horaSalida || '18:00'}
+                                                            onChange={v => updateDayField(key as DayKey, 'horaSalida', v)}
+                                                        />
                                                     </div>
                                                 )}
 

@@ -5,6 +5,7 @@ import { Event } from '../../types';
 import { useModal } from '../../hooks/useModal';
 import { Modal } from '../../components/Modal';
 import { HolidaysPanel } from '../../components/HolidaysPanel';
+import { DigitalTimePicker } from '../../components/DigitalTimePicker';
 
 interface EventFormData {
     title: string;
@@ -166,16 +167,24 @@ export const AdminEvents: React.FC = () => {
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div>
-                                    <label className="label">Fecha</label>
+                                    <label htmlFor="event-date" className="label">Fecha</label>
+                                    {/* formData.date keeps the datetime-local shape: YYYY-MM-DDTHH:mm */}
                                     <input
-                                        type="datetime-local"
-                                        value={formData.date}
-                                        onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+                                        id="event-date"
+                                        type="date"
+                                        value={formData.date.split('T')[0]}
+                                        onChange={(e) => setFormData(f => ({ ...f, date: `${e.target.value}T${f.date.split('T')[1] || '09:00'}` }))}
                                         className="field"
                                         required
                                     />
                                 </div>
-                                <div>
+                                <DigitalTimePicker
+                                    id="event-time"
+                                    label="Hora"
+                                    value={(formData.date.split('T')[1] || '').slice(0, 5)}
+                                    onChange={(v) => setFormData(f => ({ ...f, date: `${f.date.split('T')[0]}T${v}` }))}
+                                />
+                                <div className="sm:col-span-2">
                                     <label className="label">Ubicación</label>
                                     <input
                                         type="text"

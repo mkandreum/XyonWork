@@ -3,6 +3,7 @@ import { X, PlusCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { fichajeService } from '../services/api';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { DigitalTimePicker } from './DigitalTimePicker';
 import { toLocalISODate } from '../utils/dateUtils';
 
 export interface ManualUser { id: string; name: string }
@@ -19,6 +20,7 @@ interface Props {
 }
 
 const today = () => toLocalISODate();
+const nowHHmm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 /** Manager / admin adds an ENTRADA or SALIDA for someone (e.g. a forgotten exit). A reason is required and audited. */
 export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUsers, onSaved, initial }) => {
@@ -94,16 +96,11 @@ export const ManualFichajeDialog: React.FC<Props> = ({ isOpen, onClose, loadUser
                         ))}
                     </div>
                 </fieldset>
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label htmlFor="manual-date" className="label">Fecha</label>
-                        <input id="manual-date" type="date" required max={today()} className="field" value={date} onChange={(e) => setDate(e.target.value)} />
-                    </div>
-                    <div>
-                        <label htmlFor="manual-time" className="label">Hora</label>
-                        <input id="manual-time" type="time" required className="field" value={time} onChange={(e) => setTime(e.target.value)} />
-                    </div>
+                <div>
+                    <label htmlFor="manual-date" className="label">Fecha</label>
+                    <input id="manual-date" type="date" required max={today()} className="field max-w-[12rem]" value={date} onChange={(e) => setDate(e.target.value)} />
                 </div>
+                <DigitalTimePicker id="manual-time" label="Hora" value={time} onChange={setTime} defaultValue={nowHHmm()} />
                 <div>
                     <label htmlFor="manual-reason" className="label">Motivo</label>
                     <textarea id="manual-reason" required minLength={3} maxLength={500} rows={3} className="field resize-none" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Ej: Olvidó fichar la salida" />

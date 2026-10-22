@@ -3,6 +3,7 @@ import { X, Pencil, Trash2, PlusCircle, Send, Home, WifiOff, UserCog } from 'luc
 import toast from 'react-hot-toast';
 import { fichajeService } from '../services/api';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { DigitalTimePicker } from './DigitalTimePicker';
 import { toLocalISODate, toLocalTime } from '../utils/dateUtils';
 import { TeamFichaje, pairPunches } from '../hooks/useTeamWeek';
 
@@ -136,15 +137,12 @@ export const DayPunchesDialog: React.FC<Props> = ({ isOpen, onClose, employeeNam
                                     {editing && mode && (
                                         <form onSubmit={submit} className="mt-3 space-y-3">
                                             {mode.kind === 'edit' ? (
-                                                <div className="grid grid-cols-2 gap-3">
+                                                <div className="space-y-3">
                                                     <div>
                                                         <label htmlFor="dp-date" className="label">Fecha</label>
-                                                        <input id="dp-date" type="date" required max={toLocalISODate()} className="field" value={date} onChange={e => setDate(e.target.value)} />
+                                                        <input id="dp-date" type="date" required max={toLocalISODate()} className="field max-w-[12rem]" value={date} onChange={e => setDate(e.target.value)} />
                                                     </div>
-                                                    <div>
-                                                        <label htmlFor="dp-time" className="label">Hora</label>
-                                                        <input id="dp-time" type="time" required className="field" value={clock} onChange={e => setClock(e.target.value)} />
-                                                    </div>
+                                                    <DigitalTimePicker id="dp-time" label="Hora" value={clock} onChange={setClock} />
                                                 </div>
                                             ) : (
                                                 <p className="text-sm font-bold text-coral-ink dark:text-coral">Vas a eliminar este fichaje. El empleado recibirá un aviso y quedará en el historial.</p>

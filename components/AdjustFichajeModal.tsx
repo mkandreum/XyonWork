@@ -3,6 +3,7 @@ import { X, Clock } from 'lucide-react';
 import { fichajeAdjustmentService } from '../services/api';
 import { Fichaje } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { DigitalTimePicker } from './DigitalTimePicker';
 import { toLocalISODate, toLocalTime } from '../utils/dateUtils';
 
 interface AdjustFichajeModalProps {
@@ -63,16 +64,11 @@ export const AdjustFichajeModal: React.FC<AdjustFichajeModalProps> = ({ fichaje,
                     <button type="button" onClick={onClose} aria-label="Cerrar" className="press p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800"><X size={20} /></button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
-                    <div>
-                        <label htmlFor="adjust-date" className="label">Fecha correcta</label>
-                        <input id="adjust-date" type="date" required max={toLocalISODate()} value={requestedDate} onChange={(e) => setRequestedDate(e.target.value)} className="field" />
-                    </div>
-                    <div>
-                        <label htmlFor="adjust-time" className="label">Hora correcta</label>
-                        <input id="adjust-time" type="time" required value={requestedTime} onChange={(e) => setRequestedTime(e.target.value)} className="field" />
-                    </div>
+                <div>
+                    <label htmlFor="adjust-date" className="label">Fecha correcta</label>
+                    <input id="adjust-date" type="date" required max={toLocalISODate()} value={requestedDate} onChange={(e) => setRequestedDate(e.target.value)} className="field max-w-[12rem]" />
                 </div>
+                <DigitalTimePicker id="adjust-time" label="Hora correcta" value={requestedTime} onChange={setRequestedTime} />
 
                 <div>
                     <label htmlFor="adjust-reason" className="label">Motivo</label>
