@@ -1,12 +1,16 @@
 import React from 'react';
-import { Loader2, AlertCircle } from 'lucide-react';
+import { AlertCircle } from 'lucide-react';
 
 /** Consistent loading / empty / error blocks for pages and lists. */
 export const LoadingState: React.FC<{ label?: string; fullPage?: boolean }> = ({ label = 'Cargando...', fullPage = false }) => (
     <div role="status" aria-live="polite"
         className={`flex flex-col items-center justify-center gap-3 text-slate-500 dark:text-slate-400 ${fullPage ? 'h-[60vh]' : 'py-12'}`}>
-        <Loader2 className="w-6 h-6 animate-spin text-blue-600" aria-hidden="true" />
-        <span className="text-sm">{label}</span>
+        <div className="w-full max-w-sm space-y-3 px-4" aria-hidden="true">
+            <div className="skeleton h-5 w-2/5" />
+            <div className="skeleton h-16 w-full rounded-[1.25rem]" />
+            <div className="skeleton h-4 w-4/5" />
+        </div>
+        <span className="sr-only">{label}</span>
     </div>
 );
 

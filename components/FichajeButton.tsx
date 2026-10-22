@@ -161,6 +161,9 @@ export const FichajeButton: React.FC = () => {
     return (
         <div className="flex flex-col items-center w-full">
             <div className="relative w-[17rem] h-[17rem] sm:w-[19rem] sm:h-[19rem]">
+                {hasActiveEntry && !reducedMotion() && (
+                    <span className="absolute inset-[14%] rounded-full bg-lime animate-halo pointer-events-none" aria-hidden="true" />
+                )}
                 <svg viewBox="0 0 200 200" className="absolute inset-0 w-full h-full overflow-visible" aria-hidden="true">
                     <path d={morphPath(base * 1.18, 0, -spin)} fill="rgba(255,255,255,.18)" />
                     <path d={morphPath(base, morph, spin)} fill={blobColor} />
@@ -186,7 +189,7 @@ export const FichajeButton: React.FC = () => {
                 )}
 
                 <button
-                    onClick={() => { setPressed(false); void toggleFichaje(workMode); }}
+                    onClick={() => { setPressed(false); try { navigator.vibrate?.(hasActiveEntry ? [18, 40, 18] : 24); } catch { /* no haptics */ } void toggleFichaje(workMode); }}
                     onPointerDown={() => setPressed(true)}
                     onPointerUp={() => setPressed(false)}
                     onPointerLeave={() => setPressed(false)}

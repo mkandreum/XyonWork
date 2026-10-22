@@ -436,3 +436,16 @@ textarea:focus-visible {
 .skip-link:focus {
   top: 1rem;
 }
+
+
+/* Skeleton: soft moving sheen over a neutral block (placeholder while data loads) */
+.skeleton {
+  border-radius: 0.75rem;
+  background: linear-gradient(90deg, rgb(148 163 184 / .16) 25%, rgb(148 163 184 / .34) 50%, rgb(148 163 184 / .16) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

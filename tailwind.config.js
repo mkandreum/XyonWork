@@ -115,6 +115,14 @@ export default {
                     '60%': { transform: 'scale(1.08)', opacity: '1' },
                     '100%': { transform: 'scale(1)' },
                 },
+                shimmer: {
+                    '0%': { backgroundPosition: '200% 0' },
+                    '100%': { backgroundPosition: '-200% 0' },
+                },
+                halo: {
+                    '0%, 100%': { transform: 'scale(1)', opacity: '.35' },
+                    '50%': { transform: 'scale(1.12)', opacity: '.08' },
+                },
                 burst: {
                     '0%': { transform: 'translate(0,0) scale(1) rotate(0deg)', opacity: '1' },
                     '100%': { transform: 'translate(var(--bx), var(--by)) scale(0) rotate(180deg)', opacity: '0' },
@@ -124,6 +132,8 @@ export default {
                 'spin-slow': 'spin-slow 22s linear infinite',
                 bob: 'bob 6s ease-in-out infinite',
                 pop: 'pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both',
+                shimmer: 'shimmer 1.8s linear infinite',
+                halo: 'halo 3.2s ease-in-out infinite',
                 burst: 'burst 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards',
             },
         },
