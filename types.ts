@@ -80,7 +80,21 @@ export interface User {
   pendingAssignment?: boolean;
   /** ADMIN without two-step verification: must enable it before using the admin area. */
   mfaSetupRequired?: boolean;
+  /** Xyon Platforms support session opened with a company-issued code (temporary, audited). */
+  isSupport?: boolean;
   joinDate: string;
+}
+
+/** Company-side view of Xyon Platforms' temporary support access. */
+export interface SupportAccessInfo {
+  active: boolean;
+  until: string | null;
+  used: boolean;
+  grantedAt: string | null;
+  grantedBy: string | null;
+  reason: string | null;
+  maxHours: number;
+  history: { id: string; at: string; action: string; byName: string | null; method: string | null; path: string | null; reason: string | null; until: string | null }[];
 }
 
 export interface Payroll {

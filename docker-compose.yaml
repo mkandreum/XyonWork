@@ -43,7 +43,7 @@ services:
       # Meses que se guarda la IP/navegador en el registro de auditoría (el evento se conserva)
       - AUDIT_IP_RETENTION_MONTHS=${AUDIT_IP_RETENTION_MONTHS:-12}
       # Datos de Xyon como proveedor (encargado del tratamiento): aparecen en /privacidad y /aviso-legal
-      - XYON_PROVIDER_NAME=${XYON_PROVIDER_NAME:-}
+      - XYON_PROVIDER_NAME=${XYON_PROVIDER_NAME:-Xyon Platforms}
       - XYON_PROVIDER_TAX_ID=${XYON_PROVIDER_TAX_ID:-}
       - XYON_PROVIDER_ADDRESS=${XYON_PROVIDER_ADDRESS:-}
       - XYON_PROVIDER_EMAIL=${XYON_PROVIDER_EMAIL:-}

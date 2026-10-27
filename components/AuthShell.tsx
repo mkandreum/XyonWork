@@ -52,7 +52,7 @@ export const AuthShell: React.FC<AuthShellProps> = ({ headline, tagline, title, 
                     </div>
 
                     <p className="hidden lg:block text-sm text-white/70 animate-slide-up delay-300">
-                        &copy; {new Date().getFullYear()} XyonPlatforms
+                        &copy; {new Date().getFullYear()} Xyon Platforms
                     </p>
                 </div>
 

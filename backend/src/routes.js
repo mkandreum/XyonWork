@@ -7,6 +7,7 @@ const payrollController = require('./controllers/payrollController');
 const vacationController = require('./controllers/vacationController');
 const commonController = require('./controllers/commonController');
 const adminController = require('./controllers/adminController');
+const supportController = require('./controllers/supportController');
 const contentController = require('./controllers/contentController');
 const uploadController = require('./controllers/uploadController');
 const benefitsController = require('./controllers/benefitsController');
@@ -70,6 +71,8 @@ router.post('/auth/mfa/verify', authLimiter, mfaAccountLimiter, authController.v
 router.post('/auth/logout', authController.logout);
 router.post('/auth/forgot-password', passwordResetLimiter, passwordResetEmailLimiter, authController.forgotPassword);
 router.post('/auth/reset-password', passwordResetLimiter, authController.resetPassword);
+// Soporte de Xyon Platforms: canjea el código de un solo uso que da la empresa
+router.post('/auth/support-login', authLimiter, supportController.supportLogin);
 
 // Public endpoint for logo only (secure alternative to exposing all settings)
 router.get('/public/logo', async (req, res) => {
@@ -136,7 +139,8 @@ router.get('/public/legal', async (req, res) => {
             auditIpRetentionMonths: Math.max(1, parseInt(process.env.AUDIT_IP_RETENTION_MONTHS || '12', 10) || 12),
             fichajeRetentionYears: Math.max(4, parseInt(process.env.FICHAJE_RETENTION_YEARS || '4', 10) || 4),
             provider: {
-                name: process.env.XYON_PROVIDER_NAME || null,
+                // XyonWork es software de Xyon Platforms: el nombre siempre aparece; NIF y domicilio por instancia
+                name: process.env.XYON_PROVIDER_NAME || 'Xyon Platforms',
                 taxId: process.env.XYON_PROVIDER_TAX_ID || null,
                 address: process.env.XYON_PROVIDER_ADDRESS || null,
                 email: process.env.XYON_PROVIDER_EMAIL || null,
@@ -243,6 +247,9 @@ router.post('/admin/office-locations/:department', isAdmin, adminController.setO
 router.delete('/admin/office-locations/:department', isAdmin, adminController.deleteOfficeLocation);
 router.get('/admin/location-policy', isAdmin, adminController.getLocationPolicy);
 router.put('/admin/location-policy', isAdmin, adminController.setLocationPolicy);
+router.get('/admin/support-access', isAdmin, supportController.getSupportAccess);
+router.post('/admin/support-access', isAdmin, supportController.grantSupportAccess);
+router.delete('/admin/support-access', isAdmin, supportController.revokeSupportAccess);
 
 // Admin - Email Templates
 router.get('/admin/email-templates', isAdmin, requireFeature('emailTemplates'), emailTemplateController.getAll);

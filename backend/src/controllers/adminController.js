@@ -12,6 +12,7 @@ const plan = require('../services/plan');
 const Joi = require('joi');
 const { encryptSMTPPassword } = require('../utils/encryptionUtils');
 const { getAppBaseUrl, getConfiguredAppUrl } = require('../utils/appUrl');
+const { SUPPORT_EMAIL } = require('../services/supportAccess');
 
 const ensureDepartmentSetting = async (department) => {
     if (!department) return;
@@ -47,6 +48,8 @@ const ensureDepartmentSetting = async (department) => {
 exports.getUsers = async (req, res) => {
     try {
         const users = await prisma.user.findMany({
+            // La cuenta técnica del soporte de Xyon no es de la plantilla (services/supportAccess.js)
+            where: { email: { not: SUPPORT_EMAIL } },
             select: {
                 id: true,
                 name: true,
@@ -126,14 +129,16 @@ exports.updateUser = async (req, res) => {
         if (role && role !== 'ADMIN') {
             const current = await prisma.user.findUnique({ where: { id }, select: { role: true } });
             if (current && current.role === 'ADMIN') {
-                const adminCount = await prisma.user.count({ where: { role: 'ADMIN' } });
+                const adminCount = await prisma.user.count({ where: { role: 'ADMIN', email: { not: SUPPORT_EMAIL } } });
                 if (adminCount <= 1 || id === req.user.userId) {
                     return res.status(400).json({ error: 'No se puede quitar el rol ADMIN al ultimo administrador o a uno mismo' });
                 }
             }
         }
-        const before = await prisma.user.findUnique({ where: { id }, select: { role: true, active: true } });
+        const before = await prisma.user.findUnique({ where: { id }, select: { role: true, active: true, email: true } });
         if (!before) return res.status(404).json({ error: 'Usuario no encontrado' });
+        // La cuenta de soporte solo se gestiona desde Configuración → Soporte (nunca se activa a mano)
+        if (before.email === SUPPORT_EMAIL) return res.status(403).json({ error: 'La cuenta de soporte no se puede editar' });
         const planBlock = (role ? await plan.checkRole(role, before.role) : null)
             || (active === true && !before.active ? await plan.checkSeats() : null);
         if (planBlock) return res.status(403).json(planBlock);
@@ -269,8 +274,9 @@ exports.setUserActive = async (req, res) => {
         if (typeof active !== 'boolean') {
             return res.status(400).json({ error: 'El campo "active" (boolean) es obligatorio' });
         }
-        const target = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, active: true, name: true } });
+        const target = await prisma.user.findUnique({ where: { id }, select: { id: true, role: true, active: true, name: true, email: true } });
         if (!target) return res.status(404).json({ error: 'Usuario no encontrado' });
+        if (target.email === SUPPORT_EMAIL) return res.status(403).json({ error: 'La cuenta de soporte se gestiona desde Configuración → Soporte' });
 
         if (!active) {
             if (id === req.user.userId) {

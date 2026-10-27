@@ -74,6 +74,13 @@ export const UnifiedLayout: React.FC<{ children: React.ReactNode }> = ({ childre
             )}
 
             <a href="#main" className="skip-link">Saltar al contenido</a>
+            {/* Xyon Platforms support session: always visible, so nobody forgets it is open */}
+            {user?.isSupport && (
+                <div role="status" className="fixed top-0 inset-x-0 z-[60] flex items-center justify-center gap-3 px-4 py-1.5 bg-sun text-ink text-xs sm:text-sm font-extrabold">
+                    <span>Sesión de soporte de Xyon Platforms autorizada por la empresa · todo queda registrado</span>
+                    <button type="button" onClick={handleLogout} className="underline">Salir</button>
+                </div>
+            )}
             {/* Mobile / tablet top bar */}
             {!isDesktop && (
             <header className="lg:hidden fixed top-0 left-0 right-0 h-16 z-header px-4 sm:px-6 flex items-center justify-between bg-slate-50/85 dark:bg-slate-950/85 backdrop-blur-md">

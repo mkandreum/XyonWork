@@ -3,7 +3,8 @@
 **BORRADOR — revisión legal obligatoria**
 
 Entre **[EMPRESA CLIENTE]**, con NIF [ ], domicilio en [ ] ("el Responsable"), y
-**[XYON — razón social]**, con NIF [ ], domicilio en [ ] ("el Encargado").
+**Xyon Platforms** [razón social completa], con NIF [ ], domicilio en [ ] ("el Encargado"), titular
+del software XyonWork.
 
 ## 1. Objeto
 El Encargado presta al Responsable el servicio XyonWork (portal del empleado: registro de
@@ -37,6 +38,14 @@ g) Devolver o suprimir los datos al final (cláusula 12).
 h) Poner a disposición la información para demostrar el cumplimiento y permitir auditorías
 (cláusula 11).
 i) Informar si una instrucción infringe la normativa.
+j) **Acceso a los datos solo a petición del Responsable.** El Encargado no tiene cuenta propia en la
+instancia. Para soporte, un administrador del Responsable activa en Configuración → Soporte un
+acceso temporal (máximo 72 h, con motivo) y entrega al Encargado un código de un solo uso. El
+Responsable puede cerrarlo en cualquier momento y consulta en la misma pantalla cada acceso y cada
+acción realizada. Fuera de ese acceso, el personal técnico del Encargado solo interviene en la
+infraestructura (servidor, base de datos, copias) para mantenimiento, seguridad, incidencias graves o
+por obligación legal, sin consultar el contenido de los datos salvo que sea imprescindible, y lo
+comunica al Responsable.
 
 ## 6. Obligaciones del Responsable
 Base jurídica e información a la plantilla (aviso de privacidad); consulta a la representación legal
@@ -72,6 +81,11 @@ las copias tras [90] días, salvo obligación legal de conservación, con certif
 - HTTPS (HSTS), CSP, cabeceras de seguridad; sesión web en cookie HttpOnly; protección CSRF.
 - Verificación en dos pasos obligatoria para administradores; revocación de sesiones.
 - Nóminas y justificantes cifrados en reposo (AES-256-GCM); contraseña para abrir nóminas.
+- Campos sensibles cifrados en la base de datos (AES-256-GCM): teléfono, dirección y contacto de
+  emergencia, importes de nómina, justificaciones de retraso, motivos de ajuste y notas de horario.
+  No se cifran email, nombre, departamento ni horas de fichaje (necesarios para el servicio).
+- Acceso de soporte del Encargado solo con código temporal emitido por el Responsable, revocable y
+  registrado en su totalidad; la sesión de soporte no puede exportar la base de datos ni ampliar su acceso.
 - Registro de jornada con historial inalterable y cadena de integridad.
 - Auditoría inalterable de accesos y acciones sensibles.
 - Copias cifradas, retención y prueba de restauración.

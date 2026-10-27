@@ -44,6 +44,7 @@ const PAGES = [
     { to: '/aviso-legal', label: 'Aviso legal' },
     { to: '/cookies', label: 'Cookies' },
     { to: '/eliminar-cuenta', label: 'Eliminar cuenta' },
+    { to: '/privacidad-app', label: 'La app' },
 ];
 
 const Shell: React.FC<{ title: string; info: LegalInfo; children: React.ReactNode }> = ({ title, info, children }) => {
@@ -108,9 +109,26 @@ export const PrivacyPage: React.FC = () => {
                 {(l.dpoName || l.dpoEmail) && <li>Delegado/a de protección de datos: {l.dpoName}{l.dpoName && l.dpoEmail && ' · '}<Mail to={l.dpoEmail} fallback="" />.</li>}
             </ul>
             <p>
-                El proveedor de la aplicación{info.provider.name && <> (<b>{info.provider.name}</b>{info.provider.taxId && <>, NIF {info.provider.taxId}</>})</>} trata los datos solo
-                por cuenta de la empresa y siguiendo sus instrucciones, como encargado del tratamiento (art. 28 RGPD). Los datos se alojan en la Unión Europea.
+                El software XyonWork es de <b>{info.provider.name || 'Xyon Platforms'}</b>{info.provider.taxId && <> (NIF {info.provider.taxId})</>}, que aloja y mantiene el servicio
+                como encargado del tratamiento (art. 28 RGPD): trata los datos solo por cuenta de la empresa y siguiendo sus instrucciones, nunca para fines propios,
+                y no los cede ni los vende. Los datos se alojan en la Unión Europea.
             </p>
+
+            <H2>Cómo se protegen tus datos</H2>
+            <ul className="list-disc pl-5 space-y-1">
+                <li>Todo viaja cifrado (HTTPS).</li>
+                <li>
+                    Se guardan cifrados (AES-256): tu teléfono, dirección y contacto de emergencia, los importes de tus nóminas, las justificaciones
+                    y motivos que escribes, las nóminas y justificantes (pueden contener datos de salud), los secretos de acceso y las copias de seguridad.
+                    El nombre, el email y las horas de fichaje no se cifran porque hacen falta para iniciar sesión y calcular la jornada.
+                </li>
+                <li>
+                    {info.provider.name || 'Xyon Platforms'} solo accede a los datos cuando la empresa lo solicita expresamente para darle soporte: su
+                    administrador activa un acceso temporal con un código de un solo uso, puede cerrarlo cuando quiera y ve todo lo que hace el soporte.
+                    Su personal está obligado a la confidencialidad y no usa tus datos para nada más.
+                </li>
+                <li>Al terminar el contrato con la empresa, los datos se le devuelven o se borran, según indique.</li>
+            </ul>
 
             <H2>Qué datos, para qué, con qué base y cuánto tiempo</H2>
             <div className="overflow-x-auto">
@@ -220,15 +238,11 @@ export const LegalNoticePage: React.FC = () => {
                 Este portal es una herramienta interna de {company} para su plantilla: registro de jornada, ausencias, nóminas y comunicaciones.
                 El acceso está restringido a las personas autorizadas por la empresa con sus credenciales personales, que no deben compartirse.
             </p>
-            {info.provider.name && (
-                <>
-                    <H2>Proveedor del software</H2>
-                    <p>
-                        La aplicación la presta {info.provider.name}{info.provider.taxId && <>, NIF {info.provider.taxId}</>}{info.provider.address && <>, {info.provider.address}</>}
-                        {info.provider.email && <> (<Mail to={info.provider.email} />)</>}, que actúa como encargado del tratamiento de {companyEnd}.
-                    </p>
-                </>
-            )}
+            <H2>Proveedor del software</H2>
+            <p>
+                XyonWork es un software de {info.provider.name || 'Xyon Platforms'}{info.provider.taxId && <>, NIF {info.provider.taxId}</>}{info.provider.address && <>, {info.provider.address}</>}
+                {info.provider.email && <> (<Mail to={info.provider.email} />)</>}, que lo presta a {companyEnd} y actúa como encargado del tratamiento.
+            </p>
             <H2>Uso correcto</H2>
             <p>
                 Se debe usar el portal de buena fe y conforme a la ley y a las instrucciones de la empresa. Está prohibido intentar acceder a datos
@@ -236,7 +250,7 @@ export const LegalNoticePage: React.FC = () => {
             </p>
             <H2>Propiedad intelectual</H2>
             <p>
-                El software, su diseño y sus marcas pertenecen a su proveedor; los contenidos publicados por la empresa (comunicados, documentos,
+                El software XyonWork, su diseño y sus marcas pertenecen a {info.provider.name || 'Xyon Platforms'}; los contenidos publicados por la empresa (comunicados, documentos,
                 logotipo) pertenecen a {companyEnd}. No se permite su reproducción fuera del uso interno.
             </p>
             <H2>Responsabilidad</H2>
@@ -273,6 +287,38 @@ export const CookiesPage: React.FC = () => {
                 </table>
             </div>
             <p>Puedes borrar estos datos desde la configuración de tu navegador; el portal te pedirá iniciar sesión de nuevo.</p>
+        </Shell>
+    );
+};
+
+/**
+ * /privacidad-app — the app's own policy (Xyon Platforms), the same in every portal: it is the page
+ * Google Play links to and the one the Android app shows before a company is chosen.
+ */
+export const AppPrivacyPage: React.FC = () => {
+    const info = useLegalInfo();
+    const provider = info.provider.name || 'Xyon Platforms';
+    return (
+        <Shell title="Privacidad de la app XyonWork" info={info}>
+            <p>
+                XyonWork es un software de <b>{provider}</b>{info.provider.taxId && <> (NIF {info.provider.taxId})</>}. La app (web y Android) es la misma para
+                todas las empresas, pero <b>cada empresa tiene su propio portal y su propia base de datos</b>: al conectar la app con tu empresa
+                (código, dirección o QR), tus datos van solo al servidor de esa empresa.
+            </p>
+            <H2>Quién trata tus datos</H2>
+            <ul className="list-disc pl-5 space-y-1">
+                <li><b>Tu empresa</b> es la responsable. Su aviso completo está en su portal, en <Link className="font-bold text-blue-600 dark:text-blue-400" to="/privacidad">/privacidad</Link>, y en la app (inicio de sesión y Perfil → Seguridad, tus datos y privacidad).</li>
+                <li><b>{provider}</b> es el encargado del tratamiento: aloja y mantiene el servicio, no usa los datos para nada propio y solo accede cuando la empresa lo solicita, con acceso temporal y registrado.</li>
+            </ul>
+            <H2>Qué hace la app</H2>
+            <ul className="list-disc pl-5 space-y-1">
+                <li>Antes de conectar con una empresa no recoge datos personales: solo guarda en el móvil la dirección del portal elegido.</li>
+                <li>Ubicación: solo si tu empresa lo tiene activado y solo en el momento de fichar, nunca en segundo plano.</li>
+                <li>Sin publicidad, sin analítica de terceros y sin Firebase: los avisos llegan directamente desde el servidor de tu empresa.</li>
+                <li>Lo que guarda en el móvil queda en su almacenamiento privado (la sesión y los datos para usarla sin conexión, cifrados) y se borra al cerrar sesión.</li>
+            </ul>
+            <H2>Eliminar tu cuenta</H2>
+            <p>En el portal de tu empresa, en <Link className="font-bold text-blue-600 dark:text-blue-400" to="/eliminar-cuenta">/eliminar-cuenta</Link>.{info.provider.email && <> También puedes escribir a <Mail to={info.provider.email} /> y te pondremos en contacto con tu empresa.</>}</p>
         </Shell>
     );
 };

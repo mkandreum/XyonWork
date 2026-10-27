@@ -9,6 +9,8 @@ interface AuthContextType {
   /** Returns the MFA challenge when the account has two-step verification. */
   login: (email: string, password: string) => Promise<LoginResult>;
   completeMfa: (mfaToken: string, code: string) => Promise<void>;
+  /** Xyon Platforms support: one-time code issued by the company. */
+  supportLogin: (code: string) => Promise<void>;
   /** Replaces the stored user (profile changes, MFA enabled…). */
   updateUser: (user: User) => void;
   logout: () => void;
@@ -59,6 +61,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setUser(u);
   };
 
+  const supportLogin = async (code: string) => {
+    const { user: u } = await authService.supportLogin(code);
+    setUser(u);
+  };
+
   const updateUser = (u: User) => {
     localStorage.setItem('user', JSON.stringify(u));
     setUser(u);
@@ -71,7 +78,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   useEffect(() => {
-    if (!user) return;
+    // A support session never subscribes the technician's browser to the company's notices
+    if (!user || user.isSupport) return;
 
     ensurePushSubscription().catch((err) => {
       console.warn('Push subscription failed or skipped:', err);
@@ -79,7 +87,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   }, [user]);
 
   return (
-    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, completeMfa, updateUser, logout, isLoading }}>
+    <AuthContext.Provider value={{ user, isAuthenticated: !!user, login, completeMfa, supportLogin, updateUser, logout, isLoading }}>
       {children}
     </AuthContext.Provider>
   );

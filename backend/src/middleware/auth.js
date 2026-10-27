@@ -9,6 +9,8 @@ if (!JWT_SECRET) {
 
 const prisma = require('../lib/prisma');
 const { readSessionCookie, mfaRequiredForAdmin } = require('../services/session');
+const supportAccess = require('../services/supportAccess');
+const { logAudit } = require('../services/auditService');
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 // Rutas disponibles para un ADMIN que aún no ha activado la verificación en dos pasos
@@ -51,10 +53,14 @@ exports.authenticateToken = (req, res, next) => {
         try {
             const dbUser = await prisma.user.findUnique({
                 where: { id: String(payload.userId) },
-                select: { id: true, role: true, department: true, active: true, tokenVersion: true, mfaEnabled: true }
+                select: { id: true, email: true, role: true, department: true, active: true, tokenVersion: true, mfaEnabled: true }
             });
             if (!dbUser) {
                 return res.status(401).json({ error: 'User no longer exists', code: 'INVALID_TOKEN' });
+            }
+            // Sesión de soporte de Xyon Platforms: solo mientras la empresa mantenga el acceso activo
+            if (supportAccess.isSupportEmail(dbUser.email)) {
+                return supportSession(req, res, next, payload, dbUser);
             }
             if (dbUser.active === false) {
                 return res.status(401).json({ error: 'Account disabled', code: 'ACCOUNT_DISABLED' });
@@ -82,6 +88,33 @@ exports.authenticateToken = (req, res, next) => {
         }
     });
 };
+
+// Lo que el soporte de Xyon nunca puede hacer, aunque la empresa le haya dado acceso: tocar el propio
+// acceso de soporte, exportar la base de datos entera ni cambiar credenciales de la cuenta técnica.
+const SUPPORT_BLOCKED = [/^\/admin\/support-access/, /^\/admin\/export/, /^\/auth\/mfa\//, /^\/users\/change-password$/, /^\/users\/me\/export$/];
+// Lecturas periódicas de la interfaz: no aportan nada al registro
+const SUPPORT_QUIET = [/^\/notifications(\/|$)/, /^\/plan$/, /^\/version$/];
+
+async function supportSession(req, res, next, payload, dbUser) {
+    try {
+        const state = await supportAccess.getState();
+        if (!supportAccess.isActive(state) || (payload.tv || 0) !== (dbUser.tokenVersion || 0)) {
+            return res.status(401).json({ error: 'El acceso de soporte ha terminado', code: 'SUPPORT_EXPIRED' });
+        }
+        if (SUPPORT_BLOCKED.some(re => re.test(req.path))) {
+            return res.status(403).json({ error: 'No disponible en una sesión de soporte', code: 'SUPPORT_FORBIDDEN' });
+        }
+        req.user = { userId: dbUser.id, role: 'ADMIN', department: dbUser.department, support: true, mfaSetupRequired: false };
+        // Todo lo que hace el soporte queda registrado y la empresa lo ve (Configuración → Soporte)
+        if (!SUPPORT_QUIET.some(re => re.test(req.path))) {
+            void logAudit(dbUser.id, 'SUPPORT_REQUEST', 'SUPPORT', null, { method: req.method, path: req.path }, req);
+        }
+        next();
+    } catch (e) {
+        console.error('Support session check failed:', e);
+        res.status(500).json({ error: 'Authentication error' });
+    }
+}
 
 exports.isAdmin = (req, res, next) => {
     if (!req.user || req.user.role !== 'ADMIN') {

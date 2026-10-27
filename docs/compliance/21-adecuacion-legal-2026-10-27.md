@@ -38,6 +38,38 @@ actualizan al instante al fichar desde la app, al enviar fichajes sin conexión 
 instante», cuando se ficha desde la web (evento SSE `fichaje`). Guardan solo lo que muestran, en
 almacenamiento privado, y se borran al cerrar sesión. Al tocarlos se abre la app (nunca fichan solos).
 
+## Acceso de Xyon Platforms a los datos (añadido el mismo día)
+
+**Situación de partida:** Xyon gestiona el servidor y genera `ENCRYPTION_KEY`, así que técnicamente
+puede acceder a todo. La ley (RGPD art. 28, 29 y 32; LOPDGDD art. 5) no exige que el encargado no
+pueda ver los datos, pero prohíbe afirmar algo falso sobre ello (transparencia, art. 5.1.a RGPD;
+publicidad engañosa, Ley 3/1991). Decisión: **«Xyon solo accede cuando la empresa lo solicita»**,
+nunca «Xyon no puede acceder».
+
+| Medida | Implementación |
+|---|---|
+| Cifrado de campos sensibles | `services/fieldCrypto.js` (extensión de Prisma): teléfono, dirección, contacto de emergencia, importe de nómina (`amountEnc`), justificaciones, motivos de ajuste y notas. Datos antiguos se cifran al arrancar. No cifrable: email, nombre, departamento, horas de fichaje |
+| Sin cuenta de Xyon | Cuenta técnica `soporte@xyonplatforms.support` siempre dada de baja: no sale en listados, no cuenta en el plan, sin contraseña utilizable |
+| Acceso a petición | Configuración → Soporte: la empresa genera un código de un solo uso (1–72 h, con motivo), puede cerrarlo, y se avisa a los admins |
+| Entrada de Xyon | XyonWorkMonitor (xyonworkmonitor.xyoncloud.win, con contraseña) → Aplicaciones → botón **Soporte** del cliente → abre `https://<portal>/soporte#c=<código>`. El código va en el fragmento: no llega al monitor ni a ningún log; el monitor solo registra `[audit] support-open` |
+| Trazabilidad | Cada petición de la sesión de soporte va al registro de auditoría y la empresa la ve en la misma pantalla. Barra amarilla visible durante la sesión |
+| Límites | La sesión de soporte no puede exportar la base de datos, ni tocar el acceso de soporte, ni MFA/contraseña |
+
+Tests: `backend/test/privacyHardening.test.js`.
+
+**Qué es común a Xyon Platforms y qué es de cada empresa:** cada empresa tiene su portal, base de
+datos, clave y `/privacidad` (rellenada por su admin). Lo común es el software y la app: su política
+está en cada portal en `/privacidad-app` (es la URL para Google Play, p. ej.
+`https://work.xyoncloud.win/privacidad-app`) y la app la enlaza antes de elegir empresa.
+
+**Riesgo residual (honesto):** quien administra el servidor (Xyon) sigue pudiendo leer la base de
+datos y la clave. Se cubre con contrato (cláusula 5.j del DPA), confidencialidad y acceso restringido
+a la infraestructura. Solo una instalación en servidores del propio cliente elimina ese acceso.
+
+**Atención al alta:** la cuenta admin inicial se crea con `ADMIN_INITIAL_PASSWORD`, que conoce Xyon.
+Entregarla al cliente por un canal seguro y pedirle que cambie la contraseña y active el MFA en el
+primer acceso.
+
 ## Pendiente (no técnico)
 
 1. Rellenar **Configuración → Legal y privacidad** en cada instancia y las variables `XYON_PROVIDER_*`.

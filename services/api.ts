@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
-import type { AttendanceReportData, AttendanceReportParams, WorkMode, MonthlyClosing, TeamClosing, LocationPolicy } from '../types';
+import type { AttendanceReportData, AttendanceReportParams, WorkMode, MonthlyClosing, TeamClosing, LocationPolicy, SupportAccessInfo } from '../types';
 import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
@@ -138,6 +138,7 @@ api.interceptors.response.use(
         // Don't auto-logout on auth endpoints (login/register failures are expected)
         const isAuthRoute = requestUrl.includes('/auth/login') ||
             requestUrl.includes('/auth/mfa/') ||
+            requestUrl.includes('/auth/support-login') ||
             requestUrl.includes('/auth/register') ||
             requestUrl.includes('/auth/forgot-password') ||
             requestUrl.includes('/auth/reset-password');
@@ -175,6 +176,8 @@ export const authService = {
         const response = await api.post('/auth/mfa/verify', { mfaToken, code });
         return acceptSession(response.data);
     },
+    /** Xyon Platforms support: exchanges the one-time code the company gave for a temporary session. */
+    supportLogin: async (code: string) => acceptSession((await api.post('/auth/support-login', { code })).data),
     /** Stores a renewed session (password change, MFA on/off) returned by the server. */
     acceptSession,
     register: async (data: any) => {
@@ -514,6 +517,11 @@ export const adminService = {
     /** When the location is taken at clock-in: general → department → person, office and remote. */
     getLocationPolicy: async () => (await api.get<LocationPolicy & { geofencedDepartments: string[] }>('/admin/location-policy')).data,
     saveLocationPolicy: async (policy: LocationPolicy) => (await api.put<LocationPolicy>('/admin/location-policy', policy)).data,
+    /** Xyon Platforms support access: only when the company turns it on (temporary, audited). */
+    getSupportAccess: async () => (await api.get<SupportAccessInfo>('/admin/support-access')).data,
+    grantSupportAccess: async (hours: number, reason: string) =>
+        (await api.post<{ code: string; until: string; hours: number }>('/admin/support-access', { hours, reason })).data,
+    revokeSupportAccess: async () => (await api.delete('/admin/support-access')).data,
     updateSettings: async (data: any) => {
         const response = await api.put<any>('/admin/settings', data);
         return response.data;

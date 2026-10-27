@@ -6,20 +6,23 @@ import { EmailTemplatesPanel } from '../../components/EmailTemplatesPanel';
 import { InviteCodesPanel } from '../../components/InviteCodesPanel';
 import { ImageUploadField } from '../../components/ImageUploadField';
 import { Tabs, TabItem } from '../../components/Tabs';
-import { Mail, User, Key, Clock, Smartphone, Archive, Scale, MapPin } from 'lucide-react';
+import { Mail, User, Key, Clock, Smartphone, Archive, Scale, MapPin, LifeBuoy } from 'lucide-react';
 import { LegalSettingsPanel } from '../../components/LegalSettingsPanel';
+import { SupportAccessPanel } from '../../components/SupportAccessPanel';
+import { useAuth } from '../../context/AuthContext';
 import { LocationPolicyPanel } from '../../components/LocationPolicyPanel';
 import { ExportPanel } from '../../components/ExportPanel';
 import { usePlan } from '../../hooks/usePlan';
 import { AppConnectPanel } from '../../components/AppConnectPanel';
 import { LoadingState } from '../../components/PageState';
 
-type SettingsTab = 'general' | 'legal' | 'location' | 'smtp' | 'invites' | 'schedules' | 'email-templates' | 'app' | 'backups';
+type SettingsTab = 'general' | 'legal' | 'location' | 'support' | 'smtp' | 'invites' | 'schedules' | 'email-templates' | 'app' | 'backups';
 
 const TABS: TabItem<SettingsTab>[] = [
     { id: 'general', label: 'Apariencia', icon: User },
     { id: 'legal', label: 'Legal y privacidad', icon: Scale },
     { id: 'location', label: 'Ubicación', icon: MapPin },
+    { id: 'support', label: 'Soporte', icon: LifeBuoy },
     { id: 'smtp', label: 'SMTP email', icon: Mail },
     { id: 'schedules', label: 'Horarios', icon: Clock },
     { id: 'email-templates', label: 'Plantillas de email', icon: Mail },
@@ -56,6 +59,7 @@ export const AdminSettings: React.FC = () => {
     const [settings, setSettings] = useState<{ [key: string]: string }>({});
     const [activeTab, setActiveTab] = useState<SettingsTab>('general');
     const { has } = usePlan();
+    const { user } = useAuth();
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -92,7 +96,10 @@ export const AdminSettings: React.FC = () => {
         <div className="space-y-6">
             <h1 className="page-title animate-slide-up">Configuración global</h1>
 
-            <Tabs<SettingsTab> tabs={TABS.filter(t => t.id !== 'email-templates' || has('emailTemplates'))} active={activeTab} onChange={setActiveTab} label="Secciones de configuración" />
+            <Tabs<SettingsTab>
+                // The support session itself never sees (or extends) its own access
+                tabs={TABS.filter(t => (t.id !== 'email-templates' || has('emailTemplates')) && (t.id !== 'support' || !user?.isSupport))}
+                active={activeTab} onChange={setActiveTab} label="Secciones de configuración" />
 
             <div className="card p-4 sm:p-6 animate-slide-up delay-75">
                 {activeTab === 'general' && (
@@ -175,6 +182,7 @@ export const AdminSettings: React.FC = () => {
                     </form>
                 )}
                 {activeTab === 'location' && <LocationPolicyPanel />}
+                {activeTab === 'support' && !user?.isSupport && <SupportAccessPanel />}
                 {activeTab === 'invites' && <InviteCodesPanel />}
                 {activeTab === 'email-templates' && has('emailTemplates') && <EmailTemplatesPanel />}
                 {activeTab === 'schedules' && <ScheduleSettings />}

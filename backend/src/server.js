@@ -502,6 +502,16 @@ Promise.all([
     setTimeout(purgeGeo, 60 * 1000);
     setInterval(purgeGeo, 24 * 60 * 60 * 1000);
 
+    // Datos sensibles que sigan en claro en la base de datos (versiones anteriores): se cifran una vez
+    setTimeout(async () => {
+        try {
+            const n = await require('./services/fieldCrypto').encryptExisting(require('./lib/prisma'));
+            if (n) console.log(`🔐 [db] ${n} campos sensibles cifrados`);
+        } catch (e) {
+            console.error('🔐 [db] cifrado de campos fallido:', e.message);
+        }
+    }, 30 * 1000);
+
     // IP y navegador de la auditoría: se borran a los AUDIT_IP_RETENTION_MONTHS (12 por defecto)
     const anonymizeAudit = () => require('./services/auditService').anonymizeOldAuditIps();
     setTimeout(anonymizeAudit, 90 * 1000);
