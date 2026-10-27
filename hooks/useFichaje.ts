@@ -1,16 +1,16 @@
 import { useState, useEffect, useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { fichajeService } from '../services/api';
-import { Fichaje, FichajeTipo, TurnoInfo, WorkMode } from '../types';
+import { Fichaje, FichajeTipo, LocationFlags, TurnoInfo, WorkMode } from '../types';
 import { haptic } from '../utils/haptics';
 
 type Coords = { latitude?: number; longitude?: number; accuracy?: number };
 
 /**
- * Office clock-in: browsers must send the location too when the department has a
- * geofence (the Android app already does). Home mode never sends it.
+ * Location at clock-in, only when the company takes it for this person in this work mode
+ * (status.location, decided by the admin). Otherwise the browser is never asked.
  */
-const getOfficePosition = (): Promise<Coords> => {
+const getPosition = (): Promise<Coords> => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) return Promise.resolve({});
     return new Promise((resolve) => {
         navigator.geolocation.getCurrentPosition(
@@ -37,10 +37,12 @@ export const useFichaje = () => {
     const [missingExit, setMissingExit] = useState<Fichaje | null>(null);
     // The open entry itself: a night shift started yesterday, so it is not in today's list
     const [currentFichaje, setCurrentFichaje] = useState<Fichaje | null>(null);
+    const [location, setLocation] = useState<LocationFlags>({});
 
     const loadStatus = useCallback(async () => {
         try {
             const status = await fichajeService.getCurrent();
+            setLocation(status.location ?? {});
             setHasActiveEntry(status.hasActiveEntry);
             setCurrentFichaje(status.hasActiveEntry ? status.currentFichaje ?? null : null);
             setMissingExit(status.missingExit ?? null);
@@ -92,7 +94,8 @@ export const useFichaje = () => {
         setSubmitting(true);
         try {
             const tipo = hasActiveEntry ? FichajeTipo.SALIDA : FichajeTipo.ENTRADA;
-            const coords = workMode === 'OFFICE' ? await getOfficePosition() : {};
+            const wanted = workMode === 'REMOTE' ? location.remote : location.office;
+            const coords = wanted ? await getPosition() : {};
             const result = await fichajeService.create(tipo, workMode, coords);
 
             setHasActiveEntry(result.status.hasActiveEntry);
@@ -128,7 +131,7 @@ export const useFichaje = () => {
         } finally {
             setSubmitting(false);
         }
-    }, [hasActiveEntry, reloadToday]);
+    }, [hasActiveEntry, reloadToday, location]);
 
-    return { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday };
+    return { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, location, toggleFichaje, reloadToday };
 };

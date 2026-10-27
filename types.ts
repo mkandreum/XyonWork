@@ -292,6 +292,18 @@ export interface FichajeStatus {
   turno?: TurnoInfo | null;
   /** Entry from a previous day with no exit afterwards (forgot to clock out). */
   missingExit?: Fichaje | null;
+  /** Whether the company takes the location at clock-in for this person, per work mode. */
+  location?: LocationFlags;
+}
+
+/** true = the location is taken at clock-in in that mode. */
+export interface LocationFlags { office?: boolean; remote?: boolean }
+
+/** Company location policy: the most specific level wins (person > department > general). */
+export interface LocationPolicy {
+  defaults: { office: boolean; remote: boolean };
+  departments: Record<string, LocationFlags>;
+  users: Record<string, LocationFlags>;
 }
 
 export interface FichajeDayStats {

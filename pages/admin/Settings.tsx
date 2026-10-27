@@ -6,16 +6,20 @@ import { EmailTemplatesPanel } from '../../components/EmailTemplatesPanel';
 import { InviteCodesPanel } from '../../components/InviteCodesPanel';
 import { ImageUploadField } from '../../components/ImageUploadField';
 import { Tabs, TabItem } from '../../components/Tabs';
-import { Mail, User, Key, Clock, Smartphone, Archive } from 'lucide-react';
+import { Mail, User, Key, Clock, Smartphone, Archive, Scale, MapPin } from 'lucide-react';
+import { LegalSettingsPanel } from '../../components/LegalSettingsPanel';
+import { LocationPolicyPanel } from '../../components/LocationPolicyPanel';
 import { ExportPanel } from '../../components/ExportPanel';
 import { usePlan } from '../../hooks/usePlan';
 import { AppConnectPanel } from '../../components/AppConnectPanel';
 import { LoadingState } from '../../components/PageState';
 
-type SettingsTab = 'general' | 'smtp' | 'invites' | 'schedules' | 'email-templates' | 'app' | 'backups';
+type SettingsTab = 'general' | 'legal' | 'location' | 'smtp' | 'invites' | 'schedules' | 'email-templates' | 'app' | 'backups';
 
 const TABS: TabItem<SettingsTab>[] = [
     { id: 'general', label: 'Apariencia', icon: User },
+    { id: 'legal', label: 'Legal y privacidad', icon: Scale },
+    { id: 'location', label: 'Ubicación', icon: MapPin },
     { id: 'smtp', label: 'SMTP email', icon: Mail },
     { id: 'schedules', label: 'Horarios', icon: Clock },
     { id: 'email-templates', label: 'Plantillas de email', icon: Mail },
@@ -116,7 +120,7 @@ export const AdminSettings: React.FC = () => {
                                     placeholder="privacidad@tuempresa.com"
                                     className="field"
                                 />
-                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Aparece en el aviso de privacidad (/privacidad) para que la plantilla ejerza sus derechos.</p>
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Aparece en el aviso de privacidad (/privacidad) para que la plantilla ejerza sus derechos. El resto de datos legales, en la pestaña «Legal y privacidad».</p>
                             </div>
                             <div>
                                 <label className="label" htmlFor="vacationPolicyText">Política de vacaciones (texto visible para la plantilla)</label>
@@ -164,6 +168,13 @@ export const AdminSettings: React.FC = () => {
                     </form>
                 )}
 
+                {activeTab === 'legal' && (
+                    <form onSubmit={handleSave} className="space-y-6">
+                        <LegalSettingsPanel settings={settings} setSetting={setSetting} />
+                        <SaveBar saving={isSaving} label="Guardar datos legales" />
+                    </form>
+                )}
+                {activeTab === 'location' && <LocationPolicyPanel />}
                 {activeTab === 'invites' && <InviteCodesPanel />}
                 {activeTab === 'email-templates' && has('emailTemplates') && <EmailTemplatesPanel />}
                 {activeTab === 'schedules' && <ScheduleSettings />}

@@ -40,6 +40,13 @@ services:
       - MFA_REQUIRED_FOR_ADMIN=${MFA_REQUIRED_FOR_ADMIN:-true}
       # Días que se guarda la ubicación de un fichaje en oficina (minimización RGPD)
       - GEO_RETENTION_DAYS=${GEO_RETENTION_DAYS:-30}
+      # Meses que se guarda la IP/navegador en el registro de auditoría (el evento se conserva)
+      - AUDIT_IP_RETENTION_MONTHS=${AUDIT_IP_RETENTION_MONTHS:-12}
+      # Datos de Xyon como proveedor (encargado del tratamiento): aparecen en /privacidad y /aviso-legal
+      - XYON_PROVIDER_NAME=${XYON_PROVIDER_NAME:-}
+      - XYON_PROVIDER_TAX_ID=${XYON_PROVIDER_TAX_ID:-}
+      - XYON_PROVIDER_ADDRESS=${XYON_PROVIDER_ADDRESS:-}
+      - XYON_PROVIDER_EMAIL=${XYON_PROVIDER_EMAIL:-}
       # Plan contratado: basico | profesional | empresa (docs/compliance/18-planes.md).
       # Sin definir = empresa (todo activo), para no quitar nada a instancias ya desplegadas.
       - XYON_PLAN=${XYON_PLAN:-empresa}

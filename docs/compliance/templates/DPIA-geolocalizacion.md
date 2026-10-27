@@ -20,7 +20,14 @@
 | Base jurídica | ET 34.9 / RDL 8/2019; contrato; interés legítimo si se justifica |
 | Destinatarios | Cliente, managers autorizados, Xyon (soporte), backups |
 | Transferencias | [Proveedor hosting/backups] |
-| Retención | [Definir; recomendado mínimo y 4 años para registro] |
+| Retención | Ubicación: `GEO_RETENTION_DAYS` (30 días por defecto, borrado automático); hora del fichaje: 4 años |
+| Alcance configurado | Configuración → Ubicación: [general / departamentos / personas] en [oficina / teletrabajo] |
+
+> **Teletrabajo:** registrar la ubicación en teletrabajo trata datos del domicilio. Solo debe activarse
+> si se justifica aquí que es imprescindible y proporcionado, con información a la plantilla y a la
+> representación legal (art. 90 LOPDGDD, art. 17 Ley 10/2021). Por defecto está desactivado y, sin
+> configuración, la aplicación no toma la ubicación en ninguna modalidad (salvo departamentos con
+> ubicación de oficina ya configurada, en oficina).
 
 ## 2. Necesidad y proporcionalidad
 

@@ -7,6 +7,16 @@ de trabajo a distancia, LSSI-CE (Ley 34/2002), política de Google Play.
 Los textos describen lo que la aplicación hace realmente (ver `docs/compliance/02-data-map-ropa.md`).
 Los campos entre `[corchetes]` los rellena Xyon o el cliente.
 
+**En la aplicación (desde 2026-10-27)** el cliente no tiene que editar textos: en **Configuración →
+Legal y privacidad** rellena razón social, NIF, domicilio, datos registrales, contacto de privacidad,
+DPD, destinatarios (gestoría, TGSS, AEAT, Inspección, RLT, mutua…), años de conservación de nóminas,
+juzgados e información adicional. Con eso se generan solas `/privacidad` (art. 13 RGPD completo),
+`/aviso-legal` (art. 10 LSSI), `/cookies` y `/eliminar-cuenta`, enlazadas desde el login web y app.
+Los datos de Xyon como proveedor se configuran por instancia con `XYON_PROVIDER_NAME`,
+`XYON_PROVIDER_TAX_ID`, `XYON_PROVIDER_ADDRESS` y `XYON_PROVIDER_EMAIL`.
+Cuándo se registra la ubicación al fichar se decide en **Configuración → Ubicación** (general,
+departamento o persona; oficina y teletrabajo) y el aviso de privacidad se adapta a lo elegido.
+
 | Documento | Quién lo usa | Para qué |
 |---|---|---|
 | `01-contrato-encargado-dpa.md` | Xyon ↔ cliente | Contrato de encargado del tratamiento (art. 28 RGPD) |

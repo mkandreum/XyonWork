@@ -111,6 +111,44 @@ router.get('/public/logo', async (req, res) => {
 });
 
 /**
+ * GET /api/public/legal — datos para el aviso de privacidad, el aviso legal y las cookies
+ * (públicos por definición: art. 13 RGPD y art. 10 LSSI). Solo las claves "legal.*" que rellena
+ * el admin, el contacto de privacidad, si se usa la ubicación y los datos del proveedor (encargado).
+ */
+router.get('/public/legal', async (req, res) => {
+    try {
+        const prisma = require('./lib/prisma');
+        const rows = await prisma.globalSettings.findMany({
+            where: { OR: [{ key: { startsWith: 'legal.' } }, { key: { in: ['companyName', 'privacyEmail'] } }] }
+        });
+        const map = Object.fromEntries(rows.map(r => [r.key, r.value]));
+        const legal = {};
+        for (const [k, v] of Object.entries(map)) if (k.startsWith('legal.')) legal[k.slice(6)] = v;
+        let location = { office: false, remote: false };
+        try { location = await require('./services/locationPolicyService').summary(); } catch (e) { /* aviso genérico */ }
+        res.setHeader('Cache-Control', 'public, max-age=60');
+        res.json({
+            companyName: map.companyName || 'XyonWork',
+            privacyEmail: map.privacyEmail || null,
+            legal,
+            location,
+            geoRetentionDays: Math.max(1, parseInt(process.env.GEO_RETENTION_DAYS || '30', 10) || 30),
+            auditIpRetentionMonths: Math.max(1, parseInt(process.env.AUDIT_IP_RETENTION_MONTHS || '12', 10) || 12),
+            fichajeRetentionYears: Math.max(4, parseInt(process.env.FICHAJE_RETENTION_YEARS || '4', 10) || 4),
+            provider: {
+                name: process.env.XYON_PROVIDER_NAME || null,
+                taxId: process.env.XYON_PROVIDER_TAX_ID || null,
+                address: process.env.XYON_PROVIDER_ADDRESS || null,
+                email: process.env.XYON_PROVIDER_EMAIL || null,
+            },
+        });
+    } catch (error) {
+        console.error('Error fetching legal info:', error);
+        res.status(500).json({ error: 'Failed to fetch legal info' });
+    }
+});
+
+/**
  * GET /api/public/instance — identifies this company server for the Android "Conecta con tu
  * empresa" screen (code / URL / QR). Only what is shown before login: no departments or settings.
  */
@@ -203,6 +241,8 @@ router.delete('/admin/invites/:id', isAdmin, adminController.revokeInviteCode);
 router.get('/admin/office-locations', isAdmin, adminController.getOfficeLocations);
 router.post('/admin/office-locations/:department', isAdmin, adminController.setOfficeLocation);
 router.delete('/admin/office-locations/:department', isAdmin, adminController.deleteOfficeLocation);
+router.get('/admin/location-policy', isAdmin, adminController.getLocationPolicy);
+router.put('/admin/location-policy', isAdmin, adminController.setLocationPolicy);
 
 // Admin - Email Templates
 router.get('/admin/email-templates', isAdmin, requireFeature('emailTemplates'), emailTemplateController.getAll);

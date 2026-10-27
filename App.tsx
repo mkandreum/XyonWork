@@ -85,6 +85,7 @@ const AppRoutes = () => {
             <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/privacidad" element={<PrivacyPage />} />
             <Route path="/cookies" element={<CookiesPage />} />
+            <Route path="/aviso-legal" element={<LegalNoticePage />} />
             <Route path="/eliminar-cuenta" element={<DeleteAccountPage />} />
 
             {/* Admin Routes */}
@@ -208,7 +209,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Toaster } from 'react-hot-toast';
 import { PayrollUnlockDialog } from './components/PayrollUnlockDialog';
 import { MfaSettings } from './components/MfaSettings';
-import { PrivacyPage, CookiesPage, DeleteAccountPage } from './pages/Legal';
+import { PrivacyPage, CookiesPage, DeleteAccountPage, LegalNoticePage } from './pages/Legal';
 import { PlanGate } from './components/PlanGate';
 
 function App() {

@@ -596,6 +596,10 @@ exports.updateSettings = async (req, res) => {
             }
         }
         if (settings.smtpPass === SECRET_MASK) delete settings.smtpPass;
+        // Tienen su propio endpoint: el formulario general reenvía lo leído al abrir y los pisaría
+        for (const k of Object.keys(settings)) {
+            if (k === 'locationPolicy' || k.startsWith('officeLocation_')) delete settings[k];
+        }
         const keys = Object.keys(settings);
 
         // Cifrar contraseña SMTP si está presente
@@ -844,6 +848,38 @@ exports.deleteOfficeLocation = async (req, res) => {
         }
         console.error('Delete office location error:', error);
         res.status(500).json({ error: 'Failed to delete office location' });
+    }
+};
+
+// --- Política de ubicación al fichar (art. 90 LOPDGDD) ---
+
+/** GET /api/admin/location-policy — { defaults, departments, users } + departamentos con geovalla. */
+exports.getLocationPolicy = async (req, res) => {
+    try {
+        const locationPolicy = require('../services/locationPolicyService');
+        const policy = await locationPolicy.getPolicy();
+        const geo = await prisma.globalSettings.findMany({ where: { key: { startsWith: 'officeLocation_' } }, select: { key: true } });
+        res.json({ ...policy, geofencedDepartments: geo.map(g => g.key.replace('officeLocation_', '')) });
+    } catch (error) {
+        console.error('Get location policy error:', error);
+        res.status(500).json({ error: 'Failed to fetch location policy' });
+    }
+};
+
+/** PUT /api/admin/location-policy — sustituye la política entera (se normaliza a booleanos). */
+exports.setLocationPolicy = async (req, res) => {
+    try {
+        const locationPolicy = require('../services/locationPolicyService');
+        const saved = await locationPolicy.savePolicy(req.body);
+        // Quién cambió cuándo se toma la ubicación: dato relevante para la plantilla y la RLT
+        await logAudit(req.user.userId, AUDIT_ACTIONS.SETTINGS_CHANGED, 'SETTINGS', locationPolicy.KEY, {
+            keys: [locationPolicy.KEY], defaults: saved.defaults,
+            departments: Object.keys(saved.departments).length, users: Object.keys(saved.users).length,
+        }, req);
+        res.json(saved);
+    } catch (error) {
+        console.error('Set location policy error:', error);
+        res.status(500).json({ error: 'Failed to save location policy' });
     }
 };
 

@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { User, Payroll, VacationRequest, NewsItem, Notification, Event, Holiday, DepartmentBenefits, UserBenefitsBalance, GlobalSettings, AdminStats, Fichaje, FichajeTipo, FichajeStatus, FichajeDayStats, DepartmentSchedule, LateArrivalNotification, InvitationCode, PushSubscriptionPayload, FichajeAdjustment, FichajeAdjustmentStatus, TurnoInfo } from '../types';
-import type { AttendanceReportData, AttendanceReportParams, WorkMode, MonthlyClosing, TeamClosing } from '../types';
+import type { AttendanceReportData, AttendanceReportParams, WorkMode, MonthlyClosing, TeamClosing, LocationPolicy } from '../types';
 import { clearPayrollUnlock } from '../utils/payrollUnlock';
 
 // The API URL will depend on where the backend is served. 
@@ -511,6 +511,9 @@ export const adminService = {
         const response = await api.get<any>('/admin/settings');
         return response.data;
     },
+    /** When the location is taken at clock-in: general → department → person, office and remote. */
+    getLocationPolicy: async () => (await api.get<LocationPolicy & { geofencedDepartments: string[] }>('/admin/location-policy')).data,
+    saveLocationPolicy: async (policy: LocationPolicy) => (await api.put<LocationPolicy>('/admin/location-policy', policy)).data,
     updateSettings: async (data: any) => {
         const response = await api.put<any>('/admin/settings', data);
         return response.data;
@@ -588,7 +591,7 @@ export const managerService = {
 };
 
 export const fichajeService = {
-    /** workMode: OFFICE (oficina) or REMOTE (teletrabajo, no location is sent or stored). */
+    /** workMode: OFFICE (oficina) or REMOTE (teletrabajo); coords only when the company takes the location in that mode. */
     create: async (
         tipo: FichajeTipo,
         workMode: WorkMode = 'OFFICE',

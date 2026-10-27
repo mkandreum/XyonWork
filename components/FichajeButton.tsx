@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { LogIn, LogOut, Loader2, Clock, ChevronDown, AlertCircle, Pencil } from 'lucide-react';
+import { LogIn, LogOut, Loader2, Clock, ChevronDown, AlertCircle, Pencil, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { Fichaje, TurnoInfo, WorkMode } from '../types';
 import { AdjustFichajeModal } from './AdjustFichajeModal';
@@ -111,7 +112,7 @@ const TodayFichajesPanel: React.FC<{ fichajes: Fichaje[]; onAdjust?: (f: Fichaje
  * between out/in states with a spring, plus a sparkle burst on success. Sits on a blue field.
  */
 export const FichajeButton: React.FC = () => {
-    const { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, toggleFichaje, reloadToday } = useFichaje();
+    const { checking, submitting, hasActiveEntry, currentFichaje, currentTurno, todayFichajes, missingExit, location, toggleFichaje, reloadToday } = useFichaje();
     // Office / home: remembered per device; while clocked in it shows the mode of the open entry
     const [workMode, setWorkMode] = useState<WorkMode>(() => {
         try { return localStorage.getItem('workMode') === 'REMOTE' ? 'REMOTE' : 'OFFICE'; } catch { return 'OFFICE'; }
@@ -225,6 +226,12 @@ export const FichajeButton: React.FC = () => {
             <div className="mt-4" title={hasActiveEntry ? 'La modalidad se elige al fichar la entrada' : undefined}>
                 <WorkModeSwitch value={shownMode} onChange={chooseWorkMode} disabled={hasActiveEntry || busy} />
             </div>
+            {/* Información previa (art. 90 LOPDGDD): se avisa antes de fichar si se tomará la ubicación */}
+            {!hasActiveEntry && (shownMode === 'REMOTE' ? location.remote : location.office) && (
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-white/85">
+                    <MapPin size={13} aria-hidden="true" /> Tu empresa registra la ubicación al fichar. <Link to="/privacidad" className="underline">Más info</Link>
+                </p>
+            )}
 
             <div className="w-full max-w-sm mt-5 flex flex-col gap-3">
                 {missingExit && (

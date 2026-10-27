@@ -186,6 +186,33 @@ const cleanOldAuditLogs = async (daysToKeep = 365) => {
 };
 
 /**
+ * Limitación del plazo (art. 5.1.e RGPD): borra la IP y el navegador de los registros con más de
+ * AUDIT_IP_RETENTION_MONTHS meses (12 por defecto). El evento se conserva. El trigger solo
+ * permite este UPDATE dentro de la transacción (prisma/migrations/014_audit_ip_retention.sql).
+ * @returns {Promise<number>} registros anonimizados
+ */
+const anonymizeOldAuditIps = async (months = parseInt(process.env.AUDIT_IP_RETENTION_MONTHS || '12', 10) || 12) => {
+    try {
+        const cutoff = new Date();
+        cutoff.setMonth(cutoff.getMonth() - Math.max(1, months));
+        const count = await prisma.$transaction(async (tx) => {
+            await tx.$executeRawUnsafe(`SELECT set_config('xyon.audit_anonymize', 'on', true)`);
+            return tx.$executeRawUnsafe(
+                `UPDATE "AuditLog" SET "ip" = NULL, "metadata" = "metadata" - 'ip' - 'userAgent'
+                 WHERE "createdAt" < $1
+                   AND ("ip" IS NOT NULL OR ("metadata" ->> 'ip') IS NOT NULL OR ("metadata" ->> 'userAgent') IS NOT NULL)`,
+                cutoff
+            );
+        });
+        if (count) console.log(`🕶️ [AUDIT] IP/navegador eliminados de ${count} registros de más de ${months} meses`);
+        return count;
+    } catch (error) {
+        console.error('Error anonymizing audit IPs:', error.message);
+        return 0;
+    }
+};
+
+/**
  * Wrapper para auditar descarga de nómina
  */
 const auditPayrollDownload = async (userId, payrollId, req = null) => {
@@ -212,6 +239,7 @@ module.exports = {
     logAudit,
     getAuditLogs,
     cleanOldAuditLogs,
+    anonymizeOldAuditIps,
     auditPayrollDownload,
     AUDIT_ACTIONS
 };

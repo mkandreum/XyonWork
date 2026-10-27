@@ -99,7 +99,7 @@ export const LoginPage: React.FC = () => {
             Regístrate
           </Link>
           <span className="block mt-3 text-xs text-slate-500 dark:text-slate-400">
-            <Link to="/privacidad" className="underline">Privacidad</Link> · <Link to="/cookies" className="underline">Cookies</Link>
+            <Link to="/privacidad" className="underline">Privacidad</Link> · <Link to="/aviso-legal" className="underline">Aviso legal</Link> · <Link to="/cookies" className="underline">Cookies</Link>
           </span>
         </>
       }

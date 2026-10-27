@@ -22,6 +22,8 @@ const {
 const { selectClosestShift, resolveShiftForDay, loadAssignmentMaps } = require('../services/shiftAssignmentService');
 const { logAudit, AUDIT_ACTIONS } = require('../services/auditService');
 const { validateFichajeLocation } = require('../utils/gpsUtils');
+const locationPolicy = require('../services/locationPolicyService');
+const realtime = require('../services/realtime');
 const { loadOverrideMap, applyOverrideToShift } = require('../services/scheduleOverrideService');
 
 // Custom error class for validation errors
@@ -53,10 +55,6 @@ exports.createFichaje = async (req, res) => {
         }
         // Oficina o teletrabajo (por defecto oficina, como hasta ahora)
         const workMode = req.body.workMode === 'REMOTE' ? 'REMOTE' : 'OFFICE';
-        if (workMode === 'REMOTE') {
-            // En casa no se valida ni se guarda la ubicación: sería la del domicilio
-            latitude = undefined; longitude = undefined; accuracy = undefined;
-        }
 
         // Fichaje hecho sin conexión en la app: llega después con la hora del dispositivo.
         // Se acepta dentro de un margen y queda marcado (source APP_OFFLINE) para que sea trazable.
@@ -109,7 +107,16 @@ exports.createFichaje = async (req, res) => {
 
             let gpsValidation = { valid: true, distance: null, message: null };
 
-            if (workMode === 'OFFICE' && officeLocationSetting && officeLocationSetting.value) {
+            // Minimización (art. 5.1.c RGPD, art. 90 LOPDGDD): la ubicación solo se guarda si la
+            // empresa la ha activado para esta persona y modalidad; si no, se descarta lo que llegue.
+            const policy = locationPolicy.resolve(await locationPolicy.getPolicy(tx), {
+                userId, department: user.department, hasGeofence: !!officeLocationSetting?.value,
+            });
+            const takeLocation = workMode === 'REMOTE' ? policy.remote : policy.office;
+            if (!takeLocation) { latitude = undefined; longitude = undefined; accuracy = undefined; }
+
+            // La geovalla solo se comprueba en oficina; en teletrabajo la ubicación solo se registra
+            if (workMode === 'OFFICE' && takeLocation && officeLocationSetting && officeLocationSetting.value) {
                 let officeLocation = null;
                 try {
                     officeLocation = JSON.parse(officeLocationSetting.value);
@@ -199,8 +206,11 @@ exports.createFichaje = async (req, res) => {
                 }
             });
 
-            return { fichaje, department: user.department, gpsValidation };
+            return { fichaje, department: user.department, gpsValidation, location: policy };
         });
+
+        // Otros dispositivos de la persona (widget de la app, otra pestaña) se enteran al momento
+        try { realtime.publish(userId, 'fichaje', { tipo, at: result.fichaje.timestamp }); } catch (e) { /* sin conexiones */ }
 
         if (result.duplicate) {
             return res.json({
@@ -275,7 +285,8 @@ exports.createFichaje = async (req, res) => {
             fichaje: result.fichaje,
             status: {
                 hasActiveEntry,
-                currentFichaje: hasActiveEntry ? result.fichaje : null
+                currentFichaje: hasActiveEntry ? result.fichaje : null,
+                location: result.location
             },
             turno: turnoInfo,
             assignedShift,
@@ -347,11 +358,21 @@ exports.getCurrentFichaje = async (req, res) => {
         // Entrada demasiado antigua para ser una jornada en curso: salida olvidada
         const missingExit = lastFichaje?.tipo === FichajeTipo.ENTRADA && !hasActiveEntry ? lastFichaje : null;
 
+        // Si hay que pedir la ubicación al fichar en cada modalidad: los clientes no la piden si no
+        let location = { office: false, remote: false };
+        try {
+            const me = await prisma.user.findUnique({ where: { id: userId }, select: { department: true } });
+            location = await locationPolicy.forUser(userId, me?.department);
+        } catch (e) {
+            console.error('Error resolving location policy:', e);
+        }
+
         res.json({
             hasActiveEntry,
             currentFichaje: hasActiveEntry ? lastFichaje : null,
             turno: turnoInfo,
-            missingExit
+            missingExit,
+            location
         });
     } catch (error) {
         console.error('Error getting current fichaje:', error);
