@@ -128,6 +128,8 @@ exports.register = async (req, res) => {
         // El departamento y el puesto no los elige el empleado: los asigna RRHH tras el alta
         const { name, password, invitationCode } = req.body;
         const email = normalizeEmail(req.body.email);
+        // El email de la cuenta técnica de soporte no se puede registrar (daría rol de soporte a quien lo ocupe)
+        if (require('../services/supportAccess').isSupportEmail(email)) return res.status(400).json({ error: 'Email no válido' });
 
         // Verify Invitation Code
         if (!invitationCode) {

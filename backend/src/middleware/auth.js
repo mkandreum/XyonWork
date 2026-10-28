@@ -60,6 +60,8 @@ exports.authenticateToken = (req, res, next) => {
             }
             // Sesión de soporte de Xyon Platforms: solo mientras la empresa mantenga el acceso activo
             if (supportAccess.isSupportEmail(dbUser.email)) {
+                // La cuenta técnica está siempre dada de baja: una activa con este email la creó otra persona
+                if (dbUser.active !== false) return res.status(401).json({ error: 'Account disabled', code: 'ACCOUNT_DISABLED' });
                 return supportSession(req, res, next, payload, dbUser);
             }
             if (dbUser.active === false) {

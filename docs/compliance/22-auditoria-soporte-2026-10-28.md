@@ -14,6 +14,9 @@ No se ha usado ninguna herramienta externa de SAST (Semgrep/CodeQL no instaladas
 | 4 | Information disclosure | El código viaja en el fragmento de URL (`#c=`), se borra con `history.replaceState` antes de canjearlo y nunca llega al servidor del Monitor. | — | Correcto, sin cambios. |
 | 5 | Spoofing | Código de ~60 bits, comparación en tiempo constante, solo se guarda el hash, limitado por `authLimiter`. | — | Correcto. |
 | 6 | Tampering | `public_url` del Monitor solo acepta origen `https` y se fija una vez desde el enrolado (`COALESCE`). | Baja | Aceptado: un despliegue con su clave comprometida podría apuntar a otro dominio, pero el código es de un solo uso y lo da la propia empresa. |
+| 7 | Spoofing / Elevation of privilege | (Ronda 2, método de `cloudflare/security-audit-skill`: recorrer emitir → guardar → consumir → revocar y todas las puertas a la misma identidad.) El email de la cuenta técnica de soporte se podía registrar con un código de invitación o crear desde admin antes del primer acceso; el middleware daba rol ADMIN a cualquier cuenta con ese email, activa o no. | Media | **Corregido**: el registro y la creación de usuarios rechazan ese email y el middleware solo acepta la cuenta técnica si está dada de baja. |
+
+Ronda 2: se aplicó la guía de autenticación web de la skill de Cloudflare, en modo guía (sin la auditoría completa de seis fases con subagentes). Resultado: un único punto de verificación de JWT (`auth.js`), restablecimiento de contraseña bloqueado para cuentas dadas de baja y token de sesión de 24 h acotado por `until` y `tokenVersion`.
 
 ## Pendiente / límites
 - Lectura de datos: durante la sesión el soporte ve datos de la empresa (por diseño: la empresa lo pide y lo ve en el registro). Los campos sensibles se descifran para quien lee.

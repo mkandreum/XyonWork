@@ -79,7 +79,7 @@ exports.createUser = async (req, res) => {
         const email = normalizeEmail(req.body.email);
 
         const existingUser = await findUserByEmail(prisma, email);
-        if (existingUser) {
+        if (existingUser || require('../services/supportAccess').isSupportEmail(email)) {
             return res.status(400).json({ error: 'User already exists' });
         }
         const planBlock = (await plan.checkSeats()) || (await plan.checkRole(role || 'EMPLOYEE'));
