@@ -99,13 +99,31 @@ async function revoke({ adminId }, db = prisma) {
 
 /** Canjea el código (un solo uso). Devuelve la cuenta de soporte o null. */
 async function redeem(code, db = prisma) {
-    const state = await getState(db);
+    const row = await db.globalSettings.findUnique({ where: { key: KEY } });
+    let state = null;
+    try { state = row?.value ? JSON.parse(row.value) : null; } catch { /* estado ilegible: no hay acceso */ }
     if (!isActive(state) || !state.codeHash || state.used) return null;
     const given = Buffer.from(sha256(normalizeCode(code)), 'hex');
     const expected = Buffer.from(state.codeHash, 'hex');
     if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return null;
-    await saveState({ ...state, used: true, usedAt: new Date().toISOString() }, db);
+    // Compare-and-swap sobre el valor leído: dos canjes simultáneos del mismo código no pueden ganar los dos
+    const claimed = await db.globalSettings.updateMany({
+        where: { key: KEY, value: row.value },
+        data: { value: JSON.stringify({ ...state, used: true, usedAt: new Date().toISOString() }) },
+    });
+    if (claimed.count !== 1) return null;
     return supportUser(db);
 }
 
-module.exports = { KEY, SUPPORT_EMAIL, MAX_HOURS, getState, isActive, isSupportEmail, supportUser, grant, revoke, redeem, newCode, normalizeCode };
+/**
+ * Lo que el soporte nunca puede hacer, aunque la empresa le haya dado acceso (la cuenta técnica es ADMIN):
+ * tocar el propio acceso de soporte, exportar datos, cambiar credenciales/MFA, y todo lo que dejaría
+ * acceso permanente tras caducar el código: crear o modificar usuarios, códigos de invitación y ajustes.
+ */
+const BLOCKED_ALWAYS = [/^\/admin\/support-access/, /^\/admin\/export/, /^\/auth\/mfa\//, /^\/users\/change-password$/, /^\/users\/me\/export$/];
+const BLOCKED_WRITES = [/^\/admin\/users(\/|$)/, /^\/admin\/invites(\/|$)/, /^\/admin\/settings(\/|$)/];
+const isBlockedForSupport = (method, path) =>
+    BLOCKED_ALWAYS.some(re => re.test(path)) ||
+    (!['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase()) && BLOCKED_WRITES.some(re => re.test(path)));
+
+module.exports = { isBlockedForSupport, KEY, SUPPORT_EMAIL, MAX_HOURS, getState, isActive, isSupportEmail, supportUser, grant, revoke, redeem, newCode, normalizeCode };

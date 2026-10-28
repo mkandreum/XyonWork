@@ -10,6 +10,10 @@ const prismaMock = {
     globalSettings: {
         findUnique: async ({ where }) => (db.settings.has(where.key) ? { key: where.key, value: db.settings.get(where.key) } : null),
         upsert: async ({ where, update }) => { db.settings.set(where.key, update.value); return {}; },
+        updateMany: async ({ where, data }) => {
+            if (db.settings.get(where.key) !== where.value) return { count: 0 };
+            db.settings.set(where.key, data.value); return { count: 1 };
+        },
     },
     user: {
         findUnique: async ({ where }) => db.users.find(u => (where.id ? u.id === where.id : u.email === where.email)) || null,
@@ -84,4 +88,18 @@ test('acceso de soporte: código de un solo uso, con caducidad y revocable', asy
 test('el acceso de soporte dura como máximo 72 h', async () => {
     const { hours } = await support.grant({ adminId: 'admin', hours: 500, reason: 'Migración' });
     assert.strictEqual(hours, support.MAX_HOURS);
+});
+
+test('dos canjes simultáneos del mismo código: solo entra uno', async () => {
+    const { code } = await support.grant({ adminId: 'admin', hours: 1, reason: 'Carrera de canje' });
+    const results = await Promise.all([support.redeem(code), support.redeem(code), support.redeem(code)]);
+    assert.strictEqual(results.filter(Boolean).length, 1);
+});
+
+test('el soporte no puede dejarse una puerta abierta: usuarios, invitaciones y ajustes solo en lectura', () => {
+    const b = support.isBlockedForSupport;
+    assert.ok(b('POST', '/admin/users') && b('PUT', '/admin/users/abc') && b('DELETE', '/admin/users/abc'));
+    assert.ok(b('POST', '/admin/users/abc/mfa/reset') && b('POST', '/admin/invites') && b('PUT', '/admin/settings'));
+    assert.ok(b('GET', '/admin/support-access') && b('POST', '/admin/export') && b('POST', '/users/change-password'));
+    assert.ok(!b('GET', '/admin/users') && !b('GET', '/admin/settings') && !b('POST', '/fichajes/manual'));
 });

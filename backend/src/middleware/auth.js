@@ -89,9 +89,6 @@ exports.authenticateToken = (req, res, next) => {
     });
 };
 
-// Lo que el soporte de Xyon nunca puede hacer, aunque la empresa le haya dado acceso: tocar el propio
-// acceso de soporte, exportar la base de datos entera ni cambiar credenciales de la cuenta técnica.
-const SUPPORT_BLOCKED = [/^\/admin\/support-access/, /^\/admin\/export/, /^\/auth\/mfa\//, /^\/users\/change-password$/, /^\/users\/me\/export$/];
 // Lecturas periódicas de la interfaz: no aportan nada al registro
 const SUPPORT_QUIET = [/^\/notifications(\/|$)/, /^\/plan$/, /^\/version$/];
 
@@ -101,7 +98,7 @@ async function supportSession(req, res, next, payload, dbUser) {
         if (!supportAccess.isActive(state) || (payload.tv || 0) !== (dbUser.tokenVersion || 0)) {
             return res.status(401).json({ error: 'El acceso de soporte ha terminado', code: 'SUPPORT_EXPIRED' });
         }
-        if (SUPPORT_BLOCKED.some(re => re.test(req.path))) {
+        if (supportAccess.isBlockedForSupport(req.method, req.path)) {
             return res.status(403).json({ error: 'No disponible en una sesión de soporte', code: 'SUPPORT_FORBIDDEN' });
         }
         req.user = { userId: dbUser.id, role: 'ADMIN', department: dbUser.department, support: true, mfaSetupRequired: false };
