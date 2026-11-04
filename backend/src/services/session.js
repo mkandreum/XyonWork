@@ -12,6 +12,8 @@ const jwt = require('jsonwebtoken');
 
 const SESSION_COOKIE = 'xyon_session';
 const SESSION_SECONDS = 24 * 60 * 60;
+// La app Android mantiene la sesion hasta que el usuario la cierra (el logout la revoca en el servidor)
+const APP_SESSION_SECONDS = 365 * 24 * 60 * 60;
 const MFA_SECONDS = 5 * 60;
 
 const secret = () => {
@@ -21,10 +23,10 @@ const secret = () => {
 // Clave distinta para el token intermedio del MFA: no sirve como sesión
 const mfaSecret = () => crypto.createHmac('sha256', secret()).update('xyon:mfa-challenge').digest();
 
-const signSession = (user) => jwt.sign(
+const signSession = (user, seconds = SESSION_SECONDS) => jwt.sign(
     { userId: user.id, role: user.role, department: user.department, tv: user.tokenVersion || 0 },
     secret(),
-    { expiresIn: SESSION_SECONDS, algorithm: 'HS256' }
+    { expiresIn: seconds, algorithm: 'HS256' }
 );
 
 const signMfaChallenge = (user) => jwt.sign(
@@ -86,12 +88,14 @@ const mfaRequiredForAdmin = () => process.env.MFA_REQUIRED_FOR_ADMIN !== 'false'
  * mfaSetupRequired avisa a la interfaz de que un ADMIN debe activar el MFA.
  */
 const sendSession = (req, res, user, status = 200) => {
-    const token = signSession(user);
+    const web = isWebClient(req);
+    const seconds = web ? SESSION_SECONDS : APP_SESSION_SECONDS;
+    const token = signSession(user, seconds);
     const body = {
         user: { ...publicUser(user), mfaSetupRequired: user.role === 'ADMIN' && !user.mfaEnabled && mfaRequiredForAdmin() },
-        expiresAt: new Date(Date.now() + SESSION_SECONDS * 1000).toISOString(),
+        expiresAt: new Date(Date.now() + seconds * 1000).toISOString(),
     };
-    if (isWebClient(req)) {
+    if (web) {
         setSessionCookie(res, token);
         return res.status(status).json(body);
     }

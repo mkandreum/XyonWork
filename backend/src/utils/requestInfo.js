@@ -20,16 +20,8 @@ const getRealIp = (req) => {
         return first(req.headers[TRUSTED_IP_HEADER]) || req.ip || (req.socket && req.socket.remoteAddress) || null;
     }
 
-    return (
-        first(req.headers['cf-connecting-ip']) ||
-        first(req.headers['true-client-ip']) ||
-        first(req.headers['x-real-ip']) ||
-        first(req.headers['x-forwarded-for']) ||
-        req.ip ||
-        (req.connection && req.connection.remoteAddress) ||
-        (req.socket && req.socket.remoteAddress) ||
-        null
-    );
+    // Sin cabecera de confianza: req.ip (Express aplica 'trust proxy'); nunca cabeceras que el cliente inventa
+    return req.ip || (req.socket && req.socket.remoteAddress) || null;
 };
 
 const parseUserAgent = (ua) => {

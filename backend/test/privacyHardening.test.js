@@ -101,5 +101,13 @@ test('el soporte no puede dejarse una puerta abierta: usuarios, invitaciones y a
     assert.ok(b('POST', '/admin/users') && b('PUT', '/admin/users/abc') && b('DELETE', '/admin/users/abc'));
     assert.ok(b('POST', '/admin/users/abc/mfa/reset') && b('POST', '/admin/invites') && b('PUT', '/admin/settings'));
     assert.ok(b('GET', '/admin/support-access') && b('POST', '/admin/export') && b('POST', '/users/change-password'));
-    assert.ok(!b('GET', '/admin/users') && !b('GET', '/admin/settings') && !b('POST', '/fichajes/manual'));
+    assert.ok(!b('GET', '/admin/users') && !b('GET', '/admin/settings'));
+});
+
+test('el soporte solo consulta: no puede tocar fichajes, ausencias, plantillas ni horarios', () => {
+    const b = support.isBlockedForSupport;
+    assert.ok(b('POST', '/fichajes/manual') && b('PUT', '/fichajes/manual/1') && b('DELETE', '/fichajes/manual/1'));
+    assert.ok(b('PATCH', '/fichaje-adjustments/1/approve') && b('PUT', '/admin/vacations/1/status'));
+    assert.ok(b('PUT', '/admin/email-templates/1') && b('POST', '/department-schedules') && b('POST', '/admin/news'));
+    assert.ok(!b('GET', '/fichajes/history') && !b('POST', '/auth/logout') && !b('PUT', '/notifications/1/read'));
 });

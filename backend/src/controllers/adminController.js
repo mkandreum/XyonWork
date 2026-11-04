@@ -601,6 +601,10 @@ exports.updateSettings = async (req, res) => {
                 return res.status(400).json({ error: `Ajuste invalido: ${k}` });
             }
         }
+        // Claves internas con su propio endpoint: no se escriben desde el formulario general
+        if (Object.keys(settings).some(k => ['supportaccess'].includes(k.toLowerCase()))) {
+            return res.status(400).json({ error: 'Ajuste reservado' });
+        }
         if (settings.smtpPass === SECRET_MASK) delete settings.smtpPass;
         // Tienen su propio endpoint: el formulario general reenvía lo leído al abrir y los pisaría
         for (const k of Object.keys(settings)) {

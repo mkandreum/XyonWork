@@ -121,9 +121,13 @@ async function redeem(code, db = prisma) {
  * acceso permanente tras caducar el código: crear o modificar usuarios, códigos de invitación y ajustes.
  */
 const BLOCKED_ALWAYS = [/^\/admin\/support-access/, /^\/admin\/export/, /^\/auth\/mfa\//, /^\/users\/change-password$/, /^\/users\/me\/export$/];
-const BLOCKED_WRITES = [/^\/admin\/users(\/|$)/, /^\/admin\/invites(\/|$)/, /^\/admin\/settings(\/|$)/];
-const isBlockedForSupport = (method, path) =>
-    BLOCKED_ALWAYS.some(re => re.test(path)) ||
-    (!['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase()) && BLOCKED_WRITES.some(re => re.test(path)));
+// Lista de permitidos: el soporte solo consulta. Las unicas escrituras son cerrar sesion y marcar avisos
+// como leidos. Cualquier otra (fichajes, ausencias, ajustes, plantillas, horarios...) queda bloqueada.
+const ALLOWED_WRITES = [/^\/auth\/logout$/, /^\/notifications(\/|$)/];
+const isBlockedForSupport = (method, path) => {
+    if (BLOCKED_ALWAYS.some(re => re.test(path))) return true;
+    if (['GET', 'HEAD', 'OPTIONS'].includes(String(method).toUpperCase())) return false;
+    return !ALLOWED_WRITES.some(re => re.test(path));
+};
 
 module.exports = { isBlockedForSupport, KEY, SUPPORT_EMAIL, MAX_HOURS, getState, isActive, isSupportEmail, supportUser, grant, revoke, redeem, newCode, normalizeCode };

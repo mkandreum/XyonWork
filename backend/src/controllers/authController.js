@@ -295,27 +295,22 @@ exports.forgotPassword = async (req, res) => {
             return res.json({ message: 'If the email exists, a reset link has been sent.' });
         }
 
+        // Todo el trabajo (hash, BD, correo) va en segundo plano: la respuesta es inmediata y igual
+        // exista o no el usuario, asi el tiempo de respuesta no delata la cuenta.
         const resetToken = crypto.randomBytes(32).toString('hex');
-        const hash = await bcrypt.hash(resetToken, 10);
         const expiry = new Date(Date.now() + 3600000); // 1 hour
-
-        await prisma.user.update({
-            where: { id: user.id },
-            data: {
-                resetToken: hash,
-                resetTokenExpiry: expiry
-            }
-        });
-
-        const { sendPasswordResetEmail } = require('../services/emailService');
         // Dominio real de la app: FRONTEND_URL o, si no esta definido, el de la peticion
         const resetLink = buildAppLink(req, '/reset-password', { token: resetToken, email });
-
-        // El correo se envía en segundo plano: la respuesta no puede depender del SMTP
-        // (misma respuesta exista o no el usuario, así tampoco se filtra por tiempos)
         const baseUrl = getAppBaseUrl(req);
-        sendPasswordResetEmail(user.email, resetLink, { baseUrl })
-            .catch((mailErr) => console.error('Password reset email failed:', mailErr.message));
+        (async () => {
+            const hash = await bcrypt.hash(resetToken, 10);
+            await prisma.user.update({
+                where: { id: user.id },
+                data: { resetToken: hash, resetTokenExpiry: expiry }
+            });
+            const { sendPasswordResetEmail } = require('../services/emailService');
+            await sendPasswordResetEmail(user.email, resetLink, { baseUrl });
+        })().catch((err) => console.error('Password reset processing failed:', err.message));
 
         res.json({ message: 'If the email exists, a reset link has been sent.' });
     } catch (err) {
@@ -520,8 +515,19 @@ exports.mfaDisable = async (req, res) => {
 };
 
 /** POST /api/auth/logout — borra la cookie de la web (el token de Android caduca o se revoca). */
-exports.logout = (req, res) => {
+exports.logout = async (req, res) => {
     clearSessionCookie(res);
+    // Clientes con Bearer (Android): la sesion dura hasta que el usuario la cierra, asi que
+    // cerrarla invalida el token en el servidor (sube tokenVersion; cierra tambien otras sesiones).
+    try {
+        const parts = String(req.headers['authorization'] || '').split(' ');
+        if (parts.length === 2 && /^Bearer$/i.test(parts[0])) {
+            const p = jwt.verify(parts[1], JWT_SECRET, { algorithms: ['HS256'], ignoreExpiration: true });
+            if (p && p.userId) {
+                await prisma.user.updateMany({ where: { id: String(p.userId), tokenVersion: p.tv || 0 }, data: { tokenVersion: { increment: 1 } } });
+            }
+        }
+    } catch (e) { /* token invalido: nada que revocar */ }
     res.json({ message: 'Sesión cerrada' });
 };
 
