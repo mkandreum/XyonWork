@@ -28,10 +28,11 @@ services:
       - TRUSTED_IP_HEADER=${TRUSTED_IP_HEADER:-}
       - RETENTION_PURGE_ENABLED=${RETENTION_PURGE_ENABLED:-false}
       - FICHAJE_RETENTION_YEARS=${FICHAJE_RETENTION_YEARS:-4}
-      # Android App Links: huella SHA-256 del keystore de release (Play Console → App integrity).
-      # Sin ella, los enlaces de reset del correo se abren en el navegador.
+      # Android App Links y credenciales compartidas web ↔ app (/.well-known/assetlinks.json).
+      # Huellas SHA-256 públicas (no son secretas): las tres que da Play Console → Integridad de la app
+      # y la de la clave con la que se firma el APK de GitHub (7A:E7:…). Sin ellas, 404.
       - ANDROID_APP_PACKAGE=${ANDROID_APP_PACKAGE:-com.xyon.empleados}
-      - ANDROID_APP_CERT_SHA256=${ANDROID_APP_CERT_SHA256:-}
+      - ANDROID_APP_CERT_SHA256=${ANDROID_APP_CERT_SHA256:-76:19:78:57:D0:09:B4:EF:CC:5A:DE:F1:66:ED:CE:D5:52:21:27:85:1F:47:0C:16:32:5B:CC:C7:5C:E8:71:B1,E5:B0:8E:AD:2E:DB:CE:69:B0:37:9F:66:7F:0E:9E:0B:08:0B:AC:9A:8F:EA:44:13:16:EF:32:A0:2C:23:39:C3,B9:33:1C:EC:43:A0:08:0C:E7:20:9B:0D:EB:DB:2B:19:C7:A1:5D:05:42:A8:2C:9C:FF:BD:54:C4:12:7A:F5:61,7A:E7:30:CE:F9:EE:3E:AB:12:52:78:2C:87:B2:9B:E8:C6:81:B1:97:FB:16:D9:98:66:A3:58:74:4B:BF:34:88}
       - ENCRYPTION_KEY=${ENCRYPTION_KEY:-}
       - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
       - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}

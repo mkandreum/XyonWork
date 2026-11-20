@@ -1,5 +1,6 @@
 /**
- * Digital Asset Links para Android App Links (abrir los enlaces de reset en la app).
+ * Digital Asset Links para Android App Links (abrir los enlaces de reset en la app) y para
+ * compartir credenciales entre la web y la app (Google Password Manager / Credential Manager).
  *
  * El APK declara el host en AndroidManifest; Android descarga
  * `https://<host>/.well-known/assetlinks.json` y comprueba que la huella SHA-256
@@ -41,7 +42,8 @@ const buildAssetLinks = (env = process.env) => {
     if (!packages.length || !fingerprints.length) return null;
 
     return packages.map((packageName) => ({
-        relation: ['delegate_permission/common.handle_all_urls'],
+        // handle_all_urls: App Links · get_login_creds: compartir credenciales web ↔ app (Play Console)
+        relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
         target: {
             namespace: 'android_app',
             package_name: packageName,

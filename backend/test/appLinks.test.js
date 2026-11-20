@@ -21,7 +21,7 @@ test('sin huella configurada no hay assetlinks (el enlace se abre en el navegado
 test('genera la asociacion para el paquete por defecto', () => {
     const links = buildAssetLinks({ ANDROID_APP_CERT_SHA256: SHA });
     assert.deepStrictEqual(links, [{
-        relation: ['delegate_permission/common.handle_all_urls'],
+        relation: ['delegate_permission/common.handle_all_urls', 'delegate_permission/common.get_login_creds'],
         target: {
             namespace: 'android_app',
             package_name: 'com.xyon.empleados',
