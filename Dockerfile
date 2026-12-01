@@ -1,5 +1,5 @@
 # Stage 1: Build Frontend
-FROM node:20-alpine as frontend-builder
+FROM node:25-alpine as frontend-builder
 WORKDIR /app
 COPY package*.json ./
 RUN npm ci
@@ -9,7 +9,7 @@ RUN npm run build
 # Output is usually in /dist
 
 # Stage 2: Setup Backend & Runtime
-FROM node:20-alpine
+FROM node:25-alpine
 WORKDIR /app
 
 # curl: health checks · su-exec: drop root · postgresql-client: pg_dump backups before automatic migrations
